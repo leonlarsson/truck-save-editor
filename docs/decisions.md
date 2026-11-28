@@ -686,3 +686,11 @@ One file of short entries instead of a folder of Architecture Decision Records. 
 **Decided:** the Wrapped page carries no Experimental tag beside its title, and the README doesn't call it experimental. It keeps the New tag in the sidebar. This replaces "marked Experimental as Live is" in the entry that made it a page.
 
 **Why:** the owner's call. Live is marked because it was built without the game at hand and few have tried it; Wrapped only reads the save, was tried on real saves of both games while it was built, and can't harm one.
+
+## 2026-11-28: The start screen opens on the game of the save opened last
+
+**Decided:** the first time, the start screen opens on the game saved in most recently, as before. Once a save has been opened, it opens on that save's game from then on (`last_game` in the settings), on that game's most recently saved profile. A game picked on the start screen without opening a save isn't remembered.
+
+**Why:** the owner saved once in the other game and the editor opened on it ever after, though they only ever edit the first. What someone did last in the editor says more about what they want from it than what they did last in the games.
+
+**Considered:** always opening on Euro Truck Simulator 2 (wrong for whoever plays only the other); remembering the game picked on the start screen as well (a look at the other game's saves would then stick).

@@ -52,6 +52,9 @@ pub struct Settings {
     /// Whether maps draw each road as a dot where it is, as they did before they drew roads as
     /// lines (the legend's Roads as dots).
     pub map_roads_as_dots: bool,
+    /// The game of the save opened last: the start screen opens on it. `None` until a save has
+    /// been opened (then the start screen opens on the game saved in most recently).
+    pub last_game: Option<save::Game>,
     /// Wrapped: the story's accent colour, by its name there (empty: the usual one), and the
     /// slides left out of the story, by theirs.
     pub wrapped_accent: String,
@@ -76,6 +79,7 @@ impl Default for Settings {
             // On unless turned off: a game update can need a new version of the editor.
             check_for_updates: true,
             map_roads_as_dots: false,
+            last_game: None,
             wrapped_accent: String::new(),
             wrapped_hidden: Vec::new(),
             wrapped_light: false,
@@ -121,6 +125,13 @@ impl Settings {
                 }
                 "check_for_updates" => settings.check_for_updates = value != "false",
                 "map_roads_as_dots" => settings.map_roads_as_dots = value == "true",
+                "last_game" => {
+                    settings.last_game = match value {
+                        "ets2" => Some(save::Game::Ets2),
+                        "ats" => Some(save::Game::Ats),
+                        _ => None,
+                    }
+                }
                 "wrapped_accent" => settings.wrapped_accent = value.to_string(),
                 "wrapped_light" => settings.wrapped_light = value == "true",
                 "wrapped_title" => settings.wrapped_title = value.to_string(),
@@ -171,11 +182,16 @@ impl Settings {
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\n{wrapped_hidden}",
+            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlast_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\n{wrapped_hidden}",
             self.language.code(),
             self.appearance.code(),
             self.check_for_updates,
             self.map_roads_as_dots,
+            match self.last_game {
+                Some(save::Game::Ets2) => "ets2",
+                Some(save::Game::Ats) => "ats",
+                None => "",
+            },
             self.wrapped_accent,
             self.wrapped_light,
             // One line: a title is one.
@@ -253,6 +269,7 @@ mod tests {
             ],
             check_for_updates: false,
             map_roads_as_dots: true,
+            last_game: Some(save::Game::Ats),
             wrapped_accent: "mint".to_string(),
             wrapped_hidden: vec!["fines".to_string(), "business".to_string()],
             wrapped_light: true,

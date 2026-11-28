@@ -215,8 +215,17 @@ impl OpenSavePage {
                             })
                         })
                 });
+                // Else the newest profile of the game whose save was opened last; and before any
+                // save has been opened, the newest profile of all (they're sorted that way).
+                let of_last_game = crate::settings::get(cx).last_game.and_then(|game| {
+                    found
+                        .profiles
+                        .iter()
+                        .position(|(profile, _)| profile.game == game)
+                });
                 let selected = in_added
                     .or_else(|| shown.as_ref().and_then(position))
+                    .or(of_last_game)
                     .unwrap_or(0);
                 page.found = Some(found);
                 page.select_profile(selected, cx);

@@ -305,6 +305,11 @@ impl Workspace {
         self.opening = Some(name.clone());
         // The save's game's data, read while the save is (the save waits for it, see below).
         game_data::set_game(cx, profile.game);
+        // The start screen opens on this game from now on.
+        if crate::settings::get(cx).last_game != Some(profile.game) {
+            let game = profile.game;
+            crate::settings::update(cx, |settings| settings.last_game = Some(game));
+        }
         cx.notify();
 
         let dir = slot.dir.clone();
