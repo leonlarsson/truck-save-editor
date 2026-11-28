@@ -158,7 +158,8 @@ Agreed work, in order. Each step should end with something the owner can see or 
   - [x] In game (owner, ETS2, 2026-11-28): three garages filled with trucks and then with drivers: five trucks each with a plate of its own for the garage's country, a driver on each, all fifteen on jobs after one sleep. Drivers filled into a garage with two waiting trucks took those first; the game keeps the idle ones' look-for-work event going itself.
   - [x] In game (owner, ETS2, 2026-11-28): two added drivers show in Driver Manager with a name, a face and the skills the editor listed, each in its garage; the one whose slot had a truck is assigned it and took a job after one sleep; the one without a truck rests and does no harm.
   - [x] In game (owner, ETS2, 2026-11-28): Fill the garages with every driver the save had for hire: the save loads, the game writes it back whole, and the agency opens and offers the few drivers the editor leaves to the game.
-  - [ ] In game (owner): an added driver's earnings after its first delivery; the same in ATS; a career that never hired opens Driver Manager.
+  - [x] In game (owner, ATS, 2026-11-28): a career that had never hired, with no agency discovered: one garage filled with trucks and drivers. Driver Manager opens and lists them, the new trucks have their own plates of the garage's state, and a driver went out on a job.
+  - [ ] In game (owner): an added driver's earnings after its first delivery.
   - [ ] Remove deletes a hired driver from the save for good (one fewer to ever hire). The game seems to put a dismissed driver back with those for hire (`state` with its top bit set, hometown kept): do the same? (owner's call)
   - [ ] Add a driver from a truck's panel: the panel doesn't show the truck's driver yet.
 - [ ] Game settings: traffic density (`g_traffic`) and parking double trailers, beside the console and convoys.
