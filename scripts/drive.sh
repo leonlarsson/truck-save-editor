@@ -35,6 +35,10 @@ pkill -x truck-save-edit 2>/dev/null || true
 (cd "$repo" && env TSE_SLOT="$slot" TSE_WINDOW=1280x800 TSE_SCRIPT="$steps" TSE_SHOT_DIR="$talk" \
     "$@" ./target/debug/truck-save-editor >"$talk/log.txt" 2>&1 &)
 
+# Off the main screen as soon as the window is there, where someone may be working (in the
+# background: the steps don't wait for it).
+("$repo/scripts/look.sh" aside >/dev/null 2>&1 || true) &
+
 # The app sits in a 21-pixel frame in its 1280×800 window: a picture is the window less that.
 started=$(date +%s)
 parked=""

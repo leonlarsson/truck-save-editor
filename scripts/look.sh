@@ -7,6 +7,7 @@
 #   scripts/look.sh start [ENV=VALUE ...]   restart the dev build, e.g. TSE_PAGE=fleet TSE_THEME=dark
 #   scripts/look.sh shot <file.png> [x y w h] capture the app window, or that part of it
 #   scripts/look.sh click <x> <y>           left-click at a point relative to the window's top-left
+#   scripts/look.sh aside                   move the window to a screen that isn't the main one
 #   scripts/look.sh park                    move the pointer off the window (no hover in shots)
 #   scripts/look.sh hover <x> <y>           move the pointer there (tooltips, hover states)
 #   scripts/look.sh keys <text>             type, in SendKeys syntax ({ESC}, {ENTER}, {TAB}, ^a …)
@@ -27,7 +28,9 @@ case "${1:-}" in
         pkill -x truck-save-edit || true
         (cd "$repo" && cargo build -q -p app)
         (cd "$repo" && env "$@" ./target/debug/truck-save-editor >/dev/null 2>&1 &)
-        sleep 4
+        # Off the main screen, where someone may be working.
+        "$0" aside >/dev/null || true
+        sleep 3
         ;;
     shot)
         crop=""
@@ -44,10 +47,19 @@ case "${1:-}" in
         exit 1
         ;;
     click) ps input.ps1 -Title "$title" -Action click -X "$2" -Y "$3" ;;
+    aside)
+        # Waits for the window (it takes a moment to appear), then moves it.
+        for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            if ps input.ps1 -Title "$title" -Action aside | grep -q '^OK'; then exit 0; fi
+            sleep 0.3
+        done
+        echo "The app window wasn't found." >&2
+        exit 1
+        ;;
     park) ps input.ps1 -Title "$title" -Action park ;;
     hover) ps input.ps1 -Title "$title" -Action hover -X "$2" -Y "$3" ;;
     keys) ps input.ps1 -Title "$title" -Action keys -Keys "$2" ;;
     scroll) ps input.ps1 -Title "$title" -Action scroll -X "$2" -Y "$3" -Wheel "$(( $4 * 120 ))" ;;
     stop) pkill -x truck-save-edit || true ;;
-    *) sed -n '2,15p' "$0"; exit 1 ;;
+    *) sed -n '2,16p' "$0"; exit 1 ;;
 esac
