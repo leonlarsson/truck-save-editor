@@ -10,7 +10,7 @@ pub enum NumberStyle {
     Comma,
     /// `2 480 350` (a no-break space, so a number never wraps) and `2,5`.
     Space,
-    /// `2.480.350` and `2,5` (German).
+    /// `2.480.350` and `2,5` (German, Spanish).
     Dot,
 }
 

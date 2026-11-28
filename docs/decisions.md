@@ -710,3 +710,13 @@ One file of short entries instead of a folder of Architecture Decision Records. 
 **Why:** the owner's ask: filling garages one truck and one driver at a time is the slow part of building a company. Several hundred trucks in one change made the preview, which is rebuilt after every change, take seconds; with the id kept, a thousand trucks apply in a fraction of a second.
 
 **Considered:** a copy of a truck the player owns as the one to fill with (the owner's call: later; Copy to a garage does one at a time); a fill of every garage with trucks from the palette (the list's Pick every row does that); drivers and trucks in one button (two steps say what each adds, and each can be undone on its own).
+
+## 2026-11-28: French and Spanish, and no language is marked as a draft
+
+**Decided:** the app speaks French (`fr.ftl`) and European Spanish (`es.ftl`) too, translated from `en.ftl` with the terms checked against the game's own French and Spanish text (its `locale.scs`: Offres de traction, Agence de recrutement, Siège social, Point d’intérêt; Mercado de transportes, Agencia de empleo, Oficina central, Mirador, the skill names). Both address the player informally (tu, tú). French writes numbers `2 480 350`, Spanish `2.480.350`. In French, Cancel and Undo are both Annuler, as in Windows, so a sentence that names Undo writes « Annuler (Ctrl+Z) ». A save slot and a garage slot have a word each (emplacement and place; ranura and espacio), where English has one.
+
+No language is called a draft any more: the notes saying German, Polish, French and Spanish await a native speaker's review are gone from the files, the README and `TODO.md`. This replaces "marked for review" in the German and Polish entry (2026-11-22).
+
+**Why:** the owner's call: two more of the game's large player languages. No review is planned, so a notice promising one says nothing true: the languages are there, and corrections come as any other fix does.
+
+**Considered:** the game's Spanish where it is itself untranslated (Hazardous Cargo in American Truck Simulator, Ecodriving as a skill's title): Mercancías peligrosas and the game's other word for the skill, Conducción económica, are used instead; Latin American Spanish as a second file (the game has `es_la`; one file until someone asks); the game's French word for a garage slot (emplacement, which the save slot already has here).

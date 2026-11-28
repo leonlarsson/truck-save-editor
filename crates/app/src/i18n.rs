@@ -22,6 +22,8 @@ const ENGLISH: &str = include_str!("../locales/en.ftl");
 const SWEDISH: &str = include_str!("../locales/sv.ftl");
 const GERMAN: &str = include_str!("../locales/de.ftl");
 const POLISH: &str = include_str!("../locales/pl.ftl");
+const FRENCH: &str = include_str!("../locales/fr.ftl");
+const SPANISH: &str = include_str!("../locales/es.ftl");
 
 /// A language the app speaks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -31,13 +33,17 @@ pub enum Language {
     Swedish,
     German,
     Polish,
+    French,
+    Spanish,
 }
 
 impl Language {
-    pub const ALL: [Language; 4] = [
+    pub const ALL: [Language; 6] = [
         Language::English,
+        Language::French,
         Language::German,
         Language::Polish,
+        Language::Spanish,
         Language::Swedish,
     ];
 
@@ -48,6 +54,8 @@ impl Language {
             Language::Swedish => "sv",
             Language::German => "de",
             Language::Polish => "pl",
+            Language::French => "fr",
+            Language::Spanish => "es",
         }
     }
 
@@ -64,6 +72,8 @@ impl Language {
             Language::Swedish => "sv_se",
             Language::German => "de_de",
             Language::Polish => "pl_pl",
+            Language::French => "fr_fr",
+            Language::Spanish => "es_es",
         }
     }
 
@@ -74,6 +84,8 @@ impl Language {
             Language::Swedish => "Svenska",
             Language::German => "Deutsch",
             Language::Polish => "Polski",
+            Language::French => "Français",
+            Language::Spanish => "Español",
         }
     }
 
@@ -81,8 +93,10 @@ impl Language {
     pub fn number_style(self) -> crate::format::NumberStyle {
         match self {
             Language::English => crate::format::NumberStyle::Comma,
-            Language::Swedish | Language::Polish => crate::format::NumberStyle::Space,
-            Language::German => crate::format::NumberStyle::Dot,
+            Language::Swedish | Language::Polish | Language::French => {
+                crate::format::NumberStyle::Space
+            }
+            Language::German | Language::Spanish => crate::format::NumberStyle::Dot,
         }
     }
 
@@ -92,6 +106,8 @@ impl Language {
             Language::Swedish => SWEDISH,
             Language::German => GERMAN,
             Language::Polish => POLISH,
+            Language::French => FRENCH,
+            Language::Spanish => SPANISH,
         }
     }
 }
@@ -212,7 +228,16 @@ impl From<&SharedString> for Arg {
 
 /// Loads the language chosen in the settings.
 pub fn init(cx: &mut App) {
-    let language = crate::settings::get(cx).language;
+    let mut language = crate::settings::get(cx).language;
+    // Development builds only: `TSE_LANGUAGE=fr` starts in that language without changing the
+    // settings, to look at a screen in it.
+    if cfg!(debug_assertions)
+        && let Some(asked) = std::env::var("TSE_LANGUAGE")
+            .ok()
+            .and_then(|code| Language::from_code(&code))
+    {
+        language = asked;
+    }
     crate::format::set_style(language.number_style());
     cx.set_global(Strings::new(language));
 }
@@ -348,6 +373,29 @@ mod tests {
             strings.text("changes-count", &[("count", Arg::from(3))]),
             "3 ändringar"
         );
+    }
+
+    /// French counts none and one alike; Spanish, like English, only one. A form written for
+    /// exactly none (`[0]`) comes first in both.
+    #[test]
+    fn french_and_spanish_pick_their_plural_forms() {
+        let french = Strings::new(Language::French);
+        let count = |count: i64| french.text("changes-count", &[("count", Arg::from(count))]);
+        assert_eq!(count(0), "Aucune modification");
+        assert_eq!(count(1), "1 modification");
+        assert_eq!(count(4), "4 modifications");
+        let levels = |count: i64| french.text("level-step", &[("count", Arg::from(count))]);
+        assert_eq!(levels(0), "0 niveau");
+        assert_eq!(levels(2), "2 niveaux");
+
+        let spanish = Strings::new(Language::Spanish);
+        let count = |count: i64| spanish.text("changes-count", &[("count", Arg::from(count))]);
+        assert_eq!(count(0), "Sin cambios");
+        assert_eq!(count(1), "1 cambio");
+        assert_eq!(count(4), "4 cambios");
+        let levels = |count: i64| spanish.text("level-step", &[("count", Arg::from(count))]);
+        assert_eq!(levels(0), "0 niveles");
+        assert_eq!(levels(2), "2 niveles");
     }
 
     #[test]

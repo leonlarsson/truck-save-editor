@@ -79,8 +79,8 @@ Agreed work, in order. Each step should end with something the owner can see or 
 - [x] Company logos and cargo icons on Jobs (loaded as rows show, kept small).
 - [x] Pictures from DLC archives too (some cargo icons live there).
 - [x] Swedish, and the game's names in the app's language; Settings (language, appearance, game folder, backups).
-- [x] German and Polish (2026-11-22), machine-drafted with the game's own terms.
-- [ ] A native speaker reviews `de.ftl` and `pl.ftl`. More languages: a `Language`, a `locales/<code>.ftl` (the completeness test lists what's missing).
+- [x] German and Polish (2026-11-22), with the game's own terms.
+- [ ] More languages: a `Language`, a `locales/<code>.ftl` (the completeness test lists what's missing).
 - [x] Coach garages: coaches have none. Fleet says where each is: driven now (`player.assigned_vehicles`) or parked in a city (`player.my_vehicles[]` → `stored_vehicle_city`).
 - [x] HQ city: pick from the cities the company has garages in (Garages page).
 - [x] City names from the game's city definitions (`city_name_localized`), not only by token: a few tokens (`vasteraas`) differ from their text keys.
@@ -175,7 +175,7 @@ Agreed work, in order. Each step should end with something the owner can see or 
 - [ ] Find the game's own versioned backup profiles too.
 - [ ] Updates that download and install themselves (verified), not only a notice.
 - [ ] A log of what the editor did, viewable in the app.
-- [ ] French and Spanish (languages are the owner's call).
+- [x] French and Spanish (2026-11-28), with the game's own terms.
 
 ## Live (2026-11-25, prototype)
 
@@ -218,7 +218,6 @@ A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`doc
 - [ ] ATS: tried on a save with one delivery only. A longer ATS career would show the slides that one skips.
 - [x] Nothing overlaps, leaves the slide or is cut by surprise: text that can't fit shrinks, then is cut with an ellipsis; paragraphs keep to a number of lines; `wrapped::check` finds what's wrong, and a test runs it on the story in every language, for both games, with the largest numbers and the longest names (2026-11-28).
 - [ ] The check sees text against text and against the slide's edges, not text against the map or the graphics: those are by eye.
-- [ ] A native speaker reviews the story's German and Polish; the driver classes' names in every language.
 - [ ] A year's story, from totals kept at the year's start.
 
 ## Later

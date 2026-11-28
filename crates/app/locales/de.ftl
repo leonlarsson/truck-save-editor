@@ -1,5 +1,4 @@
-# German. Drafted by machine translation from en.ftl; it needs review by a native speaker
-# (wording, and the game's own German terms).
+# German.
 #
 # Deutscher Text für Truck Save Editor.
 #

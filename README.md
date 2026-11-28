@@ -163,7 +163,7 @@ A page of its own, for saves with a coach career:
 
 ### The app
 
-- In English, German, Polish and Swedish, with the game's own names (cities, cargo, ranks) in the same language. German and Polish are first drafts that need a native speaker's review; corrections welcome.
+- In English, French, German, Polish, Spanish and Swedish, with the game's own names (cities, cargo, ranks) in the same language.
 - Light and dark, or the system's.
 - A **command palette** (Ctrl+K) for every page and bulk action, and the whole app usable from the keyboard: the palette for pages, Ctrl+, for Settings, Ctrl+S to review and save, Enter to open a row.
 - Uses the game's own data from your install: level tables, rank names, skill limits, city names, icons, truck parts and the map, so it stays right when the game changes.

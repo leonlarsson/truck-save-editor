@@ -1,5 +1,4 @@
-# Polish. Drafted by machine translation from en.ftl; it needs review by a native speaker
-# (wording, plural forms, and the game's own Polish terms).
+# Polish.
 #
 # Polski tekst dla Truck Save Editor.
 #
