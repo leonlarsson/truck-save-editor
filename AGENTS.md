@@ -52,7 +52,7 @@ crates/
   live/    the running game: the snapshot (position, speed, the job, events), and the line it travels on from the plugin to the app (loopback only). No UI.
   live-plugin/ the DLL the game loads through its telemetry SDK (`tse_live.dll`): a thin shell that fills a `live::Snapshot`. Read-only. The one crate with `unsafe`.
   gamedata/ the installed game's own data via hashfs: level tables, rank names, skill limits, the game's text (city names) in a language, its icons. Never copied into this repo.
-  wrapped/ a career as a story of pictures (prototype): its numbers, its roads and trips, slides drawn to pixels, PNG and (through ffmpeg) film out. No UI, no wording.
+  wrapped/ a career as a story of pictures: its numbers, its roads and trips, slides drawn to pixels, PNG and (through ffmpeg) film out. No UI, no wording.
   app/     the GPUI desktop app: screens, the UI kit (src/ui/), theme, locales/ (the app's own text).
 docs/      sii-format.md, decisions.md
 reference/ the Python prototypes the format was worked out with

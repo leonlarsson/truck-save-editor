@@ -186,7 +186,7 @@ The running game in the editor (`docs/decisions.md`). Built without the game at 
 - [x] 0.5.1 released (2026-11-27): several cities or viewpoints changed at once, pages without boxes, and the start screen's profile list and saves search.
 - [x] In ATS (owner, 2026-11-25): the page fills in with mph, gallons, miles and dollars, on ATS's map, with the arrow and the trail on the right roads.
 
-## Wrapped (2026-11-28, prototype)
+## Wrapped (2026-11-28)
 
 A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`docs/decisions.md`). Also from `cargo run --release -p wrapped --example wrapped`.
 

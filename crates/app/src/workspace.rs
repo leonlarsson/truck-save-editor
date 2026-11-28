@@ -1240,8 +1240,8 @@ impl Workspace {
         // The settings pages aren't about the save: no save subtitle there.
         let is_about_the_save = !matches!(self.page, Page::Settings | Page::GameSettings);
         PageHeader::new(self.page.title(cx))
-            // Live and Wrapped are new, and only tried by a few: said beside their titles.
-            .when(matches!(self.page, Page::Live | Page::Wrapped), |header| {
+            // Live is new, and only tried by a few: said beside its title.
+            .when(self.page == Page::Live, |header| {
                 header.tag(t!(cx, "live-experimental"))
             })
             .when(is_about_the_save, |header| header.subtitle(subtitle))

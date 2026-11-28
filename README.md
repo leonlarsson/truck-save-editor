@@ -74,7 +74,7 @@ A page of its own, for saves with a coach career:
   <img alt="Statistics: career totals and every delivery" src="docs/screenshots/statistics-light.png">
 </picture>
 
-### Wrapped: your career as a story (experimental)
+### Wrapped: your career as a story
 
 - **A story of slides** made from your save: how far you've driven, your trucks, your cargo, where your deliveries went, your longest haul, your fines, what the company earned, and what kind of driver all that makes you. The cover replays your deliveries on the map, along the roads you've driven.
 - **Make it yours**: an accent colour, light or dark, a title of your own, which slides it has, a language that needn't be the app's, and the bank balance left out if you'd rather not show it.

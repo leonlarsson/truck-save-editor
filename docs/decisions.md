@@ -680,3 +680,9 @@ One file of short entries instead of a folder of Architecture Decision Records. 
 **Why:** a picture can't carry a link that can be clicked, so what's on it has to be read and typed: short, and plainly the owner's. A redirect can be pointed elsewhere later (a page of its own, another domain) and every picture already posted follows.
 
 **Considered:** the GitHub address itself (too long for a slide's foot); the owner's link shortener (short, but says nothing and reads as a tracking link); a domain of the product's own name (the better address, when the owner buys one: the redirect then points there, or the line changes).
+
+## 2026-11-28: Wrapped isn't marked Experimental
+
+**Decided:** the Wrapped page carries no Experimental tag beside its title, and the README doesn't call it experimental. It keeps the New tag in the sidebar. This replaces "marked Experimental as Live is" in the entry that made it a page.
+
+**Why:** the owner's call. Live is marked because it was built without the game at hand and few have tried it; Wrapped only reads the save, was tried on real saves of both games while it was built, and can't harm one.
