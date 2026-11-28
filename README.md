@@ -108,6 +108,8 @@ A page of its own, for saves with a coach career:
 ### Garages and drivers
 
 - Every garage: buy them all, make them large, change the headquarters, remove empty ones; pick several to make them large or remove them.
+- **Add drivers** without a trip to an agency: one of the drivers your save still has for hire, into a garage with a free slot, or **fill the garages** in one go (the most skilled to the trucks that have none). Nothing is paid. A save holds a fixed number of drivers, so a large company can run out.
+- **Fill one garage, or the ones you pick**: with drivers, and with a truck of your choosing from the dealers' stock in every free truck slot, each with its own plate.
 - Every hired driver, with their face, hometown, where they are now, their truck, experience, skills and ADR: max one or all, move them to another garage (their truck goes with them), or remove them.
 
 ### The map: Cities, World map, Gallery

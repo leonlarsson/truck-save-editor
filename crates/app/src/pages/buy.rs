@@ -34,11 +34,16 @@ enum Purchase {
     Truck(BoughtTruck),
     Trailer(BoughtTrailer),
     Coach(BoughtTruck),
+    /// The same truck for every free truck slot of the garages being filled.
+    Trucks(Vec<BoughtTruck>),
 }
 
 pub struct BuyForm {
     session: Entity<Session>,
     buying: Buying,
+    /// Fill with trucks: the garages whose free truck slots all get the truck chosen (so there's
+    /// no garage to pick).
+    filling: Option<Vec<String>>,
     vehicle: Entity<SelectState<SearchableVec<DetailChoice>>>,
     garage: Entity<SelectState<SearchableVec<Choice>>>,
     /// Whether the lists have been filled (the dealers' stock is read on first use).
@@ -50,6 +55,7 @@ impl BuyForm {
     fn new(
         session: Entity<Session>,
         buying: Buying,
+        filling: Option<Vec<String>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -77,6 +83,7 @@ impl BuyForm {
         Self {
             session,
             buying,
+            filling,
             vehicle,
             garage,
             is_filled: false,
@@ -87,11 +94,33 @@ impl BuyForm {
     /// The garages with room for what's being bought, as the save will be after the changes.
     fn targets(&self, cx: &App) -> Vec<String> {
         let session = self.session.read(cx);
+        if let Some(filling) = &self.filling {
+            // Of the garages asked for, those with a free truck slot.
+            let mut targets = session.buy_targets();
+            targets.retain(|garage| filling.contains(garage));
+            return targets;
+        }
         match self.buying {
             Buying::Truck => session.buy_targets(),
             Buying::Trailer => session.trailer_targets(),
             Buying::Coach => Vec::new(),
         }
+    }
+
+    /// Fill with trucks: each garage being filled that has free truck slots, with how many (as
+    /// the save will be after the changes so far). `None` when a single truck is being added.
+    fn free_slots(&self, cx: &App) -> Option<Vec<(String, usize)>> {
+        self.filling.as_ref()?;
+        let targets = self.targets(cx);
+        let garages = self.session.read(cx).garages();
+        Some(
+            garages
+                .into_iter()
+                .filter(|garage| targets.contains(&garage.id))
+                .map(|garage| (garage.id, garage.slots.saturating_sub(garage.trucks)))
+                .filter(|(_, free)| *free > 0)
+                .collect(),
+        )
     }
 
     /// The dealer's stock as choices (this save's DLCs only), once it's read.
@@ -218,10 +247,40 @@ impl BuyForm {
             let hq = format!("garage.{}", self.session.read(cx).career().hq_city);
             return Ok(Purchase::Coach(BoughtTruck {
                 model: coach.model.clone(),
-                accessories: coach.accessories.clone(),
+                accessories: std::sync::Arc::new(coach.accessories.clone()),
                 garage: String::new(),
                 plates: game_data::new_plates(cx, &hq, "bus", 1),
             }));
+        }
+        if let Some(slots) = self.free_slots(cx) {
+            if slots.is_empty() {
+                return Err(t!(cx, "buy-fill-no-room"));
+            }
+            // No garage to pick here: only the truck.
+            let choose_text: SharedString = t!(cx, "buy-fill-choose");
+            let choose = || choose_text.clone();
+            let path = selected(&self.vehicle, cx).ok_or_else(choose)?;
+            let trucks = game_data::dealer_trucks(cx).ok_or_else(choose)?;
+            let truck = trucks
+                .iter()
+                .find(|truck| truck.path == path)
+                .ok_or_else(choose)?;
+            // One copy of the parts, shared by every truck added.
+            let accessories = std::sync::Arc::new(truck.accessories.clone());
+            let mut bought = Vec::new();
+            for (garage, free) in slots {
+                // A plate each, made for the garage's country.
+                let plates = game_data::new_plates(cx, &garage, "truck", free);
+                for index in 0..free {
+                    bought.push(BoughtTruck {
+                        model: truck.model.clone(),
+                        accessories: accessories.clone(),
+                        garage: garage.clone(),
+                        plates: plates.get(index).cloned().into_iter().collect(),
+                    });
+                }
+            }
+            return Ok(Purchase::Trucks(bought));
         }
         if self.targets(cx).is_empty() {
             return Err(match self.buying {
@@ -243,7 +302,7 @@ impl BuyForm {
                 let plates = game_data::new_plates(cx, &garage, "truck", 1);
                 Ok(Purchase::Truck(BoughtTruck {
                     model: truck.model.clone(),
-                    accessories: truck.accessories.clone(),
+                    accessories: std::sync::Arc::new(truck.accessories.clone()),
                     garage,
                     plates,
                 }))
@@ -280,11 +339,13 @@ impl BuyForm {
             return;
         };
         let title = match &purchase {
+            Purchase::Trucks(trucks) => t!(cx, "buy-fill-added", count = trucks.len()),
             Purchase::Truck(_) => t!(cx, "buy-truck-added"),
             Purchase::Trailer(_) => t!(cx, "buy-trailer-added"),
             Purchase::Coach(_) => t!(cx, "buy-coach-added"),
         };
         self.session.update(cx, |session, cx| match purchase {
+            Purchase::Trucks(trucks) => session.buy_trucks(trucks, cx),
             Purchase::Truck(truck) => session.buy_truck(truck, cx),
             Purchase::Trailer(trailer) => session.buy_trailer(trailer, cx),
             Purchase::Coach(coach) => session.buy_coach(coach, cx),
@@ -309,7 +370,19 @@ impl Render for BuyForm {
         } else {
             t!(cx, "truck-part-loading")
         };
+        // Fill with trucks: how many trucks that is, in how many garages.
+        let fill_count = self
+            .free_slots(cx)
+            .filter(|slots| !slots.is_empty())
+            .map(|slots| {
+                let trucks: usize = slots.iter().map(|(_, free)| free).sum();
+                t!(cx, "buy-fill-count", trucks = trucks, garages = slots.len())
+            });
+        let is_filling = self.filling.is_some();
         let (description, label) = match self.buying {
+            Buying::Truck if is_filling => {
+                (t!(cx, "buy-fill-description"), t!(cx, "buy-truck-model"))
+            }
             Buying::Truck => (t!(cx, "buy-truck-description"), t!(cx, "buy-truck-model")),
             Buying::Trailer => (
                 t!(cx, "buy-trailer-description"),
@@ -327,8 +400,9 @@ impl Render for BuyForm {
                     .child(description),
             )
             .child(field(label, &self.vehicle, placeholder.clone()))
-            // Coaches aren't kept in garages.
-            .when(self.buying != Buying::Coach, |this| {
+            .children(fill_count.map(|count| div().text_sm().child(count)))
+            // Coaches aren't kept in garages; a fill has its garages already.
+            .when(self.buying != Buying::Coach && !is_filling, |this| {
                 this.child(field(t!(cx, "column-garage"), &self.garage, placeholder))
             })
             .child(
@@ -382,7 +456,7 @@ where
 
 /// Opens Buy a truck (or a trailer) in a side panel.
 pub fn open(session: Entity<Session>, buying: Buying, window: &mut Window, cx: &mut App) {
-    let view = cx.new(|cx| BuyForm::new(session, buying, window, cx));
+    let view = cx.new(|cx| BuyForm::new(session, buying, None, window, cx));
     window.open_sheet(cx, move |sheet, _, cx| {
         sheet
             .title(match buying {
@@ -390,6 +464,23 @@ pub fn open(session: Entity<Session>, buying: Buying, window: &mut Window, cx: &
                 Buying::Trailer => t!(cx, "buy-trailer-title"),
                 Buying::Coach => t!(cx, "buy-coach-title"),
             })
+            .size(px(crate::pages::details::SHEET_WIDTH))
+            .child(view.clone())
+    });
+}
+
+/// Opens Fill with trucks in a side panel: the truck chosen goes into every free truck slot of
+/// `garages` (one garage's panel, or the garages picked in the list).
+pub fn open_fill(
+    session: Entity<Session>,
+    garages: Vec<String>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let view = cx.new(|cx| BuyForm::new(session, Buying::Truck, Some(garages), window, cx));
+    window.open_sheet(cx, move |sheet, _, cx| {
+        sheet
+            .title(t!(cx, "buy-fill-title"))
             .size(px(crate::pages::details::SHEET_WIDTH))
             .child(view.clone())
     });

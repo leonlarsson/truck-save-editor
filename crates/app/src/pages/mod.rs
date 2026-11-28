@@ -10,6 +10,7 @@ pub mod fleet;
 pub mod gallery;
 pub mod game_settings;
 pub mod garages;
+pub mod hire;
 pub mod jobs;
 pub mod licences;
 pub mod live;

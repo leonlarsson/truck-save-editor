@@ -251,6 +251,9 @@ impl Render for DriversPage {
             .filter(|d| d.skills == Skills::maxed())
             .count();
         let summary = t!(cx, "drivers-summary", count = count, maxed = maxed);
+        let fill_count = self.session.read(cx).fill_garages_count(None);
+        let fill_problem = crate::pages::hire::fill_problem(self.session.read(cx), None, cx);
+        let session_for_empty = self.session.clone();
 
         // While rows are picked, what can be done to them takes the toolbar's place.
         let toolbar = match pick_bar {
@@ -269,20 +272,53 @@ impl Render for DriversPage {
                         .child(summary),
                 )
                 .child(
-                    Button::new("max-drivers")
-                        .small()
-                        .outline()
-                        .label(t!(cx, "drivers-max-all"))
-                        .tip(t!(
-                            cx,
-                            "drivers-max-all-tooltip",
-                            game = crate::labels::current_game_key(cx)
-                        ))
-                        .disabled(maxed == count)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.session
-                                .update(cx, |session, cx| session.max_all_drivers(cx));
-                        })),
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Button::new("add-driver")
+                                .small()
+                                .ghost()
+                                .label(t!(cx, "hire-driver"))
+                                .tip(t!(cx, "hire-driver-description"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    crate::pages::hire::open(this.session.clone(), None, window, cx)
+                                })),
+                        )
+                        .child(
+                            // Off with the reason when there's no free slot or no driver left.
+                            Button::new("fill-garages")
+                                .small()
+                                .outline()
+                                .label(t!(cx, "hire-fill"))
+                                .tip(fill_problem.clone().unwrap_or_else(|| {
+                                    t!(cx, "hire-fill-tooltip", count = fill_count)
+                                }))
+                                .disabled(fill_problem.is_some())
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    crate::pages::hire::fill_garages(
+                                        &this.session,
+                                        None,
+                                        window,
+                                        cx,
+                                    )
+                                })),
+                        )
+                        .child(
+                            Button::new("max-drivers")
+                                .small()
+                                .outline()
+                                .label(t!(cx, "drivers-max-all"))
+                                .tip(t!(
+                                    cx,
+                                    "drivers-max-all-tooltip",
+                                    game = crate::labels::current_game_key(cx)
+                                ))
+                                .disabled(maxed == count)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.session
+                                        .update(cx, |session, cx| session.max_all_drivers(cx));
+                                })),
+                        ),
                 )
                 .into_any_element(),
         };
@@ -319,7 +355,21 @@ impl Render for DriversPage {
                         ),
                         Some(
                             crate::ui::EmptyState::new(t!(cx, "drivers-none"))
-                                .description(t!(cx, "drivers-none-body")),
+                                .description(t!(cx, "drivers-none-body"))
+                                .action(
+                                    Button::new("empty-add-driver")
+                                        .small()
+                                        .outline()
+                                        .label(t!(cx, "hire-driver"))
+                                        .on_click(move |_, window, cx| {
+                                            crate::pages::hire::open(
+                                                session_for_empty.clone(),
+                                                None,
+                                                window,
+                                                cx,
+                                            )
+                                        }),
+                                ),
                         ),
                         cx,
                     )),

@@ -465,6 +465,9 @@ impl Workspace {
             Page::Gallery => opened
                 .gallery
                 .update(cx, |page, cx| page.pick_first(count, cx)),
+            Page::Garages => opened
+                .garages
+                .update(cx, |page, cx| page.pick_first(count, cx)),
             page => eprintln!("TSE_SCRIPT: `pick` doesn't know the {} page", page.slug()),
         }
     }
@@ -597,6 +600,12 @@ impl Workspace {
             }
             PaletteCommand::SavedColours => {
                 crate::pages::saved_colours::open(session.clone(), window, cx);
+            }
+            PaletteCommand::AddDriver => {
+                crate::pages::hire::open(session.clone(), None, window, cx);
+            }
+            PaletteCommand::FillGarages => {
+                crate::pages::hire::fill_garages(&session, None, window, cx);
             }
             PaletteCommand::BuyTruck => {
                 crate::pages::buy::open(

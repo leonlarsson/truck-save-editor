@@ -1,5 +1,5 @@
 //! The drivers the company has hired (`driver_ai` units listed in `player.drivers`): their skills,
-//! experience, where they're from, and maxing them out.
+//! experience, where they're from, and maxing them out. Adding one is in `hiring.rs`.
 
 use sii::{Document, Value, value};
 
@@ -43,16 +43,6 @@ pub fn drivers(document: &Document) -> Vec<Driver> {
         .filter_map(|id| document.unit(id))
         .filter(|unit| unit.kind == "driver_ai")
         .map(|unit| {
-            let level = |field: &str| {
-                unit.single(field)
-                    .and_then(value::parse_i64)
-                    .map_or(0, |v| v.clamp(0, i64::from(u8::MAX)) as u8)
-            };
-            let city = |field: &str| {
-                unit.single(field)
-                    .map(|text| value::parse_string(text).into_owned())
-                    .unwrap_or_default()
-            };
             // The truck in the driver's garage slot (that's what the game shows); the driver's own
             // fields when they aren't in a garage (they're often empty in current saves).
             let truck = slot_trucks.get(unit.id.as_str()).cloned().or_else(|| {
@@ -62,26 +52,42 @@ pub fn drivers(document: &Document) -> Vec<Driver> {
                     .find(|id| *id != "null")
                     .map(str::to_string)
             });
-            Driver {
-                id: unit.id.clone(),
-                hometown: city("hometown"),
-                current_city: city("current_city"),
-                experience: unit
-                    .single("experience_points")
-                    .and_then(value::parse_i64)
-                    .unwrap_or(0),
-                skills: Skills {
-                    adr: level("adr"),
-                    long_distance: level("long_dist"),
-                    high_value_cargo: level("heavy"),
-                    fragile_cargo: level("fragile"),
-                    just_in_time: level("urgent"),
-                    ecodriving: level("mechanical"),
-                },
-                truck,
-            }
+            read_driver(unit, truck)
         })
         .collect()
+}
+
+/// One `driver_ai` unit as a `Driver`, hired or still for hire (`hiring.rs`), with the truck it
+/// drives.
+pub(crate) fn read_driver(unit: &sii::Unit, truck: Option<String>) -> Driver {
+    let level = |field: &str| {
+        unit.single(field)
+            .and_then(value::parse_i64)
+            .map_or(0, |v| v.clamp(0, i64::from(u8::MAX)) as u8)
+    };
+    let city = |field: &str| {
+        unit.single(field)
+            .map(|text| value::parse_string(text).into_owned())
+            .unwrap_or_default()
+    };
+    Driver {
+        id: unit.id.clone(),
+        hometown: city("hometown"),
+        current_city: city("current_city"),
+        experience: unit
+            .single("experience_points")
+            .and_then(value::parse_i64)
+            .unwrap_or(0),
+        skills: Skills {
+            adr: level("adr"),
+            long_distance: level("long_dist"),
+            high_value_cargo: level("heavy"),
+            fragile_cargo: level("fragile"),
+            just_in_time: level("urgent"),
+            ecodriving: level("mechanical"),
+        },
+        truck,
+    }
 }
 
 /// Gives a driver every skill at its highest level and every ADR class. `false` if there's no

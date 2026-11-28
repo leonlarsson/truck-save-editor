@@ -305,7 +305,7 @@ filter-count = { $shown } von { $total }
 filter-no-matches = Keine Treffer
 filter-no-matches-body = Versuche eine andere Suche oder setze die Filter zurück.
 drivers-none = Noch keine Fahrer eingestellt
-drivers-none-body = Stelle im Spiel Fahrer bei einer Arbeitsagentur ein, dann erscheinen sie hier.
+drivers-none-body = Füge hier einen Fahrer hinzu, oder stelle im Spiel einen bei einer Arbeitsagentur ein.
 jobs-none = Keine Auftragsangebote
 jobs-none-body = Das Spiel füllt die Auftragsangebote, während du fährst; dieser Spielstand hat noch keine.
 filter-clear = Filter zurücksetzen
@@ -813,6 +813,58 @@ buy-coach-model = Reisebus
 buy-coach-added = Reisebus hinzugefügt: Er gehört beim Speichern zu deinen Reisebussen.
 buy-coach-choose = Wähle einen Reisebus.
 buy-coach-change = Neuer Reisebus
+hire-driver = Fahrer hinzufügen…
+hire-driver-title = Fahrer hinzufügen
+hire-driver-description = Fügt deinem Unternehmen beim Speichern einen der Fahrer hinzu, die dieser Spielstand noch zum Einstellen hat, in einer Garage mit freiem Fahrerplatz. Es wird nichts bezahlt: Dein Geld bleibt, wie es ist. Rückgängig nimmt es zurück.
+hire-driver-option = { $levels ->
+    [0] Keine Fähigkeitsstufen
+    [one] 1 Fähigkeitsstufe
+   *[other] { $levels } Fähigkeitsstufen
+} · { $experience } XP
+hire-driver-skill = { $skill } { $level }
+hire-driver-hazard = { $game ->
+    [ats] Gefahrgut: { $classes }
+   *[other] ADR: { $classes }
+}
+hire-driver-no-skills = Noch keine Fähigkeiten
+hire-driver-added = Fahrer hinzugefügt: Er gehört beim Speichern zu deinem Unternehmen.
+hire-driver-choose = Wähle eine Garage und einen Fahrer.
+hire-driver-no-room = Keine deiner Garagen hat einen freien Fahrerplatz: Kaufe oder erweitere eine unter Garagen, oder mach einen Platz frei.
+hire-driver-none-left = Keine Fahrer mehr zum Hinzufügen: Alle Fahrer, die dieser Spielstand zum Einstellen hat, sind schon in deinem Unternehmen.
+hire-driver-garage-full = Diese Garage hat keinen freien Fahrerplatz.
+hire-driver-quick = Fahrer hinzufügen
+hire-driver-quick-tooltip = Fügt dieser Garage beim Speichern den fähigsten Fahrer hinzu, der noch einzustellen ist. Es wird nichts bezahlt. Rückgängig nimmt es zurück. Um den Fahrer selbst zu wählen, nutze Fahrer hinzufügen… unter Fahrer.
+hire-fill = Garagen füllen
+hire-fill-tooltip = Fügt beim Speichern jedem freien Fahrerplatz einen Fahrer hinzu, die fähigsten zu den Lkw ohne Fahrer ({ $count } hinzuzufügen). Es wird nichts bezahlt. Rückgängig nimmt es zurück.
+hire-fill-done = { $count ->
+    [one] 1 Fahrer hinzugefügt: Er gehört beim Speichern zu deinem Unternehmen.
+   *[other] { $count } Fahrer hinzugefügt: Sie gehören beim Speichern zu deinem Unternehmen.
+}
+hire-fill-ran-out = Einige Plätze bleiben frei: Dieser Spielstand hat keine weiteren Fahrer zum Einstellen.
+hire-fill-these = Mit Fahrern füllen
+hire-fill-these-tooltip = Fügt hier beim Speichern jedem freien Fahrerplatz einen Fahrer hinzu, die fähigsten zu den Lkw ohne Fahrer. Es wird nichts bezahlt. Rückgängig nimmt es zurück.
+hire-fill-these-no-room = Hier gibt es keinen freien Fahrerplatz zu füllen.
+buy-fill = Mit Lkw füllen…
+buy-fill-title = Mit Lkw füllen
+buy-fill-description = Fügt hier beim Speichern jedem freien Lkw-Platz den gewählten Lkw hinzu, wie ihn die Händler des Spiels fertig verkaufen, jeden mit eigenem Kennzeichen. Es wird nichts bezahlt: Dein Geld bleibt, wie es ist. Rückgängig nimmt sie zurück.
+buy-fill-count = { $trucks ->
+    [one] 1 Lkw
+   *[other] { $trucks } Lkw
+} in { $garages ->
+    [one] 1 Garage
+   *[other] { $garages } Garagen
+}
+buy-fill-added = { $count ->
+    [one] 1 Lkw hinzugefügt: Er gehört beim Speichern zu deinem Unternehmen.
+   *[other] { $count } Lkw hinzugefügt: Sie gehören beim Speichern zu deinem Unternehmen.
+}
+buy-fill-no-room = Hier gibt es keinen freien Lkw-Platz zu füllen.
+buy-fill-choose = Wähle einen Lkw.
+hire-change = Neue Fahrer
+hire-change-after = { $count ->
+    [one] 1 Fahrer
+   *[other] { $count } Fahrer
+}
 coach-change-after = Deine Reisebusse
 fleet-none-coaches = Noch keine eigenen Reisebusse
 fleet-none-coaches-body = Füge hier einen hinzu, oder kaufe im Spiel einen beim Busverkäufer.

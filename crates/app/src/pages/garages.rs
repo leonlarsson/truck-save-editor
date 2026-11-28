@@ -184,7 +184,12 @@ impl GaragesPage {
         let ids = picks.ids();
         let table = self.table.clone();
         let large_ids = ids.clone();
+        let driver_ids = ids.clone();
+        let truck_ids = ids.clone();
         let remove_ids = ids;
+        // Why the picked garages can't take more drivers, if they can't.
+        let drivers_problem =
+            crate::pages::hire::fill_problem(self.session.read(cx), Some(&driver_ids), cx);
         let bar = crate::ui::PickBar::new(picks.len(), move |_, cx| {
             table.update(cx, |table, cx| {
                 table.delegate_mut().picks.clear();
@@ -202,6 +207,37 @@ impl GaragesPage {
                         .update(cx, |session, cx| session.upgrade_garages_many(&ids, cx));
                     let title = t!(cx, "picks-done-large", count = ids.len());
                     crate::ui::picks_done(title, true, window, cx);
+                })),
+        )
+        .action(
+            Button::new("picks-fill-drivers")
+                .small()
+                .outline()
+                .label(t!(cx, "hire-fill-these"))
+                .tip(
+                    drivers_problem
+                        .clone()
+                        .unwrap_or_else(|| t!(cx, "hire-fill-these-tooltip")),
+                )
+                .disabled(drivers_problem.is_some())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    crate::pages::hire::fill_garages(&this.session, Some(&driver_ids), window, cx);
+                    cx.notify();
+                })),
+        )
+        .action(
+            Button::new("picks-fill-trucks")
+                .small()
+                .outline()
+                .label(t!(cx, "buy-fill"))
+                .tip(t!(cx, "buy-fill-description"))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    crate::pages::buy::open_fill(
+                        this.session.clone(),
+                        truck_ids.clone(),
+                        window,
+                        cx,
+                    )
                 })),
         )
         .action(
@@ -231,6 +267,26 @@ impl GaragesPage {
                 })),
         );
         Some(bar)
+    }
+
+    /// Ticks the first rows' checkboxes (for `TSE_SCRIPT`'s `pick` step, to look at the bar).
+    pub(crate) fn pick_first(&mut self, count: usize, cx: &mut Context<Self>) {
+        self.table.update(cx, |table, cx| {
+            let delegate = table.delegate_mut();
+            let ids: Vec<String> = delegate
+                .garages
+                .iter()
+                .take(count)
+                .map(|garage| garage.id.clone())
+                .collect();
+            for id in &ids {
+                if !delegate.picks.contains(id) {
+                    delegate.picks.toggle(id);
+                }
+            }
+            cx.notify();
+        });
+        cx.notify();
     }
 
     fn upgrade(&mut self, buy_all: bool, cx: &mut Context<Self>) {

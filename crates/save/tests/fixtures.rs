@@ -807,3 +807,81 @@ fn real_saves_have_readable_statistics() {
         println!("save {index}: {} deliveries", deliveries.len());
     }
 }
+
+#[test]
+fn real_saves_fill_their_garages_with_drivers() {
+    for dir in slot_dirs() {
+        let mut slot = save::load(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+        let hired_before = save::drivers(&slot.game).len();
+        let for_hire = save::drivers_for_hire(&slot.game);
+        // A driver for hire has no hometown yet: it gets its garage's.
+        assert!(
+            for_hire.iter().all(|driver| driver.hometown.is_empty()),
+            "{}: a driver for hire has a hometown",
+            dir.display()
+        );
+        let plan = save::fill_plan(&slot.game, None);
+        if save::hire_targets(&slot.game).is_empty() || for_hire.is_empty() {
+            assert!(plan.is_empty(), "{}", dir.display());
+            continue;
+        }
+        assert!(!plan.is_empty(), "{}: nothing to fill", dir.display());
+        for (driver, garage) in &plan {
+            assert_eq!(
+                save::hire_driver(&mut slot.game, driver, garage),
+                Ok(()),
+                "{}: a planned driver couldn't be added",
+                dir.display()
+            );
+        }
+        let hired = save::drivers(&slot.game);
+        assert_eq!(hired.len(), hired_before + plan.len(), "{}", dir.display());
+        // Each is in a garage of its hometown, and the lists alongside kept in step: any of them
+        // can be removed again.
+        for (driver, garage) in &plan {
+            let added = hired.iter().find(|d| &d.id == driver);
+            let city = garage.strip_prefix("garage.").unwrap_or(garage);
+            assert_eq!(
+                added.map(|d| d.hometown.as_str()),
+                Some(city),
+                "{}",
+                dir.display()
+            );
+            assert_eq!(
+                save::garage_of(&slot.game, driver).as_ref(),
+                Some(garage),
+                "{}",
+                dir.display()
+            );
+        }
+        let last = save::Removal::Driver(plan[plan.len() - 1].0.clone());
+        assert_eq!(
+            save::can_remove(&slot.game, &last),
+            Ok(()),
+            "{}",
+            dir.display()
+        );
+        // Either the drivers or the room ran out.
+        assert!(
+            save::hire_targets(&slot.game).is_empty()
+                || save::drivers_for_hire(&slot.game).is_empty(),
+            "{}",
+            dir.display()
+        );
+        // Still one tree, and it writes and reads back the same.
+        assert_eq!(
+            save::drop_unreachable(&mut slot.game),
+            0,
+            "{}",
+            dir.display()
+        );
+        // (`assert!`, not `assert_eq!`: a failure mustn't print a save.)
+        let text = sii::to_text(&slot.game);
+        let read = sii::parse_text(&text).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+        assert!(
+            sii::to_text(&read) == text,
+            "{}: reads back differently",
+            dir.display()
+        );
+    }
+}

@@ -301,7 +301,7 @@ filter-count = { $shown } of { $total }
 filter-no-matches = Nothing matches
 filter-no-matches-body = Try a different search, or clear the filters.
 drivers-none = No drivers hired yet
-drivers-none-body = Hire drivers at a recruitment agency in the game, and they show up here.
+drivers-none-body = Add a driver here, or hire one at a recruitment agency in the game.
 jobs-none = No job offers
 jobs-none-body = The game fills the job market as you drive; this save has none yet.
 filter-clear = Clear filters
@@ -809,6 +809,58 @@ buy-coach-model = Coach
 buy-coach-added = Coach added: it joins your coaches when you save.
 buy-coach-choose = Choose a coach.
 buy-coach-change = New coach
+hire-driver = Add a driver…
+hire-driver-title = Add a driver
+hire-driver-description = Adds one of the drivers this save still has for hire to your company when you save, in a garage with a free driver slot. Nothing is paid: your money stays as it is. Undo takes it back.
+hire-driver-option = { $levels ->
+    [0] No skill levels
+    [one] 1 skill level
+   *[other] { $levels } skill levels
+} · { $experience } XP
+hire-driver-skill = { $skill } { $level }
+hire-driver-hazard = { $game ->
+    [ats] Hazardous cargo: { $classes }
+   *[other] ADR: { $classes }
+}
+hire-driver-no-skills = No skills yet
+hire-driver-added = Driver added: they join your company when you save.
+hire-driver-choose = Choose a garage and a driver.
+hire-driver-no-room = None of your garages has a free driver slot: buy or upgrade one on Garages, or free a slot.
+hire-driver-none-left = No drivers left to add: every driver this save has for hire is in your company already.
+hire-driver-garage-full = This garage has no free driver slot.
+hire-driver-quick = Add a driver
+hire-driver-quick-tooltip = Adds the most skilled driver still for hire to this garage when you save. Nothing is paid. Undo takes it back. To choose the driver yourself, use Add a driver… on Drivers.
+hire-fill = Fill the garages
+hire-fill-tooltip = Adds a driver to every free driver slot when you save, the most skilled to the trucks that have none ({ $count } to add). Nothing is paid. Undo takes it back.
+hire-fill-done = { $count ->
+    [one] 1 driver added: they join your company when you save.
+   *[other] { $count } drivers added: they join your company when you save.
+}
+hire-fill-ran-out = Some slots stay free: this save has no more drivers for hire.
+hire-fill-these = Fill with drivers
+hire-fill-these-tooltip = Adds a driver to every free driver slot here when you save, the most skilled to the trucks that have none. Nothing is paid. Undo takes it back.
+hire-fill-these-no-room = There's no free driver slot to fill here.
+buy-fill = Fill with trucks…
+buy-fill-title = Fill with trucks
+buy-fill-description = Adds the truck you choose to every free truck slot here when you save, as the game's dealers sell it ready-made, each with a plate of its own. Nothing is paid: your money stays as it is. Undo takes them back.
+buy-fill-count = { $trucks ->
+    [one] 1 truck
+   *[other] { $trucks } trucks
+} in { $garages ->
+    [one] 1 garage
+   *[other] { $garages } garages
+}
+buy-fill-added = { $count ->
+    [one] 1 truck added: it joins your company when you save.
+   *[other] { $count } trucks added: they join your company when you save.
+}
+buy-fill-no-room = There's no free truck slot to fill here.
+buy-fill-choose = Choose a truck.
+hire-change = New drivers
+hire-change-after = { $count ->
+    [one] 1 driver
+   *[other] { $count } drivers
+}
 coach-change-after = Your coaches
 fleet-none-coaches = No coaches of your own yet
 fleet-none-coaches-body = Add one here, or buy one at the coach dealer in the game.

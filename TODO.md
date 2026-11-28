@@ -153,6 +153,15 @@ Agreed work, in order. Each step should end with something the owner can see or 
 - [ ] Trucks the game lists as N/A (brand and engine unknown; one drives as an old Scania R 420, maybe from TruckersMP): find what their data points at, and say so in Fleet (owner: leave for now, 2026-11-25).
   - [ ] Build a truck from any parts the configurator offers, starting from a dealer's.
 
+- [x] Add drivers from the app, in both games (2026-11-28, `docs/decisions.md`): Add a driver… (a garage with a free driver slot, and one of the drivers the save still has for hire), Add a driver in a garage's panel (the most skilled), and Fill the garages (every free slot, the most skilled to the trucks that have none). Trucks for the new drivers stay a separate step (Add a truck…, Copy).
+  - [x] Fill with drivers and Fill with trucks… for one garage (its panel) and for the garages picked on Garages (2026-11-28): the truck is one from the dealers' stock, the same list as Add a truck…. A copy of a truck you own as the one to fill with is left for later (owner, 2026-11-28).
+  - [x] In game (owner, ETS2, 2026-11-28): three garages filled with trucks and then with drivers: five trucks each with a plate of its own for the garage's country, a driver on each, all fifteen on jobs after one sleep. Drivers filled into a garage with two waiting trucks took those first; the game keeps the idle ones' look-for-work event going itself.
+  - [x] In game (owner, ETS2, 2026-11-28): two added drivers show in Driver Manager with a name, a face and the skills the editor listed, each in its garage; the one whose slot had a truck is assigned it and took a job after one sleep; the one without a truck rests and does no harm.
+  - [ ] In game (owner): an added driver's earnings after its first delivery; the same in ATS; a career that never hired opens Driver Manager.
+  - [ ] Remove deletes a hired driver from the save for good (one fewer to ever hire). The game seems to put a dismissed driver back with those for hire (`state` with its top bit set, hometown kept): do the same? (owner's call)
+  - [ ] Add a driver from a truck's panel: the panel doesn't show the truck's driver yet.
+- [ ] Game settings: traffic density (`g_traffic`) and parking double trailers, beside the console and convoys.
+- [ ] Ideas (owner's call): a profile out as a ZIP and in again (without its World of Trucks login); Statistics and the delivery log exported as CSV.
 - [ ] Cars: the player's car (`player.cars`, ATS's Road Trip car) in Fleet, with fuel, wear, repairs and plate.
 - [ ] Create a new save: a fresh career in a new local profile, from the start screen (see "Starting fresh").
 - [ ] Plates: layout and badges (the region's plate, badge images, text placement), from the game's own plate definitions.

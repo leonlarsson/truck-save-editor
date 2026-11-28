@@ -319,7 +319,7 @@ filter-count = { $shown } z { $total }
 filter-no-matches = Nic nie pasuje
 filter-no-matches-body = Spróbuj innego wyszukiwania albo wyczyść filtry.
 drivers-none = Nie zatrudniono jeszcze kierowców
-drivers-none-body = Zatrudnij kierowców w agencji pracy w grze, a pojawią się tutaj.
+drivers-none-body = Dodaj kierowcę tutaj albo zatrudnij go w agencji pracy w grze.
 jobs-none = Brak ofert zleceń
 jobs-none-body = Gra dodaje oferty zleceń podczas jazdy; ten zapis jeszcze żadnych nie ma.
 filter-clear = Wyczyść filtry
@@ -849,6 +849,65 @@ buy-coach-model = Autokar
 buy-coach-added = Autokar dodany: dołączy do twoich autokarów przy zapisie.
 buy-coach-choose = Wybierz autokar.
 buy-coach-change = Nowy autokar
+hire-driver = Dodaj kierowcę…
+hire-driver-title = Dodaj kierowcę
+hire-driver-description = Dodaje do twojej firmy przy zapisie jednego z kierowców, których ten zapis ma jeszcze do zatrudnienia, w garażu z wolnym miejscem dla kierowcy. Nic nie jest płacone: twoje pieniądze pozostają bez zmian. Cofnij odwraca zmianę.
+hire-driver-option = { $levels ->
+    [0] Brak poziomów umiejętności
+    [one] 1 poziom umiejętności
+    [few] { $levels } poziomy umiejętności
+    [many] { $levels } poziomów umiejętności
+   *[other] { $levels } poziomu umiejętności
+} · { $experience } XP
+hire-driver-skill = { $skill } { $level }
+hire-driver-hazard = { $game ->
+    [ats] Ładunki niebezpieczne: { $classes }
+   *[other] ADR: { $classes }
+}
+hire-driver-no-skills = Jeszcze bez umiejętności
+hire-driver-added = Kierowca dodany: dołączy do twojej firmy przy zapisie.
+hire-driver-choose = Wybierz garaż i kierowcę.
+hire-driver-no-room = Żaden z twoich garaży nie ma wolnego miejsca dla kierowcy: kup lub rozbuduj garaż w zakładce Garaże albo zwolnij miejsce.
+hire-driver-none-left = Nie ma już kierowców do dodania: wszyscy kierowcy, których ten zapis ma do zatrudnienia, są już w twojej firmie.
+hire-driver-garage-full = Ten garaż nie ma wolnego miejsca dla kierowcy.
+hire-driver-quick = Dodaj kierowcę
+hire-driver-quick-tooltip = Dodaje do tego garażu przy zapisie najlepiej wyszkolonego kierowcę, który jest jeszcze do zatrudnienia. Nic nie jest płacone. Cofnij odwraca zmianę. Aby samodzielnie wybrać kierowcę, użyj Dodaj kierowcę… w zakładce Kierowcy.
+hire-fill = Zapełnij garaże
+hire-fill-tooltip = Dodaje przy zapisie kierowcę na każde wolne miejsce dla kierowcy, najlepszych do ciężarówek bez kierowcy (do dodania: { $count }). Nic nie jest płacone. Cofnij odwraca zmianę.
+hire-fill-done = { $count ->
+    [one] Dodano 1 kierowcę: dołączy do twojej firmy przy zapisie.
+    [few] Dodano { $count } kierowców: dołączą do twojej firmy przy zapisie.
+    [many] Dodano { $count } kierowców: dołączą do twojej firmy przy zapisie.
+   *[other] Dodano { $count } kierowcy: dołączą do twojej firmy przy zapisie.
+}
+hire-fill-ran-out = Część miejsc pozostaje wolna: ten zapis nie ma więcej kierowców do zatrudnienia.
+hire-fill-these = Zapełnij kierowcami
+hire-fill-these-tooltip = Dodaje tutaj przy zapisie kierowcę na każde wolne miejsce dla kierowcy, najlepszych do ciężarówek bez kierowcy. Nic nie jest płacone. Cofnij odwraca zmianę.
+hire-fill-these-no-room = Nie ma tu wolnego miejsca dla kierowcy do zapełnienia.
+buy-fill = Zapełnij ciężarówkami…
+buy-fill-title = Zapełnij ciężarówkami
+buy-fill-description = Dodaje tutaj przy zapisie wybraną ciężarówkę na każde wolne miejsce na ciężarówkę, tak jak dealerzy w grze sprzedają ją gotową, każdą z własną tablicą. Nic nie jest płacone: twoje pieniądze pozostają bez zmian. Cofnij odwraca zmianę.
+buy-fill-count = { $trucks ->
+    [one] 1 ciężarówka
+    [few] { $trucks } ciężarówki
+    [many] { $trucks } ciężarówek
+   *[other] { $trucks } ciężarówki
+}, garaże: { $garages }
+buy-fill-added = { $count ->
+    [one] Dodano 1 ciężarówkę: dołączy do twojej firmy przy zapisie.
+    [few] Dodano { $count } ciężarówki: dołączą do twojej firmy przy zapisie.
+    [many] Dodano { $count } ciężarówek: dołączą do twojej firmy przy zapisie.
+   *[other] Dodano { $count } ciężarówki: dołączą do twojej firmy przy zapisie.
+}
+buy-fill-no-room = Nie ma tu wolnego miejsca na ciężarówkę do zapełnienia.
+buy-fill-choose = Wybierz ciężarówkę.
+hire-change = Nowi kierowcy
+hire-change-after = { $count ->
+    [one] 1 kierowca
+    [few] { $count } kierowców
+    [many] { $count } kierowców
+   *[other] { $count } kierowcy
+}
 coach-change-after = Twoje autokary
 fleet-none-coaches = Nie masz jeszcze własnych autokarów
 fleet-none-coaches-body = Dodaj go tutaj albo kup u dealera autokarów w grze.

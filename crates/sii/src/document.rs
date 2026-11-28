@@ -13,6 +13,10 @@ pub struct Document {
     units: Vec<Unit>,
     /// Unit id → position in `units`.
     index: HashMap<String, usize>,
+    /// The highest anonymous id's number among `units` (0 with none), kept as units come and go:
+    /// asking for new ids would otherwise read every unit's id each time, which adds up when an
+    /// edit adds hundreds of units one after another.
+    highest_nameless: u64,
 }
 
 impl Document {
@@ -25,6 +29,9 @@ impl Document {
         // `null` and anonymous ids aren't references, so they aren't indexed.
         if unit.id != "null" {
             self.index.insert(unit.id.clone(), self.units.len());
+        }
+        if let Some(value) = nameless_value(&unit.id) {
+            self.highest_nameless = self.highest_nameless.max(value);
         }
         self.units.push(unit);
     }
@@ -97,12 +104,7 @@ impl Document {
     /// after the highest anonymous id in the document, 8 apart as the game's are (they're its
     /// memory addresses, which it hands out again each time it saves).
     pub fn unused_nameless_ids(&self, count: usize) -> Vec<String> {
-        let highest = self
-            .units
-            .iter()
-            .filter_map(|unit| nameless_value(&unit.id))
-            .max()
-            .unwrap_or(0);
+        let highest = self.highest_nameless;
         // Rounded up to the next multiple of 8, then on from there.
         let first = (highest | 7).saturating_add(1);
         (0..count as u64)
@@ -123,6 +125,13 @@ impl Document {
             .filter(|(_, unit)| unit.id != "null")
             .map(|(position, unit)| (unit.id.clone(), position))
             .collect();
+        // The highest may have been among those removed.
+        self.highest_nameless = self
+            .units
+            .iter()
+            .filter_map(|unit| nameless_value(&unit.id))
+            .max()
+            .unwrap_or(0);
     }
 }
 

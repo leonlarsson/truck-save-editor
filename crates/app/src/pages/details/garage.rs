@@ -94,6 +94,17 @@ impl Render for GarageDetail {
             .filter(|driver| driver_ids.contains(&driver.id))
             .collect();
 
+        // The most skilled driver still for hire, for Add a driver below (read here: the faces
+        // further down need `cx` mutably, which ends this borrow of the session).
+        let best_driver = session
+            .drivers_for_hire()
+            .first()
+            .map(|driver| driver.id.clone());
+
+        // Why this garage can't be filled with drivers, if it can't (read here for the same reason).
+        let only = [self.id.clone()];
+        let fill_drivers_problem = crate::pages::hire::fill_problem(session, Some(&only), cx);
+
         let state: SharedString = if !garage.is_owned {
             t!(cx, "garage-not-owned")
         } else if garage.is_large() {
@@ -174,6 +185,71 @@ impl Render for GarageDetail {
                 .text_color(cx.theme().muted_foreground)
                 .child(t!(cx, "garage-empty"))
         };
+        // Add a driver, in an owned garage: the most skilled one still for hire, in one click (the
+        // Drivers page has the panel to choose one). Off, with the reason, when it can't.
+        let add_problem: Option<SharedString> = if best_driver.is_none() {
+            Some(t!(cx, "hire-driver-none-left"))
+        } else if garage.drivers >= garage.slots {
+            Some(t!(cx, "hire-driver-garage-full"))
+        } else {
+            None
+        };
+        let add_driver = garage.is_owned.then(|| {
+            let garage_id = self.id.clone();
+            Button::new("add-driver")
+                .small()
+                .outline()
+                .label(t!(cx, "hire-driver-quick"))
+                .tip(
+                    add_problem
+                        .clone()
+                        .unwrap_or_else(|| t!(cx, "hire-driver-quick-tooltip")),
+                )
+                .disabled(add_problem.is_some())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(driver) = &best_driver {
+                        this.session.update(cx, |session, cx| {
+                            session.hire_driver(driver, &garage_id, cx)
+                        });
+                    }
+                }))
+        });
+        // Fill with drivers: every free driver slot here, in one click.
+        let fill_drivers = garage.is_owned.then(|| {
+            let only = only.clone();
+            Button::new("fill-drivers")
+                .small()
+                .outline()
+                .label(t!(cx, "hire-fill-these"))
+                .tip(
+                    fill_drivers_problem
+                        .clone()
+                        .unwrap_or_else(|| t!(cx, "hire-fill-these-tooltip")),
+                )
+                .disabled(fill_drivers_problem.is_some())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    crate::pages::hire::fill_garages(&this.session, Some(&only), window, cx)
+                }))
+        });
+        // Fill with trucks…: a truck of your choosing in every free truck slot here (its own
+        // panel, which takes this one's place).
+        let is_full_of_trucks = garage.trucks >= garage.slots;
+        let fill_trucks = garage.is_owned.then(|| {
+            let only = only.to_vec();
+            Button::new("fill-trucks")
+                .small()
+                .outline()
+                .label(t!(cx, "buy-fill"))
+                .tip(if is_full_of_trucks {
+                    t!(cx, "buy-fill-no-room")
+                } else {
+                    t!(cx, "buy-fill-description")
+                })
+                .disabled(is_full_of_trucks)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    crate::pages::buy::open_fill(this.session.clone(), only.clone(), window, cx)
+                }))
+        });
         let id = self.id.clone();
         let label = if garage.is_owned {
             t!(cx, "garage-make-large")
@@ -211,19 +287,41 @@ impl Render for GarageDetail {
             ))
             .child(group(
                 t!(cx, "column-trucks"),
-                if vehicles.is_empty() {
-                    empty(cx).into_any_element()
-                } else {
-                    v_flex().gap_1().children(vehicle_rows).into_any_element()
-                },
+                v_flex()
+                    .gap_2()
+                    .items_start()
+                    .child(if vehicles.is_empty() {
+                        empty(cx).into_any_element()
+                    } else {
+                        v_flex()
+                            .w_full()
+                            .gap_1()
+                            .children(vehicle_rows)
+                            .into_any_element()
+                    })
+                    .children(fill_trucks),
             ))
             .child(group(
                 t!(cx, "column-drivers"),
-                if drivers.is_empty() {
-                    empty(cx).into_any_element()
-                } else {
-                    v_flex().gap_1().children(driver_rows).into_any_element()
-                },
+                v_flex()
+                    .gap_2()
+                    .items_start()
+                    .child(if drivers.is_empty() {
+                        empty(cx).into_any_element()
+                    } else {
+                        v_flex()
+                            .w_full()
+                            .gap_1()
+                            .children(driver_rows)
+                            .into_any_element()
+                    })
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .flex_wrap()
+                            .children(add_driver)
+                            .children(fill_drivers),
+                    ),
             ))
             .child(super::actions_row(
                 Button::new("upgrade-garage")

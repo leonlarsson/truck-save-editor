@@ -301,7 +301,7 @@ filter-count = { $shown } av { $total }
 filter-no-matches = Inget matchar
 filter-no-matches-body = Prova en annan sökning, eller rensa filtren.
 drivers-none = Inga förare anställda än
-drivers-none-body = Anställ förare på en rekryteringsbyrå i spelet, så syns de här.
+drivers-none-body = Lägg till en förare här, eller anställ en på en rekryteringsbyrå i spelet.
 jobs-none = Inga uppdrag
 jobs-none-body = Spelet fyller uppdragsmarknaden medan du kör; den här sparfilen har inga än.
 filter-clear = Rensa filter
@@ -809,6 +809,58 @@ buy-coach-model = Buss
 buy-coach-added = Bussen tillagd: den ingår bland dina bussar när du sparar.
 buy-coach-choose = Välj en buss.
 buy-coach-change = Ny buss
+hire-driver = Lägg till en förare…
+hire-driver-title = Lägg till en förare
+hire-driver-description = Lägger till en av förarna som den här sparfilen fortfarande har att anställa i ditt företag när du sparar, i ett garage med en ledig förarplats. Inget betalas: dina pengar förblir som de är. Ångra tar tillbaka det.
+hire-driver-option = { $levels ->
+    [0] Inga färdighetsnivåer
+    [one] 1 färdighetsnivå
+   *[other] { $levels } färdighetsnivåer
+} · { $experience } XP
+hire-driver-skill = { $skill } { $level }
+hire-driver-hazard = { $game ->
+    [ats] Farligt gods: { $classes }
+   *[other] ADR: { $classes }
+}
+hire-driver-no-skills = Inga färdigheter än
+hire-driver-added = Föraren tillagd: den ingår i ditt företag när du sparar.
+hire-driver-choose = Välj ett garage och en förare.
+hire-driver-no-room = Inget av dina garage har en ledig förarplats: köp eller uppgradera ett under Garage, eller frigör en plats.
+hire-driver-none-left = Inga förare kvar att lägga till: alla förare som sparfilen har att anställa finns redan i ditt företag.
+hire-driver-garage-full = Det här garaget har ingen ledig förarplats.
+hire-driver-quick = Lägg till en förare
+hire-driver-quick-tooltip = Lägger till den skickligaste föraren som finns kvar att anställa i det här garaget när du sparar. Inget betalas. Ångra tar tillbaka det. Vill du välja förare själv, använd Lägg till en förare… under Förare.
+hire-fill = Fyll garagen
+hire-fill-tooltip = Lägger till en förare på varje ledig förarplats när du sparar, de skickligaste till lastbilarna som saknar förare ({ $count } att lägga till). Inget betalas. Ångra tar tillbaka det.
+hire-fill-done = { $count ->
+    [one] 1 förare tillagd: den ingår i ditt företag när du sparar.
+   *[other] { $count } förare tillagda: de ingår i ditt företag när du sparar.
+}
+hire-fill-ran-out = Några platser förblir lediga: sparfilen har inga fler förare att anställa.
+hire-fill-these = Fyll med förare
+hire-fill-these-tooltip = Lägger till en förare på varje ledig förarplats här när du sparar, de skickligaste till lastbilarna som saknar förare. Inget betalas. Ångra tar tillbaka det.
+hire-fill-these-no-room = Det finns ingen ledig förarplats att fylla här.
+buy-fill = Fyll med lastbilar…
+buy-fill-title = Fyll med lastbilar
+buy-fill-description = Lägger till lastbilen du väljer på varje ledig lastbilsplats här när du sparar, som spelets återförsäljare säljer den färdig, var och en med egen skylt. Inget betalas: dina pengar förblir som de är. Ångra tar tillbaka dem.
+buy-fill-count = { $trucks ->
+    [one] 1 lastbil
+   *[other] { $trucks } lastbilar
+} i { $garages ->
+    [one] 1 garage
+   *[other] { $garages } garage
+}
+buy-fill-added = { $count ->
+    [one] 1 lastbil tillagd: den ingår i ditt företag när du sparar.
+   *[other] { $count } lastbilar tillagda: de ingår i ditt företag när du sparar.
+}
+buy-fill-no-room = Det finns ingen ledig lastbilsplats att fylla här.
+buy-fill-choose = Välj en lastbil.
+hire-change = Nya förare
+hire-change-after = { $count ->
+    [one] 1 förare
+   *[other] { $count } förare
+}
 coach-change-after = Dina bussar
 fleet-none-coaches = Inga egna bussar än
 fleet-none-coaches-body = Lägg till en här, eller köp en hos bussåterförsäljaren i spelet.

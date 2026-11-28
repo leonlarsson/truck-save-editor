@@ -8,7 +8,7 @@
 //! discovered an agency.
 //!
 //! So when a save is prepared for writing, the screens the career has earned by what it holds
-//! (an own truck, an own trailer, an unlocked agency) come off the list, as the game would have
+//! (an own truck, an own trailer, a hired driver, an unlocked agency) come off the list, as the game would have
 //! taken them off: whatever the editor added, and saves an earlier edit left that way.
 
 use sii::{Document, Value};
@@ -27,6 +27,9 @@ const TRAILER_SCREENS: [&str; 2] = ["screen.trailerman", "trailer.upgrades"];
 
 /// The screen a discovered recruitment agency unlocks.
 const AGENCY_SCREENS: [&str; 1] = ["screen.recruit"];
+
+/// The screen a first hired driver unlocks: Driver Manager.
+const DRIVER_SCREENS: [&str; 1] = ["screen.driverman"];
 
 /// The screens still locked (`screen.bank` …), unquoted.
 pub fn locked_screens(document: &Document) -> Vec<String> {
@@ -57,6 +60,17 @@ pub fn unlock_earned_screens(document: &mut Document) -> usize {
     }
     if owns("trailers") {
         earned.extend(TRAILER_SCREENS);
+    }
+    // The player's own unit is the list's first entry: a hired driver is any after it.
+    let has_hired = player.is_some_and(|player| {
+        player
+            .items("drivers")
+            .iter()
+            .filter_map(|id| document.unit(id))
+            .any(|unit| unit.kind == "driver_ai")
+    });
+    if has_hired {
+        earned.extend(DRIVER_SCREENS);
     }
     if !economy.items("unlocked_recruitments").is_empty() {
         earned.extend(AGENCY_SCREENS);
@@ -94,5 +108,20 @@ mod tests {
         );
         // Nothing more to do the second time.
         assert_eq!(unlock_earned_screens(&mut document), 0);
+    }
+
+    #[test]
+    fn a_hired_driver_opens_driver_manager() {
+        let text = "SiiNunit\r\n{\r\neconomy : e {\r\n player: p\r\n screen_access_list: 2\r\n screen_access_list[0]: \"screen.driverman\"\r\n screen_access_list[1]: \"screen.bank\"\r\n}\r\n\r\nplayer : p {\r\n drivers: 1\r\n drivers[0]: me\r\n}\r\n\r\ndriver_player : me {\r\n}\r\n\r\ndriver_ai : driver.4 {\r\n}\r\n\r\n}\r\n";
+        // The player alone isn't a hired driver.
+        let mut document = sii::parse_text(text).expect("parses");
+        assert_eq!(unlock_earned_screens(&mut document), 0);
+        let hired = text.replace(
+            " drivers: 1\r\n drivers[0]: me\r\n",
+            " drivers: 2\r\n drivers[0]: me\r\n drivers[1]: driver.4\r\n",
+        );
+        let mut document = sii::parse_text(&hired).expect("parses");
+        assert_eq!(unlock_earned_screens(&mut document), 1);
+        assert_eq!(locked_screens(&document), ["screen.bank"]);
     }
 }

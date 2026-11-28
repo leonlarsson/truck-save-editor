@@ -6,7 +6,7 @@
 //! page gallery            go to a page, by its slug (`TSE_PAGE`'s names)
 //! theme dark              light or dark, for this run only (the settings stay as they are)
 //! run Visit every city    a palette command, by its label as the palette shows it
-//! open truck              open the first truck's panel (or `trailer`, `coach`)
+//! open truck              open the first truck's panel (or `trailer`, `coach`; `garage`: one with a free driver slot; `truck-fill`: Fill with trucks for it)
 //! pick 3                  tick the first three rows' checkboxes (on Cities or Gallery)
 //! close                   close the open panel or dialog
 //! wait 1500               wait that many milliseconds (World map draws its tiles meanwhile)
@@ -34,6 +34,10 @@ pub enum Step {
     Theme(Appearance),
     Run(String),
     Open(save::VehicleKind),
+    /// Opens the panel of the company's first garage with a free driver slot (else its first).
+    OpenGarage,
+    /// Opens Fill with trucks for that same garage.
+    OpenTruckFill,
     /// Picks the first rows of the page's table, as ticking their checkboxes would.
     Pick(usize),
     Close,
@@ -68,6 +72,8 @@ pub fn parse(text: &str) -> Vec<Step> {
                 "truck" => Some(Step::Open(save::VehicleKind::Truck)),
                 "trailer" => Some(Step::Open(save::VehicleKind::Trailer)),
                 "coach" => Some(Step::Open(save::VehicleKind::Coach)),
+                "garage" => Some(Step::OpenGarage),
+                "truck-fill" => Some(Step::OpenTruckFill),
                 _ => None,
             },
             "shot" if !rest.is_empty() => Some(Step::Shot(rest.to_string())),
@@ -151,6 +157,8 @@ pub fn act(
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
+    // Whether the step opens Fill with trucks rather than the garage's own panel.
+    let step_fills = step == Step::OpenTruckFill;
     match step {
         Step::Page(page) => workspace.go_to(page, cx),
         Step::Theme(appearance) => {
@@ -174,6 +182,25 @@ pub fn act(
                     crate::pages::details::open_vehicle(session, &vehicle, window, cx)
                 }
                 _ => eprintln!("TSE_SCRIPT: the save has no {kind:?} to open"),
+            }
+        }
+        Step::OpenGarage | Step::OpenTruckFill => {
+            let garage = session.as_ref().and_then(|session| {
+                let garages = session.read(cx).garages();
+                let owned = || garages.iter().filter(|garage| garage.is_owned);
+                owned()
+                    .find(|garage| garage.drivers < garage.slots)
+                    .or_else(|| owned().next())
+                    .cloned()
+            });
+            match (session, garage) {
+                (Some(session), Some(garage)) if step_fills => {
+                    crate::pages::buy::open_fill(session, vec![garage.id], window, cx)
+                }
+                (Some(session), Some(garage)) => {
+                    crate::pages::details::open_garage(session, &garage, window, cx)
+                }
+                _ => eprintln!("TSE_SCRIPT: the save has no garage to open"),
             }
         }
         Step::Pick(count) => workspace.dev_pick(count, cx),

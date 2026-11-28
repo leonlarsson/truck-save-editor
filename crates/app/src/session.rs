@@ -107,6 +107,9 @@ struct Pending {
     /// is the same in the preview and when saving, since both add them to the same save in the
     /// same order.
     added: Vec<Addition>,
+    /// Drivers for hire added to the company (driver id, garage id), in the order asked; applied
+    /// after the additions, so a driver finds the truck added for it.
+    hired: Vec<(String, String)>,
     /// Whether to cancel the job in progress when saving.
     cancel_job: bool,
     /// Whether to remove the job in progress's deadline when saving.
@@ -181,6 +184,7 @@ impl Pending {
             lock_dealers: BTreeSet::new(),
             lock_recruitments: BTreeSet::new(),
             garage_moves: Vec::new(),
+            hired: Vec::new(),
             added: Vec::new(),
             cancel_job: false,
             remove_job_deadline: false,
@@ -295,7 +299,9 @@ impl Addition {
 pub struct BoughtTruck {
     /// The model (`volvo.vnl2018`).
     pub model: String,
-    pub accessories: Vec<sii::Unit>,
+    /// Shared: filling garages adds the same truck many times, and every undo step keeps a copy
+    /// of the pending changes.
+    pub accessories: Arc<Vec<sii::Unit>>,
     pub garage: String,
     /// Its plate, made the game's way for the garage's country (`game_data::new_plates`); none
     /// without the game's data.
@@ -867,6 +873,8 @@ impl Session {
             + usize::from(self.places_changed(Place::Recruitment))
             + self.moved().len()
             + self.pending.added.len()
+            // One line for each garage that gets drivers.
+            + self.hired_by_garage().len()
             + usize::from(self.pending.cancel_job)
             + usize::from(self.pending.remove_job_deadline)
             + self.pending.removed.len()
@@ -1411,8 +1419,10 @@ impl Session {
 
     /// Gives every hired driver every skill at its highest level and all ADR classes.
     pub fn max_all_drivers(&mut self, cx: &mut Context<Self>) {
-        self.change(cx, |pending, this| {
-            for driver in &this.saved_drivers {
+        // As the save will be: drivers added since it was loaded count too.
+        let drivers = self.drivers();
+        self.change(cx, |pending, _| {
+            for driver in &drivers {
                 if driver.skills != save::Skills::maxed() {
                     pending.maxed_drivers.insert(driver.id.clone());
                 }
@@ -1435,6 +1445,53 @@ impl Session {
         save::move_options(&self.preview(), id)
     }
 
+    /// The drivers that can be added to the company, best first, as the save will be after the
+    /// changes so far.
+    pub fn drivers_for_hire(&self) -> Vec<Driver> {
+        save::drivers_for_hire(&self.preview())
+    }
+
+    /// The garages a driver could be added to (a free driver slot), as the save will be after the
+    /// changes so far.
+    pub fn hire_targets(&self) -> Vec<String> {
+        save::hire_targets(&self.preview())
+    }
+
+    /// Adds a driver for hire to a garage when saving (Undo takes it back).
+    pub fn hire_driver(&mut self, driver: &str, garage: &str, cx: &mut Context<Self>) {
+        self.change(cx, |pending, _| {
+            pending.hired.push((driver.to_string(), garage.to_string()));
+        });
+    }
+
+    /// How many drivers Fill the garages would add: one for each free driver slot, as far as the
+    /// drivers for hire go. With `only`, in those garages alone.
+    pub fn fill_garages_count(&self, only: Option<&[String]>) -> usize {
+        save::fill_plan(&self.preview(), only).len()
+    }
+
+    /// Adds a driver to every free driver slot there's a driver for (with `only`, in those
+    /// garages alone), as one change; returns how many were added.
+    pub fn fill_garages(&mut self, only: Option<&[String]>, cx: &mut Context<Self>) -> usize {
+        let plan = save::fill_plan(&self.preview(), only);
+        if !plan.is_empty() {
+            self.change(cx, |pending, _| pending.hired.extend(plan.iter().cloned()));
+        }
+        plan.len()
+    }
+
+    /// The garages that get drivers, in the order first asked, with how many each gets.
+    fn hired_by_garage(&self) -> Vec<(String, usize)> {
+        let mut garages: Vec<(String, usize)> = Vec::new();
+        for (_, garage) in &self.pending.hired {
+            match garages.iter_mut().find(|(id, _)| id == garage) {
+                Some((_, count)) => *count += 1,
+                None => garages.push((garage.clone(), 1)),
+            }
+        }
+        garages
+    }
+
     /// Whether a driver, truck, trailer or garage can be removed, as the save will be after the
     /// changes so far, and if not, why.
     pub fn can_remove(&self, removal: &save::Removal) -> Result<(), save::RemoveProblem> {
@@ -1444,6 +1501,16 @@ impl Session {
     /// Removes a driver, truck, trailer or garage from the company.
     pub fn remove(&mut self, removal: save::Removal, cx: &mut Context<Self>) {
         self.change(cx, |pending, _| {
+            // A driver added since the save was loaded goes back to being for hire: taking the
+            // addition back, rather than removing the driver from the save for good.
+            if let save::Removal::Driver(id) = &removal
+                && pending.hired.iter().any(|(driver, _)| driver == id)
+            {
+                pending.hired.retain(|(driver, _)| driver != id);
+                pending.garage_moves.retain(|(moved, _)| moved != id);
+                pending.maxed_drivers.remove(id);
+                return;
+            }
             if !pending.removed.contains(&removal) {
                 pending.removed.push(removal);
             }
@@ -1651,7 +1718,13 @@ impl Session {
             if moved.iter().any(|(seen, _, _)| seen == id) {
                 continue;
             }
-            let from = save::garage_of(&self.loaded.game, id).unwrap_or_default();
+            // On disk, or for a driver added since, the garage it was added to.
+            let from = save::garage_of(&self.loaded.game, id)
+                .or_else(|| {
+                    let hire = self.pending.hired.iter().find(|(driver, _)| driver == id);
+                    hire.map(|(_, garage)| garage.clone())
+                })
+                .unwrap_or_default();
             let to = save::garage_of(&preview, id).unwrap_or_default();
             if from != to {
                 moved.push((id.clone(), from, to));
@@ -1688,6 +1761,18 @@ impl Session {
     /// Buys a dealer's truck into a garage when saving (Undo takes it back).
     pub fn buy_truck(&mut self, truck: BoughtTruck, cx: &mut Context<Self>) {
         self.change(cx, |pending, _| pending.added.push(Addition::Truck(truck)));
+    }
+
+    /// Buys several dealer's trucks at once (Fill with trucks), as one change.
+    pub fn buy_trucks(&mut self, trucks: Vec<BoughtTruck>, cx: &mut Context<Self>) {
+        if trucks.is_empty() {
+            return;
+        }
+        self.change(cx, |pending, _| {
+            pending
+                .added
+                .extend(trucks.into_iter().map(Addition::Truck));
+        });
     }
 
     /// Adds a coach from the coach dealer when saving (Undo takes it back).
@@ -1792,11 +1877,19 @@ impl Session {
                 None => id.to_string().into(),
             }
         };
+        // A driver added in this session isn't in the save as loaded: named as the save will be.
+        let added_drivers = std::cell::OnceCell::new();
         let driver_subject = |id: &str| -> SharedString {
             let hometown = self
                 .saved_drivers
                 .iter()
                 .find(|driver| driver.id == id)
+                .or_else(|| {
+                    added_drivers
+                        .get_or_init(|| save::drivers(&self.preview()))
+                        .iter()
+                        .find(|driver| driver.id == id)
+                })
                 .map(|driver| crate::game_data::city_name(cx, &driver.hometown))
                 .unwrap_or_default();
             t!(cx, "move-what-driver", city = hometown)
@@ -2128,6 +2221,23 @@ impl Session {
                 ),
             };
             add(&subject, what, t!(cx, "copy-change-before"), place);
+        }
+        // Drivers added: a line under each garage that gets some.
+        for (garage, count) in self.hired_by_garage() {
+            let subject = t!(
+                cx,
+                "detail-garage-in",
+                city = crate::game_data::city_name(
+                    cx,
+                    garage.strip_prefix("garage.").unwrap_or(&garage)
+                )
+            );
+            add(
+                &subject,
+                t!(cx, "hire-change"),
+                t!(cx, "copy-change-before"),
+                t!(cx, "hire-change-after", count = count),
+            );
         }
         // Each truck, trailer, driver or garage taken out: one line under it.
         for removal in &self.pending.removed {
@@ -2507,6 +2617,18 @@ impl Session {
                 }
             }
         }
+        // Drivers after the trucks, so one added for a new truck takes its slot. One that no
+        // longer fits is skipped, like an addition.
+        for (driver, garage) in &self.pending.hired {
+            let _ = save::hire_driver(&mut slot.game, driver, garage);
+        }
+        // A move asked of a driver added above had no slot to move when the moves ran: now it has.
+        // (A move already done is refused as "already there", so nothing moves twice.)
+        for (id, garage) in &self.pending.garage_moves {
+            if self.pending.hired.iter().any(|(driver, _)| driver == id) {
+                let _ = save::move_to_garage(&mut slot.game, id, garage);
+            }
+        }
         for edit in &self.pending.vehicle_edits {
             save::apply_vehicle_edit(&mut slot.game, edit);
         }
@@ -2831,6 +2953,89 @@ mod tests {
         assert_eq!(trucks(&session, cx), 1);
     }
 
+    /// `FLEET` with the player and two drivers for hire: one at an agency, a better one in the
+    /// pool.
+    fn fleet_with_drivers_for_hire() -> String {
+        FLEET
+            .replace(
+                " garages: 1\r\n",
+                " drivers_offer: 1\r\n drivers_offer[0]: driver.7\r\n driver_pool: 1\r\n driver_pool[0]: driver.8\r\n garages: 1\r\n",
+            )
+            .replace(
+                " hq_city: lyon\r\n",
+                " hq_city: lyon\r\n drivers: 1\r\n drivers[0]: me\r\n driver_readiness_timer: 1\r\n driver_readiness_timer[0]: 0\r\n",
+            )
+            .replace(
+                "garage : garage.lyon {",
+                "driver_player : me {\r\n profit_log: null\r\n}\r\n\r\ndriver_ai : driver.7 {\r\n adr: 0\r\n long_dist: 1\r\n hometown: \"\"\r\n current_city: \"\"\r\n state: 1\r\n experience_points: 40\r\n training_policy: 0\r\n}\r\n\r\ndriver_ai : driver.8 {\r\n adr: 3\r\n long_dist: 4\r\n hometown: \"\"\r\n current_city: \"\"\r\n state: 1\r\n experience_points: 300\r\n training_policy: 0\r\n}\r\n\r\ngarage : garage.lyon {",
+            )
+    }
+
+    #[gpui_kit::test]
+    fn adds_drivers_as_undoable_changes(cx: &mut TestAppContext) {
+        let session = session_of(&fleet_with_drivers_for_hire(), cx);
+        let hired = |session: &Entity<Session>, cx: &mut TestAppContext| -> Vec<String> {
+            cx.update(|cx| {
+                let drivers = session.read(cx).drivers();
+                drivers.into_iter().map(|driver| driver.id).collect()
+            })
+        };
+        cx.update(|cx| {
+            let session = session.read(cx);
+            assert_eq!(session.hire_targets(), ["garage.lyon"]);
+            // Best first.
+            let for_hire = session.drivers_for_hire();
+            assert_eq!(for_hire[0].id, "driver.8");
+            assert_eq!(session.fill_garages_count(None), 2);
+        });
+
+        // One driver: it takes the truck that had none, and the garage has one line of changes.
+        session.update(cx, |session, cx| {
+            session.hire_driver("driver.7", "garage.lyon", cx)
+        });
+        assert_eq!(hired(&session, cx), ["driver.7"]);
+        cx.update(|cx| {
+            let session = session.read(cx);
+            assert_eq!(session.change_count(), 1);
+            let driver = &session.drivers()[0];
+            assert_eq!(driver.hometown, "lyon");
+            assert_eq!(driver.truck.as_deref(), Some("_nameless.10"));
+            // Max all drivers counts the one just added.
+            assert_eq!(session.fill_garages_count(None), 1);
+        });
+        session.update(cx, |session, cx| session.max_all_drivers(cx));
+        cx.update(|cx| {
+            assert_eq!(session.read(cx).drivers()[0].skills, save::Skills::maxed());
+        });
+        session.update(cx, |session, cx| session.undo(cx));
+
+        // Fill the garages adds the rest as one change; the garage is full then.
+        let added = session.update(cx, |session, cx| session.fill_garages(None, cx));
+        assert_eq!(added, 1);
+        assert_eq!(hired(&session, cx), ["driver.7", "driver.8"]);
+        cx.update(|cx| {
+            let session = session.read(cx);
+            assert!(session.hire_targets().is_empty());
+            assert!(session.drivers_for_hire().is_empty());
+            // Still one line: both went to the same garage.
+            assert_eq!(session.change_count(), 1);
+        });
+        session.update(cx, |session, cx| session.undo(cx));
+        assert_eq!(hired(&session, cx), ["driver.7"]);
+
+        // Removing a driver added since the save was loaded takes the addition back: the driver
+        // is for hire again, not gone from the save.
+        session.update(cx, |session, cx| {
+            session.remove(save::Removal::Driver("driver.7".into()), cx)
+        });
+        assert!(hired(&session, cx).is_empty());
+        cx.update(|cx| {
+            let session = session.read(cx);
+            assert_eq!(session.change_count(), 0);
+            assert_eq!(session.drivers_for_hire().len(), 2);
+        });
+    }
+
     #[gpui_kit::test]
     fn buys_a_truck_as_one_undoable_change(cx: &mut TestAppContext) {
         let session = session_of(FLEET, cx);
@@ -2845,7 +3050,7 @@ mod tests {
             session.buy_truck(
                 BoughtTruck {
                     model: "x".into(),
-                    accessories: parts,
+                    accessories: Arc::new(parts),
                     garage: "garage.lyon".into(),
                     plates: Vec::new(),
                 },
@@ -2860,6 +3065,59 @@ mod tests {
         });
         session.update(cx, |session, cx| session.undo(cx));
         cx.update(|cx| assert_eq!(session.read(cx).vehicles().len(), 1));
+    }
+
+    #[gpui_kit::test]
+    fn fills_one_garage_with_drivers_and_trucks(cx: &mut TestAppContext) {
+        // Lyon (one truck, a free slot) and Rome (two free slots); two drivers for hire.
+        let text = fleet_with_drivers_for_hire()
+            .replace(
+                " garages: 1\r\n garages[0]: garage.lyon\r\n",
+                " garages: 2\r\n garages[0]: garage.lyon\r\n garages[1]: garage.rome\r\n",
+            )
+            .replace(
+                "garage : garage.lyon {",
+                "garage : garage.rome {\r\n vehicles: 2\r\n vehicles[0]: null\r\n vehicles[1]: null\r\n drivers: 2\r\n drivers[0]: null\r\n drivers[1]: null\r\n trailers: 0\r\n status: 2\r\n}\r\n\r\ngarage : garage.lyon {",
+            );
+        let session = session_of(&text, cx);
+        let rome = ["garage.rome".to_string()];
+        let parts = Arc::new(
+            sii::parse_text(
+                "SiiNunit\r\n{\r\nvehicle_accessory : .t.data {\r\n data_path: \"/def/vehicle/truck/x/data.sii\"\r\n refund: 0\r\n}\r\n\r\n}\r\n",
+            )
+            .expect("parses")
+            .units()
+            .to_vec(),
+        );
+        // Two trucks into Rome, as one change that one Undo takes back.
+        let trucks: Vec<BoughtTruck> = (0..2)
+            .map(|_| BoughtTruck {
+                model: "x".into(),
+                accessories: parts.clone(),
+                garage: "garage.rome".into(),
+                plates: Vec::new(),
+            })
+            .collect();
+        session.update(cx, |session, cx| session.buy_trucks(trucks, cx));
+        cx.update(|cx| assert_eq!(session.read(cx).vehicles().len(), 3));
+        // Then drivers for Rome only: both go there, each to a new truck; Lyon stays as it was.
+        cx.update(|cx| assert_eq!(session.read(cx).fill_garages_count(Some(&rome)), 2));
+        let added = session.update(cx, |session, cx| session.fill_garages(Some(&rome), cx));
+        assert_eq!(added, 2);
+        cx.update(|cx| {
+            let session = session.read(cx);
+            let drivers = session.drivers();
+            assert!(drivers.iter().all(|driver| driver.hometown == "rome"));
+            assert!(drivers.iter().all(|driver| driver.truck.is_some()));
+            assert_eq!(session.hire_targets(), ["garage.lyon"]);
+        });
+        session.update(cx, |session, cx| session.undo(cx));
+        session.update(cx, |session, cx| session.undo(cx));
+        cx.update(|cx| {
+            let session = session.read(cx);
+            assert_eq!(session.vehicles().len(), 1);
+            assert_eq!(session.change_count(), 0);
+        });
     }
 
     #[gpui_kit::test]
@@ -2961,7 +3219,7 @@ mod tests {
             session.buy_coach(
                 BoughtTruck {
                     model: "x".into(),
-                    accessories: parts,
+                    accessories: Arc::new(parts),
                     garage: String::new(),
                     plates: Vec::new(),
                 },

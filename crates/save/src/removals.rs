@@ -23,7 +23,7 @@ use std::collections::HashSet;
 use sii::{Document, Value};
 
 /// Lists alongside `drivers`, `trucks` and `trailers` (whichever a save has).
-const DRIVER_LISTS: [&str; 5] = [
+pub(crate) const DRIVER_LISTS: [&str; 5] = [
     "drivers",
     "driver_flags",
     "driver_readiness_timer",
@@ -72,7 +72,7 @@ fn player_id(document: &Document) -> Option<String> {
 
 /// The player's lists that run alongside `main` (`drivers` …), and whether there's an unknown one
 /// that seems to (same prefix, same length).
-fn parallel_lists(
+pub(crate) fn parallel_lists(
     document: &Document,
     player: &str,
     known: &[&str],
