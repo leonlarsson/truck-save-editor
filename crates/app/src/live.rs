@@ -100,6 +100,11 @@ pub fn init(cx: &mut App) {
     // Development builds: `TSE_LIVE_FAKE=1` shows an invented drive, to see the page and the
     // map's marker without the game.
     if cfg!(debug_assertions) && std::env::var_os("TSE_LIVE_FAKE").is_some() {
+        // `TSE_LIVE_FAKE=drive`: the invented truck drives along the map's roads.
+        if std::env::var_os("TSE_LIVE_FAKE").is_some_and(|value| value == "drive") {
+            fake_drive(cx);
+            return;
+        }
         // Two snapshots, so there's a trail to see behind the truck.
         let mut before = invented();
         (before.x, before.z) = (before.x - 400.0, before.z + 260.0);
@@ -281,6 +286,103 @@ pub fn remove_plugin(install_dir: &Path) -> std::io::Result<()> {
         return Ok(());
     }
     set_aside(install_dir)
+}
+
+/// Development builds, `TSE_LIVE_FAKE=drive`: the invented truck drives along the map's roads
+/// at its speed, ten snapshots a second as the plugin sends them, from the road nearest its
+/// invented position on, taking at each end of a road the one that goes on straightest.
+fn fake_drive(cx: &mut App) {
+    /// Ends of roads closer than this, in metres, are joined.
+    const JOINED: f32 = 2.0;
+    let key = |at: [f32; 2]| ((at[0] / 4.0).round() as i32, (at[1] / 4.0).round() as i32);
+    cx.spawn(async move |cx| {
+        // The map's roads, once read.
+        let lines = loop {
+            if let Some(lines) = cx.update(|cx| crate::game_data::map_lines(cx)) {
+                break lines;
+            }
+            cx.background_executor().timer(SHOWN_EVERY).await;
+        };
+        // Each line by its ends, to find the next one quickly.
+        let mut ends: std::collections::HashMap<(i32, i32), Vec<usize>> =
+            std::collections::HashMap::new();
+        for (index, line) in lines.iter().enumerate() {
+            for end in [line.from, line.to] {
+                ends.entry(key(end)).or_default().push(index);
+            }
+        }
+        let start = invented();
+        let (x, z) = (start.x as f32, start.z as f32);
+        let distance = |at: [f32; 2]| (at[0] - x).hypot(at[1] - z);
+        let Some(mut current) = (0..lines.len())
+            .filter(|&index| lines[index].length() > 20.0)
+            .min_by(|&a, &b| distance(lines[a].from).total_cmp(&distance(lines[b].from)))
+        else {
+            return;
+        };
+        // How far along the current line (0 to 1), and whether it's driven from `to` to `from`.
+        let (mut share, mut is_backwards) = (0.0_f32, false);
+        loop {
+            let line = &lines[current];
+            share += start.speed * SHOWN_EVERY.as_secs_f32() / line.length().max(1.0);
+            if share >= 1.0 {
+                // The end reached, and the way the truck was going there.
+                let (end, before) = if is_backwards {
+                    (line.from, line.point(0.95))
+                } else {
+                    (line.to, line.point(0.05))
+                };
+                let going = [end[0] - before[0], end[1] - before[1]];
+                let (column, row) = key(end);
+                let mut best: Option<(usize, bool, f32)> = None;
+                for dx in -1..=1 {
+                    for dz in -1..=1 {
+                        for &index in ends.get(&(column + dx, row + dz)).into_iter().flatten() {
+                            let next = &lines[index];
+                            if index == current || next.length() < 1.0 {
+                                continue;
+                            }
+                            for (from, is_backwards) in [(next.from, false), (next.to, true)] {
+                                if (from[0] - end[0]).hypot(from[1] - end[1]) > JOINED {
+                                    continue;
+                                }
+                                let ahead = next.point(if is_backwards { 0.9 } else { 0.1 });
+                                let way = [ahead[0] - from[0], ahead[1] - from[1]];
+                                let straightness = (way[0] * going[0] + way[1] * going[1])
+                                    / (way[0].hypot(way[1]) * going[0].hypot(going[1])).max(0.001);
+                                if best.is_none_or(|(_, _, best)| straightness > best) {
+                                    best = Some((index, is_backwards, straightness));
+                                }
+                            }
+                        }
+                    }
+                }
+                match best {
+                    Some((index, backwards, _)) => (current, is_backwards) = (index, backwards),
+                    // A dead end: turn round.
+                    None => is_backwards = !is_backwards,
+                }
+                share = 0.0;
+            }
+            let line = &lines[current];
+            let along = if is_backwards { 1.0 - share } else { share };
+            let at = line.point(along);
+            let ahead = line.point(if is_backwards {
+                along - 0.02
+            } else {
+                along + 0.02
+            });
+            let (east, south) = (ahead[0] - at[0], ahead[1] - at[1]);
+            let mut snapshot = invented();
+            snapshot.x = f64::from(at[0]);
+            snapshot.z = f64::from(at[1]);
+            // 0 to 1 counterclockwise from north: north is (0, -1), west (-1, 0).
+            snapshot.heading = ((-east).atan2(-south) / std::f32::consts::TAU).rem_euclid(1.0);
+            cx.update(|cx| hear(cx, Some(snapshot)));
+            cx.background_executor().timer(SHOWN_EVERY).await;
+        }
+    })
+    .detach();
 }
 
 /// An invented drive, for `TSE_LIVE_FAKE`: no value is from a real save.

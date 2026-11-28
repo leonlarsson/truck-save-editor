@@ -720,3 +720,14 @@ No language is called a draft any more: the notes saying German, Polish, French 
 **Why:** the owner's call: two more of the game's large player languages. No review is planned, so a notice promising one says nothing true: the languages are there, and corrections come as any other fix does.
 
 **Considered:** the game's Spanish where it is itself untranslated (Hazardous Cargo in American Truck Simulator, Ecodriving as a skill's title): Mercancías peligrosas and the game's other word for the skill, Conducción económica, are used instead; Latin American Spanish as a second file (the game has `es_la`; one file until someone asks); the game's French word for a garage slot (emplacement, which the save slot already has here).
+
+## 2026-11-28: Live's map can tilt like a sat nav, and every part of Live can be hidden
+
+**Decided:** Live has a settings menu (the gear beside Plugin, or Live settings in the palette), kept between sessions. Its Tilted map turns the map with the truck and shows the ground from behind and above it while the map follows the truck: a pinhole camera 40° below the horizon, far enough back that at the truck a pixel is as many metres as the zoom says, the truck low on the screen. Roads only: the same lines as the flat map, drawn as shapes on every frame (sorted by distance into a few bands of width, fading out far ahead), since tiles are flat pictures. Names, markers, the trail and the flag go through the same projection. It zooms from closer in (2.5 m a pixel) and not as far out (12 m a pixel), and goes flat again when the map is dragged or shows the whole map. Each of Live's panels (speed, fuel and rest, this session, truck wear, the job) and each thing on its map (roads driven and not, the road driven this session, the job's destination, city names, garages, viewpoints, photo trophies, the truck where the save left it) has a box in the same menu.
+
+The running game's truck now glides between the positions the game sends (ten a second) over a tenth of a second, on every map, so the truck and a map following it move smoothly instead of in steps; a jump farther than a trail's gap (a ferry, quick travel) isn't glided.
+
+**Why:** the owner's ask, from a player's feedback: a sat-nav view of the road ahead, and a page each player can strip down to what they use. Drawing the roads near the truck as shapes takes a few milliseconds a frame (the debug build, in a city), which a tilted view needs anyway: it changes with every move and turn.
+
+**Considered:** buildings or terrain (GPUI draws in two dimensions; a renderer of our own isn't worth it); tilting the flat map's tiles (a picture can't be drawn in perspective); a tilt for World map too (it doesn't follow a truck, so there's no "ahead"); lane guidance (the game's telemetry has no route and no lanes, so it would mean planning routes ourselves from the map's files: left for later).
+

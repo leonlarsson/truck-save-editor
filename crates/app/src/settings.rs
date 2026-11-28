@@ -52,6 +52,12 @@ pub struct Settings {
     /// Whether maps draw each road as a dot where it is, as they did before they drew roads as
     /// lines (the legend's Roads as dots).
     pub map_roads_as_dots: bool,
+    /// Whether Live's map, while it follows the truck, turns with it and is seen from behind and
+    /// above it, as a sat nav shows the road ahead (Live's settings: Tilted map).
+    pub live_map_tilted: bool,
+    /// What Live doesn't show (its panels and the map's layers), by their names there (see
+    /// `pages::live::Part`).
+    pub live_hidden: Vec<String>,
     /// The game of the save opened last: the start screen opens on it. `None` until a save has
     /// been opened (then the start screen opens on the game saved in most recently).
     pub last_game: Option<save::Game>,
@@ -79,6 +85,8 @@ impl Default for Settings {
             // On unless turned off: a game update can need a new version of the editor.
             check_for_updates: true,
             map_roads_as_dots: false,
+            live_map_tilted: false,
+            live_hidden: Vec::new(),
             last_game: None,
             wrapped_accent: String::new(),
             wrapped_hidden: Vec::new(),
@@ -125,6 +133,9 @@ impl Settings {
                 }
                 "check_for_updates" => settings.check_for_updates = value != "false",
                 "map_roads_as_dots" => settings.map_roads_as_dots = value == "true",
+                "live_map_tilted" => settings.live_map_tilted = value == "true",
+                // One line for each thing hidden.
+                "live_hide" if !value.is_empty() => settings.live_hidden.push(value.to_string()),
                 "last_game" => {
                     settings.last_game = match value {
                         "ets2" => Some(save::Game::Ets2),
@@ -176,17 +187,23 @@ impl Settings {
             .iter()
             .map(|dir| format!("profile_dir = {}\n", dir.to_string_lossy()))
             .collect();
+        let live_hidden: String = self
+            .live_hidden
+            .iter()
+            .map(|part| format!("live_hide = {part}\n"))
+            .collect();
         let wrapped_hidden: String = self
             .wrapped_hidden
             .iter()
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlast_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\n{wrapped_hidden}",
+            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlive_map_tilted = {}\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\n{wrapped_hidden}",
             self.language.code(),
             self.appearance.code(),
             self.check_for_updates,
             self.map_roads_as_dots,
+            self.live_map_tilted,
             match self.last_game {
                 Some(save::Game::Ets2) => "ets2",
                 Some(save::Game::Ats) => "ats",
@@ -269,6 +286,8 @@ mod tests {
             ],
             check_for_updates: false,
             map_roads_as_dots: true,
+            live_map_tilted: true,
+            live_hidden: vec!["speed".to_string(), "trail".to_string()],
             last_game: Some(save::Game::Ats),
             wrapped_accent: "mint".to_string(),
             wrapped_hidden: vec!["fines".to_string(), "business".to_string()],

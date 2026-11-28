@@ -52,6 +52,8 @@ pub enum PaletteCommand {
     Backups,
     SwitchSave,
     ToggleTheme,
+    /// Goes to Live and opens its settings (the tilted map, what it shows).
+    LiveSettings,
     /// Opens a new GitHub issue in the browser (`report.rs`).
     ReportProblem,
 }
@@ -102,6 +104,7 @@ fn groups(has_coaches: bool) -> Vec<Vec<PaletteCommand>> {
         PaletteCommand::Backups,
         PaletteCommand::SwitchSave,
         PaletteCommand::ToggleTheme,
+        PaletteCommand::LiveSettings,
         PaletteCommand::ReportProblem,
     ];
     vec![pages, actions, app]
@@ -290,6 +293,11 @@ fn parts(
             t!(cx, "switch-save"),
             IconName::FolderOpen,
             &["open", "slot"],
+        ),
+        PaletteCommand::LiveSettings => (
+            t!(cx, "palette-live-settings"),
+            IconName::Settings,
+            &["live", "map", "tilt", "panels", "hide", "show"],
         ),
         PaletteCommand::ToggleTheme => (
             t!(cx, "palette-theme"),

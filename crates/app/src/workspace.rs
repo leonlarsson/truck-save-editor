@@ -671,6 +671,13 @@ impl Workspace {
             PaletteCommand::Backups => self.open_backups(window, cx),
             PaletteCommand::SwitchSave => self.close(window, cx),
             PaletteCommand::ToggleTheme => theme::toggle_mode(window, cx),
+            PaletteCommand::LiveSettings => {
+                self.page = Page::Live;
+                if let Some(opened) = &self.opened {
+                    opened.live.update(cx, |page, cx| page.open_settings(cx));
+                }
+                cx.notify();
+            }
             PaletteCommand::ReportProblem => crate::report::open(cx, None),
         }
     }

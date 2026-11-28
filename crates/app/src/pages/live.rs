@@ -8,19 +8,22 @@
 //! folder, updates it and takes it out again, at any time (also while the game runs). Until the
 //! game is heard, the page says how to get there.
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _,
+    ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _,
     button::{Button, ButtonGroup, ButtonVariants as _},
     checkbox::Checkbox,
     h_flex,
     popover::Popover,
     progress::Progress,
+    switch::Switch,
     tag::Tag,
     v_flex,
 };
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Subscription, WeakEntity, Window, div, px, rems,
+    SharedString, Styled as _, Subscription, WeakEntity, Window, div, prelude::FluentBuilder as _,
+    px, rems,
 };
 
 use live::{Event, Snapshot};
@@ -30,7 +33,7 @@ use crate::game_data;
 use crate::i18n::t;
 use crate::labels;
 use crate::live::PluginState;
-use crate::pages::map_view::MapView;
+use crate::pages::map_view::{Layer, MapView};
 use crate::session::Session;
 use crate::ui::{Divided, MapCard, Meter, Section, Tip as _, page_body};
 use crate::units;
@@ -54,6 +57,127 @@ const PLUGIN_LOOKED_AT_EVERY: std::time::Duration = std::time::Duration::from_se
 /// How often the profile is looked at for a newer save (see `LivePage::coach`).
 const SAVE_LOOKED_AT_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// What Live can show or hide (its settings menu): the panels over the map, and what the map
+/// shows. Hidden ones are kept in the settings by `name`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Speed,
+    Drive,
+    Truck,
+    Session,
+    Job,
+    Driven,
+    NotDriven,
+    Trail,
+    Destination,
+    Names,
+    Garages,
+    Viewpoints,
+    PhotoTrophies,
+    SavedTruck,
+}
+
+impl Part {
+    /// The panels, as they sit on the page: top left to bottom.
+    const PANELS: [Part; 5] = [
+        Part::Speed,
+        Part::Drive,
+        Part::Session,
+        Part::Truck,
+        Part::Job,
+    ];
+    /// What the map shows.
+    const MAP: [Part; 9] = [
+        Part::Driven,
+        Part::NotDriven,
+        Part::Trail,
+        Part::Destination,
+        Part::Names,
+        Part::Garages,
+        Part::Viewpoints,
+        Part::PhotoTrophies,
+        Part::SavedTruck,
+    ];
+
+    /// Its name in the settings file.
+    fn name(self) -> &'static str {
+        match self {
+            Part::Speed => "speed",
+            Part::Drive => "drive",
+            Part::Truck => "truck",
+            Part::Session => "session",
+            Part::Job => "job",
+            Part::Driven => "driven_roads",
+            Part::NotDriven => "other_roads",
+            Part::Trail => "trail",
+            Part::Destination => "destination",
+            Part::Names => "names",
+            Part::Garages => "garages",
+            Part::Viewpoints => "viewpoints",
+            Part::PhotoTrophies => "photo_trophies",
+            Part::SavedTruck => "saved_truck",
+        }
+    }
+
+    fn label(self, cx: &App) -> SharedString {
+        match self {
+            Part::Speed => t!(cx, "live-part-speed"),
+            Part::Drive => t!(cx, "live-part-drive"),
+            Part::Truck => t!(cx, "live-part-truck"),
+            Part::Session => t!(cx, "live-session"),
+            Part::Job => t!(cx, "live-part-job"),
+            Part::Driven => t!(cx, "live-part-driven"),
+            Part::NotDriven => t!(cx, "live-part-not-driven"),
+            Part::Trail => t!(cx, "live-part-trail"),
+            Part::Destination => t!(cx, "live-part-destination"),
+            Part::Names => t!(cx, "map-view-names"),
+            Part::Garages => t!(cx, "map-view-garages"),
+            Part::Viewpoints => t!(cx, "gallery-viewpoints"),
+            Part::PhotoTrophies => t!(cx, "gallery-photo-trophies"),
+            Part::SavedTruck => t!(cx, "live-part-saved-truck"),
+        }
+    }
+
+    /// The map's layer it shows or hides, for what's on the map.
+    fn layer(self) -> Option<Layer> {
+        match self {
+            Part::Speed | Part::Drive | Part::Truck | Part::Session | Part::Job => None,
+            Part::Driven => Some(Layer::Driven),
+            Part::NotDriven => Some(Layer::NotDriven),
+            Part::Trail => Some(Layer::Trail),
+            Part::Destination => Some(Layer::Destination),
+            Part::Names => Some(Layer::Names),
+            Part::Garages => Some(Layer::Garages),
+            Part::Viewpoints => Some(Layer::Viewpoints),
+            Part::PhotoTrophies => Some(Layer::PhotoTrophies),
+            Part::SavedTruck => Some(Layer::Truck),
+        }
+    }
+
+    /// Whether Live shows it (everything does, until hidden in its settings).
+    fn is_shown(self, cx: &App) -> bool {
+        !crate::settings::get(cx)
+            .live_hidden
+            .iter()
+            .any(|name| name == self.name())
+    }
+}
+
+/// Shows or hides one of Live's parts, and keeps that in the settings.
+fn set_shown(part: Part, shown: bool, map_view: &Entity<MapView>, cx: &mut App) {
+    crate::settings::update(cx, |settings| {
+        settings.live_hidden.retain(|name| name != part.name());
+        if !shown {
+            settings.live_hidden.push(part.name().to_string());
+        }
+    });
+    if let Some(layer) = part.layer() {
+        map_view.update(cx, |map, cx| map.set_layer(layer, shown, cx));
+    }
+    // The panels are the page's: drawn again.
+    cx.refresh_windows();
+}
+
 pub struct LivePage {
     session: Entity<Session>,
     map_view: Entity<MapView>,
@@ -69,6 +193,8 @@ pub struct LivePage {
     /// Whether the plugin is in the game's folder, and when that was last looked at: the page
     /// is drawn ten times a second while driving, and looking is reading the disk.
     plugin_looked_at: std::cell::Cell<Option<(std::time::Instant, PluginState)>>,
+    /// Whether the settings menu is open (the palette's Live settings opens it).
+    is_settings_open: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -92,6 +218,16 @@ impl LivePage {
         let map_view = cx.new(|cx| {
             let mut map = MapView::new(session.clone(), cx).bare();
             map.follow_live(true, cx);
+            // Development builds: `TSE_LIVE_TILTED=1` tilts it without changing the settings.
+            let is_tilted = crate::settings::get(cx).live_map_tilted
+                || (cfg!(debug_assertions) && std::env::var_os("TSE_LIVE_TILTED").is_some());
+            map.set_tilted(is_tilted, cx);
+            // What the player hid on the map last time stays hidden.
+            for part in Part::MAP {
+                if let Some(layer) = part.layer() {
+                    map.set_layer(layer, part.is_shown(cx), cx);
+                }
+            }
             map
         });
         let _subscriptions = vec![
@@ -112,6 +248,7 @@ impl LivePage {
             _watching_saves,
             plugin_problem: None,
             plugin_looked_at: std::cell::Cell::new(None),
+            is_settings_open: false,
             _subscriptions,
         };
         page.flag_destination(cx);
@@ -255,6 +392,39 @@ impl LivePage {
                     .label(t!(cx, "live-plugin")),
             )
             .content(move |_, _, cx| plugin_panel(&info, cx))
+    }
+
+    /// The page's own settings, behind a button beside the Plugin menu: for now how the map
+    /// looks while it follows the truck.
+    fn render_settings_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let label = t!(cx, "live-settings");
+        let map_view = self.map_view.clone();
+        let page = cx.entity().downgrade();
+        Popover::new("live-settings-menu")
+            .anchor(gpui_kit::Anchor::TopRight)
+            .open(self.is_settings_open)
+            .on_open_change(move |is_open: &bool, _, cx| {
+                let is_open = *is_open;
+                let _ = page.update(cx, |page, cx| {
+                    page.is_settings_open = is_open;
+                    cx.notify();
+                });
+            })
+            .trigger(
+                Button::new("live-settings")
+                    .small()
+                    .outline()
+                    .icon(Icon::new(IconName::Settings))
+                    .tip(label.clone())
+                    .accessibility_label(label),
+            )
+            .content(move |_, _, cx| settings_panel(map_view.clone(), cx))
+    }
+
+    /// Opens the settings menu (the palette's Live settings).
+    pub fn open_settings(&mut self, cx: &mut Context<Self>) {
+        self.is_settings_open = true;
+        cx.notify();
     }
 
     /// What the page shows until the game is heard: what Live is, and the way there.
@@ -1000,9 +1170,76 @@ impl LivePage {
                                 .update(cx, |map, cx| map.follow_live(follows, cx));
                         })),
                 )
+                .child(self.render_settings_menu(cx))
                 .child(self.render_plugin_menu(cx)),
         )
     }
+}
+
+/// The page's settings menu, kept between sessions: Tilted map, and a box for each panel and
+/// each thing on the map, to show or hide it.
+fn settings_panel(map_view: Entity<MapView>, cx: &App) -> impl IntoElement + use<> {
+    let muted = cx.theme().muted_foreground;
+    let is_tilted = map_view.read(cx).is_tilted();
+    // A box for each part, two to a row.
+    let boxes = |parts: &[Part], cx: &App| {
+        div()
+            .grid()
+            .grid_cols(2)
+            .gap_x_4()
+            .gap_y_2()
+            .children(parts.iter().map(|&part| {
+                let map_view = map_view.clone();
+                Checkbox::new(SharedString::from(format!("live-show-{}", part.name())))
+                    .label(part.label(cx))
+                    .checked(part.is_shown(cx))
+                    .on_change(move |checked: &bool, _, cx| {
+                        set_shown(part, *checked, &map_view, cx)
+                    })
+            }))
+    };
+    let heading = |text: SharedString| div().text_xs().font_medium().text_color(muted).child(text);
+    let panels = boxes(&Part::PANELS, cx);
+    let on_the_map = boxes(&Part::MAP, cx);
+    let map_view = map_view.clone();
+    v_flex()
+        .w(rems(26.))
+        .gap_4()
+        .child(div().font_semibold().child(t!(cx, "live-settings")))
+        .child(
+            v_flex()
+                .gap_1()
+                .child(
+                    Switch::new("live-map-tilted")
+                        .label(t!(cx, "live-map-tilted"))
+                        .checked(is_tilted)
+                        .on_change(move |checked: &bool, _, cx| {
+                            let is_tilted = *checked;
+                            crate::settings::update(cx, |settings| {
+                                settings.live_map_tilted = is_tilted
+                            });
+                            map_view.update(cx, |map, cx| map.set_tilted(is_tilted, cx));
+                        }),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(t!(cx, "live-map-tilted-note")),
+                ),
+        )
+        .child(
+            v_flex()
+                .gap_2()
+                .child(heading(t!(cx, "live-settings-panels")))
+                .child(panels),
+        )
+        .child(
+            v_flex()
+                .gap_2()
+                .child(heading(t!(cx, "live-settings-map")))
+                .child(on_the_map),
+        )
 }
 
 /// The Plugin menu's content: where the plugin is, its file, and what can be done with it.
@@ -1165,8 +1402,12 @@ impl Render for LivePage {
                     .left(edge)
                     .gap_3()
                     .items_start()
-                    .child(self.render_speed(&snapshot, cx))
-                    .child(self.render_fuel(&snapshot, cx)),
+                    .when(Part::Speed.is_shown(cx), |this| {
+                        this.child(self.render_speed(&snapshot, cx))
+                    })
+                    .when(Part::Drive.is_shown(cx), |this| {
+                        this.child(self.render_fuel(&snapshot, cx))
+                    }),
             )
             .children(other_game.map(|notice| {
                 // Under the drive's cards, where the eye already is.
@@ -1181,7 +1422,9 @@ impl Render for LivePage {
                     .gap_3()
                     .items_end()
                     .child(self.render_controls(&snapshot, cx))
-                    .child(self.render_session(&snapshot, cx)),
+                    .when(Part::Session.is_shown(cx), |this| {
+                        this.child(self.render_session(&snapshot, cx))
+                    }),
             )
             // The foot: the truck, and the job across the width under it.
             .child(
@@ -1192,12 +1435,31 @@ impl Render for LivePage {
                     .bottom(edge)
                     .gap_3()
                     .items_start()
-                    .child(self.render_truck(&snapshot, cx))
-                    .children(
-                        self.render_job(&snapshot, cx)
-                            .map(|job| div().w_full().child(job)),
-                    ),
+                    .when(Part::Truck.is_shown(cx), |this| {
+                        this.child(self.render_truck(&snapshot, cx))
+                    })
+                    .when(Part::Job.is_shown(cx), |this| {
+                        this.children(
+                            self.render_job(&snapshot, cx)
+                                .map(|job| div().w_full().child(job)),
+                        )
+                    }),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod part_tests {
+    use super::*;
+
+    #[test]
+    fn every_part_is_listed_once_with_a_name_of_its_own() {
+        let parts: Vec<Part> = Part::PANELS.into_iter().chain(Part::MAP).collect();
+        let names: std::collections::HashSet<&str> = parts.iter().map(|part| part.name()).collect();
+        assert_eq!(names.len(), parts.len());
+        // The panels are the page's; everything else is one of the map's layers.
+        assert!(Part::PANELS.iter().all(|part| part.layer().is_none()));
+        assert!(Part::MAP.iter().all(|part| part.layer().is_some()));
     }
 }
