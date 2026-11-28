@@ -4,7 +4,7 @@
 //! the header counts its changes. Nothing is written to disk here: `prepared` builds the slot as
 //! it would be saved, and the workspace hands that to `save::save` in the background.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use gpui_kit::{App, Context, SharedString};
@@ -872,7 +872,8 @@ impl Session {
             + usize::from(self.places_changed(Place::Dealer))
             + usize::from(self.places_changed(Place::Recruitment))
             + self.moved().len()
-            + self.pending.added.len()
+            // The same truck or trailer into the same garage several times is one line.
+            + self.added_groups().len()
             // One line for each garage that gets drivers.
             + self.hired_by_garage().len()
             + usize::from(self.pending.cancel_job)
@@ -1478,6 +1479,42 @@ impl Session {
             self.change(cx, |pending, _| pending.hired.extend(plan.iter().cloned()));
         }
         plan.len()
+    }
+
+    /// The additions as the list of changes shows them: each with how many times it was asked
+    /// for. The same dealer's truck (or trailer) into the same garage counts up (Fill with trucks
+    /// adds five alike to a garage); copies and coaches stay one each. In the order first asked.
+    fn added_groups(&self) -> Vec<(&Addition, usize)> {
+        // What makes two additions the same line: the kind, the model (and a trailer's body) and
+        // the garage. Borrowed, and looked up by hash: this runs on every draw of the header
+        // and of the save dialog, with a thousand additions after a big fill.
+        type Key<'a> = (u8, &'a str, &'a str, &'a str);
+        // (A function, not a closure: it says the key borrows from the addition it's given.)
+        fn key(addition: &Addition) -> Option<Key<'_>> {
+            match addition {
+                Addition::Truck(truck) => Some((0, &truck.model, "", &truck.garage)),
+                Addition::Trailer(trailer) => {
+                    Some((1, &trailer.model, &trailer.body_type, &trailer.garage))
+                }
+                Addition::Copy(..) | Addition::Coach(_) | Addition::CopyCoach(..) => None,
+            }
+        }
+        let mut groups: Vec<(&Addition, usize)> = Vec::new();
+        // Where each key's line is in `groups`.
+        let mut lines: HashMap<Key<'_>, usize> = HashMap::new();
+        for addition in &self.pending.added {
+            match key(addition) {
+                Some(key) => match lines.get(&key) {
+                    Some(&line) => groups[line].1 += 1,
+                    None => {
+                        lines.insert(key, groups.len());
+                        groups.push((addition, 1));
+                    }
+                },
+                None => groups.push((addition, 1)),
+            }
+        }
+        groups
     }
 
     /// The garages that get drivers, in the order first asked, with how many each gets.
@@ -2193,7 +2230,7 @@ impl Session {
         }
         // Each truck or trailer added: a line under it (a copy under what it's a copy of, which
         // may itself have been added just before), saying where it goes.
-        for addition in &self.pending.added {
+        for (addition, count) in self.added_groups() {
             // Where it goes: a garage's city, or the player's coaches.
             let place: SharedString = match addition.garage() {
                 Some(garage) => crate::game_data::city_name(
@@ -2220,7 +2257,13 @@ impl Session {
                     t!(cx, "buy-trailer-change"),
                 ),
             };
-            add(&subject, what, t!(cx, "copy-change-before"), place);
+            // Several alike into one garage: how many, and where.
+            let after = if count > 1 {
+                t!(cx, "buy-change-many", count = count, place = place)
+            } else {
+                place
+            };
+            add(&subject, what, t!(cx, "copy-change-before"), after);
         }
         // Drivers added: a line under each garage that gets some.
         for (garage, count) in self.hired_by_garage() {

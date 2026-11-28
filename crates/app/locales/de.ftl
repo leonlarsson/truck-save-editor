@@ -796,6 +796,7 @@ buy-reading = Die Händler des Spiels werden gelesen…
 buy-needs-game = Die Lkw und Anhänger stammen von den Händlern des Spiels, dafür muss das Spiel auf diesem PC installiert sein (siehe Spieleinstellungen).
 buy-truck-no-room = Keine deiner Garagen hat einen freien Lkw-Platz: Kaufe oder erweitere eine unter Garagen, oder mach einen Platz frei.
 buy-change = Neuer Lkw
+buy-change-many = { $count } in { $place }
 buy-trailer = Anhänger hinzufügen…
 buy-trailer-title = Anhänger hinzufügen
 buy-trailer-description = Fügt deinem Unternehmen beim Speichern einen neuen Anhänger hinzu, wie ihn der Händler des Spiels fertig verkauft, in einer Garage mit Platz dafür. Es wird nichts bezahlt: Dein Geld bleibt, wie es ist. Rückgängig nimmt es zurück.

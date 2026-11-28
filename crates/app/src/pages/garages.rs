@@ -312,6 +312,18 @@ impl Render for GaragesPage {
         );
 
         // While rows are picked, what can be done to them takes the toolbar's place.
+        // Filling every garage the company has: the same two fills as for picked garages. Off,
+        // with the reason, when there's nothing to fill.
+        let owned_ids: Vec<String> = garages
+            .iter()
+            .filter(|garage| garage.is_owned)
+            .map(|garage| garage.id.clone())
+            .collect();
+        let has_free_truck_slot = garages
+            .iter()
+            .any(|garage| garage.is_owned && garage.trucks < garage.slots);
+        let drivers_problem = crate::pages::hire::fill_problem(self.session.read(cx), None, cx);
+        let drivers_count = self.session.read(cx).fill_garages_count(None);
         let toolbar = match pick_bar {
             Some(bar) => bar.into_any_element(),
             None => h_flex()
@@ -348,6 +360,45 @@ impl Render for GaragesPage {
                 .child(
                     h_flex()
                         .gap_2()
+                        .flex_wrap()
+                        .child(
+                            Button::new("fill-drivers")
+                                .small()
+                                .outline()
+                                .label(t!(cx, "hire-fill-these"))
+                                .tip(drivers_problem.clone().unwrap_or_else(|| {
+                                    t!(cx, "hire-fill-tooltip", count = drivers_count)
+                                }))
+                                .disabled(drivers_problem.is_some())
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    crate::pages::hire::fill_garages(
+                                        &this.session,
+                                        None,
+                                        window,
+                                        cx,
+                                    )
+                                })),
+                        )
+                        .child(
+                            Button::new("fill-trucks")
+                                .small()
+                                .outline()
+                                .label(t!(cx, "buy-fill"))
+                                .tip(if has_free_truck_slot {
+                                    t!(cx, "buy-fill-description")
+                                } else {
+                                    t!(cx, "buy-fill-no-room")
+                                })
+                                .disabled(!has_free_truck_slot)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    crate::pages::buy::open_fill(
+                                        this.session.clone(),
+                                        owned_ids.clone(),
+                                        window,
+                                        cx,
+                                    )
+                                })),
+                        )
                         .child(
                             Button::new("upgrade-owned")
                                 .small()

@@ -828,6 +828,7 @@ buy-reading = Odczytywanie dealerów gry…
 buy-needs-game = Ciężarówki i naczepy pochodzą od dealerów gry, co wymaga gry zainstalowanej na tym komputerze (zobacz Ustawienia gry).
 buy-truck-no-room = Żaden z twoich garaży nie ma wolnego miejsca na ciężarówkę: kup lub rozbuduj garaż w zakładce Garaże albo zwolnij miejsce.
 buy-change = Nowa ciężarówka
+buy-change-many = { $count }, miejsce: { $place }
 buy-trailer = Dodaj naczepę…
 buy-trailer-title = Dodaj naczepę
 buy-trailer-description = Dodaje nową naczepę do twojej firmy przy zapisie, tak jak dealer w grze sprzedaje ją gotową, w garażu z miejscem na nią. Nic nie jest płacone: twoje pieniądze pozostają bez zmian. Cofnij odwraca zmianę.

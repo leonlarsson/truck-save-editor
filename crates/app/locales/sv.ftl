@@ -792,6 +792,7 @@ buy-reading = Läser spelets återförsäljare…
 buy-needs-game = Lastbilarna och släpen kommer från spelets egna återförsäljare, vilket kräver att spelet är installerat på den här datorn (se Spelinställningar).
 buy-truck-no-room = Inget av dina garage har en ledig lastbilsplats: köp eller uppgradera ett under Garage, eller frigör en plats.
 buy-change = Ny lastbil
+buy-change-many = { $count } i { $place }
 buy-trailer = Lägg till ett släp…
 buy-trailer-title = Lägg till ett släp
 buy-trailer-description = Lägger till ett nytt släp i ditt företag när du sparar, som spelets återförsäljare säljer det färdigt, i ett garage med plats för det. Inget betalas: dina pengar förblir som de är. Ångra tar tillbaka det.

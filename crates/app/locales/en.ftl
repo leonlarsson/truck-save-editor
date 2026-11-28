@@ -792,6 +792,7 @@ buy-reading = Reading the game's dealers…
 buy-needs-game = The trucks and trailers come from the game's own dealers, which needs the game installed on this PC (see Game settings).
 buy-truck-no-room = None of your garages has a free truck slot: buy or upgrade one on Garages, or free a slot.
 buy-change = New truck
+buy-change-many = { $count } in { $place }
 buy-trailer = Add a trailer…
 buy-trailer-title = Add a trailer
 buy-trailer-description = Adds a new trailer to your company when you save, as the game's dealer sells it ready-made, in a garage with room for one. Nothing is paid: your money stays as it is. Undo takes it back.

@@ -13,6 +13,7 @@ use gpui_kit::component::{
     h_flex,
     menu::{DropdownMenu as _, PopupMenuItem},
     notification::{Notification, NotificationType},
+    scroll::ScrollableElement as _,
     sidebar::{Sidebar, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuItem},
     spinner::Spinner,
     tag::Tag,
@@ -607,6 +608,17 @@ impl Workspace {
             PaletteCommand::FillGarages => {
                 crate::pages::hire::fill_garages(&session, None, window, cx);
             }
+            PaletteCommand::FillTrucks => {
+                // Every garage the company has.
+                let garages: Vec<String> = session
+                    .read(cx)
+                    .garages()
+                    .into_iter()
+                    .filter(|garage| garage.is_owned)
+                    .map(|garage| garage.id)
+                    .collect();
+                crate::pages::buy::open_fill(session.clone(), garages, window, cx);
+            }
             PaletteCommand::BuyTruck => {
                 crate::pages::buy::open(
                     session.clone(),
@@ -904,12 +916,25 @@ impl Workspace {
             // Read on every draw: a field left by opening the dialog confirms its amount after it
             // opened, and that change belongs in the list.
             let changes = session.read(cx).changes(cx);
-            // A long list (a big Quick start) scrolls, so the buttons stay in view.
-            let list = div()
-                .id("save-changes")
-                .max_h(rems(18.))
-                .overflow_y_scroll()
-                .child(crate::ui::ChangeList::new(changes));
+            let count = session.read(cx).change_count();
+            // A long list (a big Quick start, filled garages) scrolls, so the buttons stay in
+            // view: with a scrollbar, and how many changes there are above it, so it's plain
+            // there's more than what shows.
+            let list = v_flex()
+                .gap_2()
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(t!(cx, "changes-count", count = count)),
+                )
+                .child(
+                    div()
+                        .id("save-changes")
+                        .max_h(rems(18.))
+                        .overflow_y_scrollbar()
+                        .child(crate::ui::ChangeList::new(changes)),
+                );
             alert
                 .title(t!(cx, "save-confirm-title", name = &name))
                 .description(

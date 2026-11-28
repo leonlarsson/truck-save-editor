@@ -36,6 +36,7 @@ pub enum PaletteCommand {
     BuyTruck,
     AddDriver,
     FillGarages,
+    FillTrucks,
     BuyTrailer,
     BuyCoach,
     PerfectCoachSatisfaction,
@@ -83,6 +84,7 @@ fn groups(has_coaches: bool) -> Vec<Vec<PaletteCommand>> {
         PaletteCommand::BuyTrailer,
         PaletteCommand::AddDriver,
         PaletteCommand::FillGarages,
+        PaletteCommand::FillTrucks,
         PaletteCommand::SavedColours,
     ];
     if has_coaches {
@@ -213,6 +215,13 @@ fn parts(
             t!(cx, "hire-fill"),
             IconName::Users,
             &["driver", "hire", "add", "garage", "fill", "all", "recruit"],
+        ),
+        PaletteCommand::FillTrucks => (
+            t!(cx, "buy-fill"),
+            IconName::Truck,
+            &[
+                "truck", "buy", "add", "garage", "fill", "all", "dealer", "fleet",
+            ],
         ),
         PaletteCommand::BuyTruck => (
             t!(cx, "buy-truck"),
