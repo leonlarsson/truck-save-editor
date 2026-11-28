@@ -95,7 +95,7 @@ done
 touch "$slot/game.sii" "$slot/info.sii"
 
 # What the app does. A picture's name is its path under docs/, without .png.
-pages="overview statistics coach-career fleet world-map gallery"
+pages="overview statistics wrapped coach-career fleet world-map gallery"
 {
     for theme in light dark; do
         echo "theme $theme"
@@ -103,6 +103,8 @@ pages="overview statistics coach-career fleet world-map gallery"
             echo "page $page"
             # World map draws its tiles in the background.
             if [ "$page" = world-map ]; then echo "wait 2500"; fi
+            # Wrapped works out its trips and draws its cover in the background.
+            if [ "$page" = wrapped ]; then echo "wait 4000"; fi
             echo "shot screenshots/$page-$theme"
         done
     done
@@ -149,7 +151,7 @@ pages="overview statistics coach-career fleet world-map gallery"
 } >"$work/script.txt"
 # The app drives itself through the steps; drive.sh saves each picture under docs/.
 "$repo/scripts/drive.sh" "$slot" "$work/script.txt" "$repo/docs" \
-    TSE_PAGE=overview TSE_THEME=light TSE_FIND_CITY=hamburg
+    TSE_PAGE=overview TSE_THEME=light TSE_FIND_CITY=hamburg TSE_WRAPPED_PAUSED=1
 
 # The start screen, with only the demo profiles to list (TSE_PROFILE_DIRS_ONLY).
 profile_dirs="$ets2_profiles"

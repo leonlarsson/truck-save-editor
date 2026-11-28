@@ -81,6 +81,11 @@ A page of its own, for saves with a coach career:
 - **Export** one slide or all of them as pictures (1080 by 1920), or the whole story as a video or GIF. Video needs ffmpeg, which the editor can install for you on Windows (through winget).
 - Read-only: it changes nothing in your save. Both games, each in its own units.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/wrapped-dark.png">
+  <img alt="Wrapped: the story's cover, with its settings and exports" src="docs/screenshots/wrapped-light.png">
+</picture>
+
 ### Fleet: trucks, coaches and trailers
 
 - Every truck, coach and trailer, with its garage, odometer, fuel and wear; your own truck and trailer tagged and listed first, with filters for needs repair, no garage and yours.

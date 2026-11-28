@@ -79,6 +79,13 @@ const ACCENTS: [(&str, &str, Colour); 7] = [
     ("lime", "Lime", Colour(182, 226, 58)),
 ];
 
+/// Development builds only: `TSE_WRAPPED_PAUSED=1` opens the story paused on its cover as it
+/// ends, with the whole map drawn, so a picture of the page is the same every time it's taken
+/// (`scripts/screenshots.sh`).
+fn starts_paused() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("TSE_WRAPPED_PAUSED").is_some()
+}
+
 /// Puts the story's settings back as on the first start, and leaves the editor's others alone.
 fn reset_story_settings(settings: &mut crate::settings::Settings) {
     let first = crate::settings::Settings::default();
@@ -243,7 +250,7 @@ impl WrappedPage {
             picture: None,
             slide: 0,
             seconds: 0.0,
-            is_playing: true,
+            is_playing: !starts_paused(),
             needs_drawing: false,
             last_tick: now,
             last_frame: now,
@@ -391,9 +398,13 @@ impl WrappedPage {
             },
         };
         if is_first {
-            // The first story starts at its start.
+            // The first story starts at its start (paused, it shows the cover as it ends).
             self.slide = 0;
-            self.seconds = 0.0;
+            self.seconds = if self.is_playing {
+                0.0
+            } else {
+                story.slides.first().map_or(0.0, |cover| cover.seconds)
+            };
         } else {
             // The slide shown stays, where the new story still has it.
             self.slide = self.slide.min(story.slides.len().saturating_sub(1));
