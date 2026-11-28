@@ -400,6 +400,7 @@ impl LivePage {
         let label = t!(cx, "live-settings");
         let map_view = self.map_view.clone();
         let page = cx.entity().downgrade();
+        let page_for_panel = page.clone();
         Popover::new("live-settings-menu")
             .anchor(gpui_kit::Anchor::TopRight)
             .open(self.is_settings_open)
@@ -418,7 +419,14 @@ impl LivePage {
                     .tip(label.clone())
                     .accessibility_label(label),
             )
-            .content(move |_, _, cx| settings_panel(map_view.clone(), cx))
+            .content(move |_, _, cx| settings_panel(page_for_panel.clone(), map_view.clone(), cx))
+    }
+
+    /// Tilts the map, or lays it flat, and keeps that in the settings (the menu's Tilted map).
+    pub fn set_tilted(&mut self, is_tilted: bool, cx: &mut Context<Self>) {
+        crate::settings::update(cx, |settings| settings.live_map_tilted = is_tilted);
+        self.map_view
+            .update(cx, |map, cx| map.set_tilted(is_tilted, cx));
     }
 
     /// Opens the settings menu (the palette's Live settings).
@@ -1178,7 +1186,11 @@ impl LivePage {
 
 /// The page's settings menu, kept between sessions: Tilted map, and a box for each panel and
 /// each thing on the map, to show or hide it.
-fn settings_panel(map_view: Entity<MapView>, cx: &App) -> impl IntoElement + use<> {
+fn settings_panel(
+    page: WeakEntity<LivePage>,
+    map_view: Entity<MapView>,
+    cx: &App,
+) -> impl IntoElement + use<> {
     let muted = cx.theme().muted_foreground;
     let is_tilted = map_view.read(cx).is_tilted();
     // A box for each part, two to a row.
@@ -1201,7 +1213,6 @@ fn settings_panel(map_view: Entity<MapView>, cx: &App) -> impl IntoElement + use
     let heading = |text: SharedString| div().text_xs().font_medium().text_color(muted).child(text);
     let panels = boxes(&Part::PANELS, cx);
     let on_the_map = boxes(&Part::MAP, cx);
-    let map_view = map_view.clone();
     v_flex()
         .w(rems(26.))
         .gap_4()
@@ -1215,10 +1226,7 @@ fn settings_panel(map_view: Entity<MapView>, cx: &App) -> impl IntoElement + use
                         .checked(is_tilted)
                         .on_change(move |checked: &bool, _, cx| {
                             let is_tilted = *checked;
-                            crate::settings::update(cx, |settings| {
-                                settings.live_map_tilted = is_tilted
-                            });
-                            map_view.update(cx, |map, cx| map.set_tilted(is_tilted, cx));
+                            let _ = page.update(cx, |page, cx| page.set_tilted(is_tilted, cx));
                         }),
                 )
                 .child(

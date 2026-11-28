@@ -27,8 +27,12 @@ const EMBEDDED_PLUGIN: Option<&[u8]> = Some(include_bytes!(env!("TSE_LIVE_PLUGIN
 #[cfg(not(has_live_plugin))]
 const EMBEDDED_PLUGIN: Option<&[u8]> = None;
 
-/// How often the newest snapshot is shown (the plugin sends ten a second).
-const SHOWN_EVERY: Duration = Duration::from_millis(100);
+/// How often the editor looks for a newer snapshot: the plugin sends ten a second, and looking
+/// only as often would show some late (up to a tenth of a second) and skip others. Looking costs
+/// next to nothing; the window only redraws when there's a new one.
+const LOOKED_AT_EVERY: Duration = Duration::from_millis(15);
+/// How often the plugin sends a snapshot (the invented drive sends at the same pace).
+const SENT_EVERY: Duration = Duration::from_millis(100);
 
 /// What a removed plugin is called while the running game still holds on to its file: Windows
 /// won't delete a library in use, but lets it be renamed, and the game only loads `.dll` files.
@@ -131,7 +135,7 @@ pub fn init(cx: &mut App) {
     cx.spawn(async move |cx| {
         let mut shown = 0;
         loop {
-            cx.background_executor().timer(SHOWN_EVERY).await;
+            cx.background_executor().timer(LOOKED_AT_EVERY).await;
             let newer = {
                 let heard = heard.lock().unwrap_or_else(PoisonError::into_inner);
                 (heard.count != shown).then(|| (heard.count, heard.snapshot.clone()))
@@ -301,7 +305,7 @@ fn fake_drive(cx: &mut App) {
             if let Some(lines) = cx.update(|cx| crate::game_data::map_lines(cx)) {
                 break lines;
             }
-            cx.background_executor().timer(SHOWN_EVERY).await;
+            cx.background_executor().timer(SENT_EVERY).await;
         };
         // Each line by its ends, to find the next one quickly.
         let mut ends: std::collections::HashMap<(i32, i32), Vec<usize>> =
@@ -324,7 +328,7 @@ fn fake_drive(cx: &mut App) {
         let (mut share, mut is_backwards) = (0.0_f32, false);
         loop {
             let line = &lines[current];
-            share += start.speed * SHOWN_EVERY.as_secs_f32() / line.length().max(1.0);
+            share += start.speed * SENT_EVERY.as_secs_f32() / line.length().max(1.0);
             if share >= 1.0 {
                 // The end reached, and the way the truck was going there.
                 let (end, before) = if is_backwards {
@@ -379,7 +383,7 @@ fn fake_drive(cx: &mut App) {
             // 0 to 1 counterclockwise from north: north is (0, -1), west (-1, 0).
             snapshot.heading = ((-east).atan2(-south) / std::f32::consts::TAU).rem_euclid(1.0);
             cx.update(|cx| hear(cx, Some(snapshot)));
-            cx.background_executor().timer(SHOWN_EVERY).await;
+            cx.background_executor().timer(SENT_EVERY).await;
         }
     })
     .detach();

@@ -731,3 +731,9 @@ The running game's truck now glides between the positions the game sends (ten a 
 
 **Considered:** buildings or terrain (GPUI draws in two dimensions; a renderer of our own isn't worth it); tilting the flat map's tiles (a picture can't be drawn in perspective); a tilt for World map too (it doesn't follow a truck, so there's no "ahead"); lane guidance (the game's telemetry has no route and no lanes, so it would mean planning routes ourselves from the map's files: left for later).
 
+## 2026-11-28: Tilted map follows the truck when turned on, and moves into place
+
+**Decided:** turning on Tilted map also makes the map follow the truck, close in: it only tilts while following, so with Follow player off the switch seemed to do nothing (the owner's first try). Between flat and tilted, the map turns, tilts and zooms into place over twice the theme's slow duration with its move easing (one camera that goes from straight down and north up, which draws exactly as the flat map does, to the tilted view); it snaps while dragging, on Whole map, and when the system asks for less motion. The editor looks for a new snapshot every 15 ms instead of every 100 ms (looking only as often as the plugin sends showed some late and skipped others), and the truck's glide to each position lasts as long as the wait for it did, so it never stops between positions. The theme's unchecked switch track was the accent colour, so an off switch looked on; it's grey now, as the kit has it.
+
+**Why:** the owner tried it in the game: the tilt didn't show, the movement felt laggy, and the switch read as on when off.
+

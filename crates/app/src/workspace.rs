@@ -473,6 +473,14 @@ impl Workspace {
         }
     }
 
+    pub(crate) fn dev_tilt(&mut self, is_tilted: bool, cx: &mut Context<Self>) {
+        if let Some(opened) = &self.opened {
+            opened
+                .live
+                .update(cx, |page, cx| page.set_tilted(is_tilted, cx));
+        }
+    }
+
     pub(crate) fn go_to(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
         cx.notify();
