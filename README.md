@@ -86,6 +86,8 @@ A page of its own, for saves with a coach career:
   <img alt="Wrapped: the story's cover, with its settings and exports" src="docs/screenshots/wrapped-light.png">
 </picture>
 
+<img src="docs/screenshots/wrapped-slide-distance.png" width="270" alt="A slide: the distance driven"> <img src="docs/screenshots/wrapped-slide-fines.png" width="270" alt="A slide: the fines"> <img src="docs/screenshots/wrapped-slide-card.png" width="270" alt="The last slide: a summary card with the map and the career's numbers">
+
 ### Fleet: trucks, coaches and trailers
 
 - Every truck, coach and trailer, with its garage, odometer, fuel and wear; your own truck and trailer tagged and listed first, with filters for needs repair, no garage and yours.

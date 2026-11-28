@@ -94,6 +94,21 @@ for demo in "$slot" ${ats:+"$ats"}; do
 done
 touch "$slot/game.sii" "$slot/info.sii"
 
+# Three of Wrapped's slides, as the app exports them: drawn by the crate's example from the same
+# demo profile (they're pictures already, so no window is needed). It reads the game's map from
+# the game's folder ($ETS2_INSTALL, else the usual place here); without it, they're left as they are.
+install="${ETS2_INSTALL:-/mnt/d/SteamLibrary/steamapps/common/Euro Truck Simulator 2}"
+if [ -d "$install" ]; then
+    (cd "$repo" && cargo build -q --release -p wrapped --example wrapped)
+    "$repo/target/release/examples/wrapped" "$slot/game.sii" "$install" "$work/slides" \
+        --name "My career" --credit "Truck Save Editor · tse.leonlarsson.com" --width 540 >/dev/null
+    cp "$work/slides/02.png" "$repo/docs/screenshots/wrapped-slide-distance.png"
+    cp "$work/slides/08.png" "$repo/docs/screenshots/wrapped-slide-fines.png"
+    cp "$work/slides/12.png" "$repo/docs/screenshots/wrapped-slide-card.png"
+else
+    echo "No game folder at $install: Wrapped's slides aren't retaken." >&2
+fi
+
 # What the app does. A picture's name is its path under docs/, without .png.
 pages="overview statistics wrapped coach-career fleet world-map gallery"
 {
