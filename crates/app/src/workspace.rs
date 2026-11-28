@@ -15,6 +15,7 @@ use gpui_kit::component::{
     notification::{Notification, NotificationType},
     sidebar::{Sidebar, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuItem},
     spinner::Spinner,
+    tag::Tag,
     v_flex,
 };
 use gpui_kit::{
@@ -195,6 +196,7 @@ struct Opened {
     session: Entity<Session>,
     overview: Entity<OverviewPage>,
     statistics: Entity<crate::pages::statistics::StatisticsPage>,
+    wrapped: Entity<crate::pages::wrapped::WrappedPage>,
     coach_career: Entity<crate::pages::coach_career::CoachCareerPage>,
     fleet: Entity<FleetPage>,
     garages: Entity<GaragesPage>,
@@ -396,6 +398,8 @@ impl Workspace {
         let overview = cx.new(|cx| OverviewPage::new(session.clone(), window, cx));
         let statistics =
             cx.new(|cx| crate::pages::statistics::StatisticsPage::new(session.clone(), window, cx));
+        let wrapped =
+            cx.new(|cx| crate::pages::wrapped::WrappedPage::new(session.clone(), window, cx));
         let coach_career = cx.new(|cx| {
             crate::pages::coach_career::CoachCareerPage::new(session.clone(), window, cx)
         });
@@ -418,6 +422,7 @@ impl Workspace {
             session,
             overview,
             statistics,
+            wrapped,
             coach_career,
             fleet,
             garages,
@@ -1170,7 +1175,12 @@ impl Workspace {
             SidebarMenuItem::new(page.title(cx))
                 .icon(Icon::new(page.icon()))
                 .active(page == self.page)
-                // Live says what the game is doing, beside its name.
+                // Live and Wrapped are new: a small tag says so, in the app's one accent (the
+                // only two in the sidebar, so it reads as a mark, not as decoration).
+                .when(page == Page::Wrapped, |item| {
+                    item.suffix(|_, cx| new_tag(cx).into_any_element())
+                })
+                // Live also says what the game is doing, beside its name.
                 .when(page == Page::Live, |item| {
                     item.suffix(|_, cx| {
                         let (state, is_heard) = match crate::live::snapshot(cx) {
@@ -1182,7 +1192,7 @@ impl Workspace {
                         };
                         let theme = cx.theme();
                         // The words say it; the heard states are only a little stronger.
-                        div()
+                        let state = div()
                             .text_xs()
                             .when(is_heard, |this| this.font_medium())
                             .text_color(if is_heard {
@@ -1190,7 +1200,13 @@ impl Workspace {
                             } else {
                                 theme.muted_foreground
                             })
+                            .child(state);
+                        h_flex()
+                            .gap_2()
+                            .items_center()
                             .child(state)
+                            .child(new_tag(cx))
+                            .into_any_element()
                     })
                 })
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -1224,8 +1240,8 @@ impl Workspace {
         // The settings pages aren't about the save: no save subtitle there.
         let is_about_the_save = !matches!(self.page, Page::Settings | Page::GameSettings);
         PageHeader::new(self.page.title(cx))
-            // Live is new, and only tried by a few: said beside its title.
-            .when(self.page == Page::Live, |header| {
+            // Live and Wrapped are new, and only tried by a few: said beside their titles.
+            .when(matches!(self.page, Page::Live | Page::Wrapped), |header| {
                 header.tag(t!(cx, "live-experimental"))
             })
             .when(is_about_the_save, |header| header.subtitle(subtitle))
@@ -1300,6 +1316,10 @@ impl Workspace {
             Page::Statistics => div()
                 .size_full()
                 .child(opened.statistics.clone())
+                .into_any_element(),
+            Page::Wrapped => div()
+                .size_full()
+                .child(opened.wrapped.clone())
                 .into_any_element(),
             Page::CoachCareer => div()
                 .id("coach-career-scroll")
@@ -1925,4 +1945,12 @@ fn update_notice(cx: &App) -> Option<impl IntoElement> {
                 .on_click(move |_, _, cx| cx.open_url(&url)),
         ),
     )
+}
+
+/// The tag beside a sidebar entry that's new.
+fn new_tag(cx: &App) -> impl IntoElement {
+    Tag::primary()
+        .outline()
+        .small()
+        .child(t!(cx, "sidebar-new"))
 }

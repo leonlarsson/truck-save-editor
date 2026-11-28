@@ -1,0 +1,20 @@
+[package]
+name = "wrapped"
+description = "A career as a story of pictures: its numbers, its roads and trips, and the slides drawn to pixels for PNG and video export."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gamedata = { path = "../gamedata" }
+save.workspace = true
+sii.workspace = true
+thiserror = "2.0.21"
+# Draws the slides: paths, fills and strokes on a pixel buffer, and PNG out. No GPU, no window.
+tiny-skia = "0.11.4"
+# Sets the text: shaping with the font's own kerning, and each glyph's outline to draw.
+rustybuzz = "0.20.1"
+
+[lints]
+workspace = true

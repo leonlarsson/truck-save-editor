@@ -23,6 +23,7 @@ pub mod saved_colours;
 pub mod settings;
 pub mod statistics;
 pub mod world_map;
+pub mod wrapped;
 
 use gpui_kit::{App, SharedString};
 
@@ -38,6 +39,8 @@ pub enum Page {
     Live,
     Overview,
     Statistics,
+    /// The career as a story of slides, to watch and export.
+    Wrapped,
     CoachCareer,
     Fleet,
     Garages,
@@ -52,10 +55,11 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 14] = [
+    pub const ALL: [Page; 15] = [
         Page::Live,
         Page::Overview,
         Page::Statistics,
+        Page::Wrapped,
         Page::CoachCareer,
         Page::Fleet,
         Page::Garages,
@@ -69,7 +73,12 @@ impl Page {
         Page::Settings,
     ];
     /// Coach career shows only for a save with a coach career (see `is_shown`).
-    pub const CAREER: [Page; 3] = [Page::Overview, Page::Statistics, Page::CoachCareer];
+    pub const CAREER: [Page; 4] = [
+        Page::Overview,
+        Page::Statistics,
+        Page::Wrapped,
+        Page::CoachCareer,
+    ];
     pub const COMPANY: [Page; 4] = [Page::Fleet, Page::Garages, Page::Drivers, Page::Jobs];
     /// Live stands alone at the top of the sidebar: it's about the running game, not one part of
     /// the save.
@@ -87,6 +96,7 @@ impl Page {
         match self {
             Page::Overview => t!(cx, "page-overview"),
             Page::Statistics => t!(cx, "page-statistics"),
+            Page::Wrapped => t!(cx, "page-wrapped"),
             Page::CoachCareer => t!(cx, "page-coach-career"),
             Page::Fleet => t!(cx, "page-fleet"),
             Page::Garages => t!(cx, "page-garages"),
@@ -107,6 +117,7 @@ impl Page {
         match self {
             Page::Overview => "overview",
             Page::Statistics => "statistics",
+            Page::Wrapped => "wrapped",
             Page::CoachCareer => "coach-career",
             Page::Fleet => "fleet",
             Page::Garages => "garages",
@@ -126,6 +137,7 @@ impl Page {
         match self {
             Page::Overview => IconName::Gauge,
             Page::Statistics => IconName::ChartNoAxesColumn,
+            Page::Wrapped => IconName::GalleryVerticalEnd,
             Page::CoachCareer => IconName::Bus,
             Page::Fleet => IconName::Truck,
             Page::Garages => IconName::Warehouse,

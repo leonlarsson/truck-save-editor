@@ -115,6 +115,7 @@ time-years-ago = { $count ->
 
 ## Sidebar and pages
 
+sidebar-new = Neu
 sidebar-career = Karriere
 sidebar-company = Unternehmen
 sidebar-map = Karte
@@ -1232,3 +1233,215 @@ live-fact-remove-note = Über das Plugin-Menü auf dieser Seite, auch während d
 sidebar-live = Spiel
 live-vehicle = Dein Fahrzeug
 live-other-game = { $running } läuft, aber der geöffnete Spielstand ist aus { $open }, daher ist das die falsche Karte und deine Position wird nicht gezeigt. Öffne einen Spielstand aus { $running }, um zu sehen, wo du bist.
+
+## Wrapped: die Karriere als Geschichte in Bildern. Die Meldungen von `wrapped-label-…` bis
+## `wrapped-fines-thousands` stehen groß auf den Bildern selbst: kurz halten.
+## Maschinell entworfen, wartet auf die Durchsicht durch Muttersprachler.
+
+page-wrapped = Wrapped
+wrapped-reading = Routen werden berechnet…
+wrapped-previous = Vorheriges Bild
+wrapped-next = Nächstes Bild
+wrapped-play = Abspielen
+wrapped-pause = Pause
+wrapped-position = Bild { $slide } von { $count }
+wrapped-colour = Farbe
+wrapped-slides = Bilder
+wrapped-slide-cover = Titelbild
+wrapped-slide-card = Zusammenfassung
+wrapped-title = Titel
+wrapped-language = Sprache
+wrapped-language-app = Wie die App
+wrapped-options = Optionen
+wrapped-light = Hell
+wrapped-hide-bank = Kontostand verbergen
+wrapped-credit = { $app } · { $link }
+wrapped-about-trips = Über die Fahrten
+wrapped-reset = Zurücksetzen
+wrapped-reset-hint = Zurück zum Standard für Farbe, Titel, Sprache, Optionen und Bilder.
+wrapped-export-picture = Dieses Bild exportieren…
+wrapped-export-picture-hint = Dieses Bild als PNG, 1080 × 1920.
+wrapped-exported-picture = Gespeichert als { $file }
+wrapped-export-pictures = Alle Bilder exportieren…
+wrapped-export-pictures-hint = Alle Bilder als PNG, 1080 × 1920.
+wrapped-export-film = Video exportieren…
+wrapped-export-film-hint = Die ganze Geschichte als Video oder GIF.
+wrapped-export-film-needs-ffmpeg = Der Videoexport braucht ffmpeg, das nicht installiert ist. Installieren und den Editor neu starten.
+wrapped-ffmpeg-about = Der Videoexport braucht ffmpeg, ein kostenloses Werkzeug.
+wrapped-ffmpeg-install = ffmpeg installieren
+wrapped-ffmpeg-install-hint = Ein Download von 100 MB über winget, den Paketmanager von Windows.
+wrapped-ffmpeg-installing = ffmpeg wird installiert… Das kann ein paar Minuten dauern.
+wrapped-ffmpeg-failed = ffmpeg konnte nicht installiert werden. { $error } Oder von ffmpeg.org herunterladen und den Editor neu starten.
+wrapped-film-mp4 = MP4
+wrapped-film-webm = WebM
+wrapped-film-gif = GIF
+wrapped-export-folder = Hierhin exportieren
+wrapped-exporting = Export läuft… { $percent } %
+wrapped-exported-pictures = { $count ->
+        [one] { $count } Bild gespeichert in { $folder }
+       *[other] { $count } Bilder gespeichert in { $folder }
+    }
+wrapped-exported-film = Video gespeichert als { $file }
+wrapped-export-failed = Export fehlgeschlagen: { $error }
+wrapped-note = Die Fahrten auf dem Titelbild sind geschätzt: der kürzeste Weg über Straßen, die du gefahren bist. Spielstände merken sich Start und Ziel einer Lieferung, nicht die Route.
+wrapped-money = { $amount } { $currency }
+wrapped-times = { $count }×
+wrapped-label-distance = Strecke
+wrapped-label-trucks = Deine Lkw
+wrapped-label-time = Zeit
+wrapped-label-cargo = Fracht
+wrapped-label-borders = Grenzen
+wrapped-label-haul = Längste Tour
+wrapped-label-fines = Bußgelder
+wrapped-label-road = Unterwegs
+wrapped-label-business = Das Unternehmen
+wrapped-label-class = Fahrerklasse
+wrapped-cover-lead = Jede Straße bis heute.
+wrapped-cover-home = Standort: { $city }
+wrapped-distance-before = Du bist
+wrapped-distance-after = { $unit ->
+        [mi] Meilen mit dem Lkw gefahren.
+       *[km] Kilometer mit dem Lkw gefahren.
+    }
+wrapped-laps = Das sind { $laps } Erdumrundungen.
+wrapped-coach = Dazu { $distance } mit dem Bus, mit { $passengers ->
+        [one] { $shown } Fahrgast
+       *[other] { $shown } Fahrgästen
+    }.
+wrapped-trucks-headline = { $deliveries ->
+        [one] Deine { $in_brand } Lieferung fuhr ein { $brand }.
+       *[other] { $in_brand } von { $deliveries } Lieferungen mit einem { $brand }.
+    }
+wrapped-trucks-owned = { $owned ->
+       *[other] Du besitzt { $shown } Lkw. Gefahren hast du { $used }.
+    }
+wrapped-hours-lead = echte Stunden am Steuer.
+wrapped-game-days = Tage im Spiel, etwa { $years ->
+        [one] { $years } Jahr
+       *[other] { $years } Jahre
+    }
+wrapped-workshops = Werkstattbesuche
+wrapped-fuel-stops = Tankstopps
+wrapped-cargo-headline = { $cargo }, { $count }-mal.
+wrapped-cargo-never-twice = Nie zweimal dieselbe Fracht.
+wrapped-cargo-kinds = { $kinds ->
+        [one] Bisher { $kinds } Art von Fracht.
+       *[other] { $kinds } verschiedene Frachten.
+    }
+wrapped-borders-headline = { $cities ->
+        [one] { $cities } Stadt
+       *[other] { $cities } Städte
+    }, { $game ->
+        [ats] { $regions ->
+            [one] { $regions } Bundesstaat
+           *[other] { $regions } Bundesstaaten
+        }
+       *[ets2] { $regions ->
+            [one] { $regions } Land
+           *[other] { $regions } Länder
+        }
+    }.
+wrapped-borders-lead = Die meisten Lieferungen gingen nach:
+wrapped-haul-headline = { $from } nach { $to }
+wrapped-haul-about = { $cargo }, { $distance }, in einem einzigen Auftrag.
+wrapped-haul-damaged = Die Fracht kam zu { $damage } % beschädigt an.
+wrapped-haul-unpaid = Bezahlt wurdest du nicht.
+wrapped-fines-lead = { $offences ->
+        [one] { $shown } Verstoß, auf { $distance }.
+       *[other] { $shown } Verstöße. Einer alle { $distance }.
+    }
+wrapped-offence-collision = Unfälle
+wrapped-offence-no-sleep = Fahren ohne Schlaf
+wrapped-offence-wrong-way = Geisterfahrt
+wrapped-offence-speed-camera = Blitzer
+wrapped-offence-no-lights = Ohne Licht
+wrapped-offence-red-light = Rote Ampeln
+wrapped-offence-speeding = Zu schnell, gestoppt
+wrapped-offence-weighing = Waage umfahren
+wrapped-offence-trailer = Unzulässiger Auflieger
+wrapped-offence-inspection = Kontrolle umfahren
+wrapped-offence-border = Grenze illegal
+wrapped-offence-hard-shoulder = Standstreifen
+wrapped-offence-damaged-vehicle = Beschädigtes Fahrzeug
+wrapped-offence-other = Sonstige Verstöße
+wrapped-road-headline = { $ferries ->
+        [none] Sprit und Unfälle.
+       *[some] Sprit, Unfälle und Fähren.
+    }
+wrapped-fuel-litres = { $amount } L
+wrapped-fuel-gallons = { $amount } gal
+wrapped-fuel-per-100 = Diesel, etwa { $amount } L auf 100 km
+wrapped-fuel-mpg = Diesel, etwa { $amount } Meilen pro Gallone
+wrapped-collisions = Unfälle
+wrapped-ferries = Fähren und Züge, auf { $routes ->
+        [one] { $routes } Route
+       *[other] { $routes } Routen
+    }
+wrapped-earned = selbst verdient.
+wrapped-earned-with-drivers = selbst verdient. { $drivers ->
+        [one] Dein { $shown } Fahrer brachte
+       *[other] Deine { $shown } Fahrer brachten
+    } { $revenue } ein.
+wrapped-best-job = Bestbezahlter Auftrag
+wrapped-best-job-line = { $cargo }, { $distance }, { $income }
+wrapped-bank = Auf der Bank
+wrapped-bank-beyond = Wir fragen nicht.
+wrapped-bank-earned = Nach den Rechnungen.
+wrapped-class-lead = { $class ->
+       *[other] Das macht dich zum
+    }
+wrapped-class-fresh-start = Neuling
+wrapped-class-amber-gambler = Dunkelgelb-Fahrer
+wrapped-class-lead-foot = Bleifuß
+wrapped-class-model-citizen = Musterfahrer
+wrapped-class-long-hauler = Fernfahrer
+wrapped-class-road-regular = Stammfahrer
+wrapped-why-fresh-start = { $deliveries ->
+        [0] Noch keine Lieferungen.
+        [one] Bisher { $deliveries } Lieferung. Noch früh.
+       *[other] Bisher { $deliveries } Lieferungen. Noch früh.
+    }
+wrapped-why-amber-gambler = { $red_lights } rote Ampeln bei { $deliveries } Lieferungen. { $speeding ->
+        [one] { $speeding } Bußgeld
+       *[other] { $speeding } Bußgelder
+    } für zu schnelles Fahren. { $wrong_way }-mal in falscher Richtung.
+wrapped-why-lead-foot = { $speeding } Bußgelder für zu schnelles Fahren bei { $deliveries } Lieferungen.
+wrapped-why-model-citizen = { $deliveries ->
+        [one] { $deliveries } Lieferung und kein einziges Bußgeld.
+       *[other] { $deliveries } Lieferungen und kein einziges Bußgeld.
+    }
+wrapped-why-long-hauler = Du nimmst die Aufträge, die über die ganze Karte führen.
+wrapped-why-road-regular = { $deliveries } Lieferungen, { $offences ->
+        [one] { $offences } Bußgeld
+       *[other] { $offences } Bußgelder
+    }, und immer noch unterwegs.
+wrapped-caption-distance = { $unit ->
+        [mi] { $count ->
+            [one] Meile
+           *[other] Meilen
+        }
+       *[km] { $count ->
+           *[other] Kilometer
+        }
+    }
+wrapped-caption-deliveries = { $count ->
+        [one] Lieferung
+       *[other] Lieferungen
+    }
+wrapped-caption-cities = { $count ->
+        [one] Stadt
+       *[other] Städte
+    }
+wrapped-caption-regions = { $game ->
+        [ats] { $count ->
+            [one] Bundesstaat
+           *[other] Bundesstaaten
+        }
+       *[ets2] { $count ->
+            [one] Land
+           *[other] Länder
+        }
+    }
+wrapped-caption-fines = an Bußgeldern
+wrapped-caption-class = Fahrerklasse
+wrapped-fines-thousands = { $amount } Tsd. { $currency }

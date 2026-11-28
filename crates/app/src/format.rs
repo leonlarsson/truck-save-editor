@@ -33,6 +33,21 @@ pub fn set_style(style: NumberStyle) {
     STYLE.store(style as u8, Ordering::Relaxed);
 }
 
+/// The number style in use: the app's language's.
+pub fn current_style() -> NumberStyle {
+    style()
+}
+
+/// `thousands`, in a style that needn't be the app's (a Wrapped story told in another language).
+pub fn thousands_in(value: i64, style: NumberStyle) -> String {
+    thousands_with(value, style)
+}
+
+/// `decimal`, in a style that needn't be the app's.
+pub fn decimal_in(value: f64, places: usize, style: NumberStyle) -> String {
+    decimal_with(value, places, style)
+}
+
 fn style() -> NumberStyle {
     match STYLE.load(Ordering::Relaxed) {
         1 => NumberStyle::Space,

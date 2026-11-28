@@ -7,6 +7,7 @@ members = [
     "crates/gamedata",
     "crates/live",
     "crates/live-plugin",
+    "crates/wrapped",
     "crates/app",
 ]
 
@@ -47,4 +48,9 @@ opt-level = 2
 opt-level = 2
 
 [profile.dev.package.save]
+opt-level = 2
+
+# Drawing a slide is a tight loop over pixels, and joining the roads into trips over thousands
+# of points: both crawl unoptimised.
+[profile.dev.package.wrapped]
 opt-level = 2

@@ -111,6 +111,7 @@ time-years-ago = { $count ->
 
 ## Sidebar and pages
 
+sidebar-new = New
 sidebar-career = Career
 sidebar-company = Company
 sidebar-map = Map
@@ -1228,3 +1229,220 @@ live-fact-remove-note = From the Plugin menu on this page, also while the game i
 sidebar-live = Game
 live-vehicle = Your vehicle
 live-other-game = { $running } is running, but the open save is from { $open }, so this is the wrong map and your position isn't shown. Open a { $running } save to see where you are.
+
+## Wrapped: the career as a story of slides. The `wrapped-label-…` to `wrapped-fines-thousands`
+## messages are drawn on the slides themselves, large: keep them short.
+
+page-wrapped = Wrapped
+wrapped-reading = Working out your routes…
+wrapped-previous = Previous slide
+wrapped-next = Next slide
+wrapped-play = Play
+wrapped-pause = Pause
+wrapped-position = Slide { $slide } of { $count }
+wrapped-colour = Colour
+wrapped-slides = Slides
+wrapped-slide-cover = Cover
+wrapped-slide-card = Summary card
+wrapped-title = Title
+wrapped-language = Language
+wrapped-language-app = Same as the app
+wrapped-options = Options
+wrapped-light = Light
+wrapped-hide-bank = Hide bank balance
+wrapped-credit = { $app } · { $link }
+wrapped-about-trips = About the trips
+wrapped-reset = Reset
+wrapped-reset-hint = Back to the default colour, title, language, options and slides.
+wrapped-export-picture = Export this slide…
+wrapped-export-picture-hint = This slide as a 1080 × 1920 PNG.
+wrapped-exported-picture = Saved as { $file }
+wrapped-export-pictures = Export all slides…
+wrapped-export-pictures-hint = All slides as 1080 × 1920 PNGs.
+wrapped-export-film = Export video…
+wrapped-export-film-hint = The whole story as a video or GIF.
+wrapped-export-film-needs-ffmpeg = Video export needs ffmpeg, which isn't installed. Install it and restart the editor.
+wrapped-ffmpeg-about = Video export needs ffmpeg, a free tool.
+wrapped-ffmpeg-install = Install ffmpeg
+wrapped-ffmpeg-install-hint = A 100 MB download through winget, Windows' package manager.
+wrapped-ffmpeg-installing = Installing ffmpeg… This can take a few minutes.
+wrapped-ffmpeg-failed = Couldn't install ffmpeg. { $error } Or download it from ffmpeg.org and restart the editor.
+wrapped-film-mp4 = MP4
+wrapped-film-webm = WebM
+wrapped-film-gif = GIF
+wrapped-export-folder = Export here
+wrapped-exporting = Exporting… { $percent } %
+wrapped-exported-pictures = { $count ->
+        [one] { $count } slide saved to { $folder }
+       *[other] { $count } slides saved to { $folder }
+    }
+wrapped-exported-film = Video saved as { $file }
+wrapped-export-failed = Couldn't export: { $error }
+wrapped-note = The trips on the cover are a best guess: the shortest route along roads you've driven. Saves record where a delivery started and ended, not the route.
+wrapped-money = { $currency }{ $amount }
+wrapped-times = { $count }×
+wrapped-label-distance = Distance
+wrapped-label-trucks = Your trucks
+wrapped-label-time = Time
+wrapped-label-cargo = Cargo
+wrapped-label-borders = Borders
+wrapped-label-haul = Longest haul
+wrapped-label-fines = Fines
+wrapped-label-road = On the way
+wrapped-label-business = The business
+wrapped-label-class = Driver class
+wrapped-cover-lead = Every road so far.
+wrapped-cover-home = Based in { $city }
+wrapped-distance-before = You drove
+wrapped-distance-after = { $unit ->
+        [mi] miles by truck.
+       *[km] kilometres by truck.
+    }
+wrapped-laps = That's { $laps } times around the Earth.
+wrapped-coach = Plus { $distance } by coach, carrying { $passengers ->
+        [one] { $shown } passenger
+       *[other] { $shown } passengers
+    }.
+wrapped-trucks-headline = { $deliveries ->
+        [one] Your { $in_brand } delivery was in a { $brand }.
+       *[other] { $in_brand } of { $deliveries } deliveries in a { $brand }.
+    }
+wrapped-trucks-owned = { $owned ->
+        [one] You own { $shown } truck. You've driven { $used }.
+       *[other] You own { $shown } trucks. You've driven { $used }.
+    }
+wrapped-hours-lead = real hours behind the wheel.
+wrapped-game-days = in-game days, about { $years ->
+        [one] { $years } year
+       *[other] { $years } years
+    }
+wrapped-workshops = workshop visits
+wrapped-fuel-stops = fuel stops
+wrapped-cargo-headline = { $cargo }, { $count } times.
+wrapped-cargo-never-twice = Never the same load twice.
+wrapped-cargo-kinds = { $kinds ->
+        [one] { $kinds } kind of cargo so far.
+       *[other] { $kinds } different cargoes.
+    }
+wrapped-borders-headline = { $cities ->
+        [one] { $cities } city
+       *[other] { $cities } cities
+    }, { $game ->
+        [ats] { $regions ->
+            [one] { $regions } state
+           *[other] { $regions } states
+        }
+       *[ets2] { $regions ->
+            [one] { $regions } country
+           *[other] { $regions } countries
+        }
+    }.
+wrapped-borders-lead = Most deliveries went to:
+wrapped-haul-headline = { $from } to { $to }
+wrapped-haul-about = { $cargo }, { $distance }, in one job.
+wrapped-haul-damaged = It arrived { $damage } % damaged.
+wrapped-haul-unpaid = You were paid nothing.
+wrapped-fines-lead = { $offences ->
+        [one] { $shown } offence, in { $distance }.
+       *[other] { $shown } offences. One every { $distance }.
+    }
+wrapped-offence-collision = Collisions
+wrapped-offence-no-sleep = Driving without sleep
+wrapped-offence-wrong-way = Wrong way
+wrapped-offence-speed-camera = Speed cameras
+wrapped-offence-no-lights = No headlights
+wrapped-offence-red-light = Red lights
+wrapped-offence-speeding = Speeding, stopped
+wrapped-offence-weighing = Skipped weighing
+wrapped-offence-trailer = Illegal trailer
+wrapped-offence-inspection = Skipped inspection
+wrapped-offence-border = Illegal border crossing
+wrapped-offence-hard-shoulder = Hard shoulder
+wrapped-offence-damaged-vehicle = Damaged vehicle
+wrapped-offence-other = Other offences
+wrapped-road-headline = { $ferries ->
+        [none] Fuel and crashes.
+       *[some] Fuel, crashes and ferries.
+    }
+wrapped-fuel-litres = { $amount } L
+wrapped-fuel-gallons = { $amount } gal
+wrapped-fuel-per-100 = of diesel, about { $amount } L per 100 km
+wrapped-fuel-mpg = of diesel, about { $amount } miles to the gallon
+wrapped-collisions = crashes
+wrapped-ferries = ferries and trains, on { $routes ->
+        [one] { $routes } route
+       *[other] { $routes } routes
+    }
+wrapped-earned = earned yourself.
+wrapped-earned-with-drivers = earned yourself. Your { $drivers ->
+        [one] { $shown } driver
+       *[other] { $shown } drivers
+    } made { $revenue }.
+wrapped-best-job = Best paying job
+wrapped-best-job-line = { $cargo }, { $distance }, { $income }
+wrapped-bank = In the bank
+wrapped-bank-beyond = We won't ask.
+wrapped-bank-earned = After the bills.
+wrapped-class-lead = { $class ->
+        [amber-gambler] Which makes you an
+       *[other] Which makes you a
+    }
+wrapped-class-fresh-start = Rookie
+wrapped-class-amber-gambler = Amber Gambler
+wrapped-class-lead-foot = Lead Foot
+wrapped-class-model-citizen = Model Citizen
+wrapped-class-long-hauler = Long Hauler
+wrapped-class-road-regular = Road Regular
+wrapped-why-fresh-start = { $deliveries ->
+        [0] No deliveries yet.
+        [one] { $deliveries } delivery so far. Early days.
+       *[other] { $deliveries } deliveries so far. Early days.
+    }
+wrapped-why-amber-gambler = { $red_lights } red lights in { $deliveries } deliveries. { $speeding ->
+        [one] { $speeding } speeding fine
+       *[other] { $speeding } speeding fines
+    }. { $wrong_way ->
+        [one] { $wrong_way } time
+       *[other] { $wrong_way } times
+    } the wrong way.
+wrapped-why-lead-foot = { $speeding } speeding fines in { $deliveries } deliveries.
+wrapped-why-model-citizen = { $deliveries ->
+        [one] { $deliveries } delivery and not one fine.
+       *[other] { $deliveries } deliveries and not one fine.
+    }
+wrapped-why-long-hauler = You take the jobs that cross the whole map.
+wrapped-why-road-regular = { $deliveries } deliveries, { $offences ->
+        [one] { $offences } fine
+       *[other] { $offences } fines
+    }, and still on the road.
+wrapped-caption-distance = { $unit ->
+        [mi] { $count ->
+            [one] mile
+           *[other] miles
+        }
+       *[km] { $count ->
+            [one] kilometre
+           *[other] kilometres
+        }
+    }
+wrapped-caption-deliveries = { $count ->
+        [one] delivery
+       *[other] deliveries
+    }
+wrapped-caption-cities = { $count ->
+        [one] city
+       *[other] cities
+    }
+wrapped-caption-regions = { $game ->
+        [ats] { $count ->
+            [one] state
+           *[other] states
+        }
+       *[ets2] { $count ->
+            [one] country
+           *[other] countries
+        }
+    }
+wrapped-caption-fines = in fines
+wrapped-caption-class = driver class
+wrapped-fines-thousands = { $currency }{ $amount }k

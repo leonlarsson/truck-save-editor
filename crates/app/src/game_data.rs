@@ -77,6 +77,14 @@ pub fn observe_map_in<V: 'static>(
     cx.observe_global_in::<MapRoads>(window, on_read)
 }
 
+/// Like `observe_map_in`, for views that don't need the window.
+pub fn observe_map<V: 'static>(
+    cx: &mut gpui_kit::Context<V>,
+    on_read: impl Fn(&mut V, &mut gpui_kit::Context<V>) + 'static,
+) -> gpui_kit::Subscription {
+    cx.observe_global::<MapRoads>(on_read)
+}
+
 /// Whether the game's map has been read (or found missing): the last of what loads in the
 /// background after startup.
 pub fn is_map_read(cx: &App) -> bool {
@@ -416,6 +424,24 @@ pub fn country_name(cx: &App, token: &str) -> String {
     data(cx)
         .and_then(|d| d.country_name(token))
         .unwrap_or_else(|| save::city_display_name(token))
+}
+
+/// A city's name as the game has it, alone (`Lyon`): `None` for a city the game doesn't know (a
+/// mod's, or without the game's data). For where a made-up name would be worse than none.
+pub fn known_city_name(cx: &App, token: &str) -> Option<String> {
+    data(cx)?.city_name(token).filter(|name| !name.is_empty())
+}
+
+/// The name of the country (in ATS, the state) a city is in, where the game knows the city.
+pub fn city_region_name(cx: &App, city: &str) -> Option<String> {
+    let data = data(cx)?;
+    data.country_name(data.city_country(city)?)
+        .filter(|name| !name.is_empty())
+}
+
+/// A cargo's name as the game has it: `None` for a cargo the game doesn't know (a mod's).
+pub fn known_cargo_name(cx: &App, token: &str) -> Option<String> {
+    data(cx)?.cargo_name(token).filter(|name| !name.is_empty())
 }
 
 /// A city's name: the game's own (`Malmö`), else made from its token (`Malmo`), with its

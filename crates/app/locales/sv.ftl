@@ -111,6 +111,7 @@ time-years-ago = { $count ->
 
 ## Sidebar and pages
 
+sidebar-new = Ny
 sidebar-career = Karriär
 sidebar-company = Företag
 sidebar-map = Karta
@@ -1228,3 +1229,209 @@ live-fact-remove-note = Från Plugin-menyn på den här sidan, också medan spel
 sidebar-live = Spel
 live-vehicle = Ditt fordon
 live-other-game = { $running } körs, men den öppna sparfilen är från { $open }, så det här är fel karta och din position visas inte. Öppna en sparfil från { $running } för att se var du är.
+
+## Wrapped: karriären som en berättelse i bilder. Meddelandena från `wrapped-label-…` till
+## `wrapped-fines-thousands` ritas stort på själva bilderna: håll dem korta.
+
+page-wrapped = Wrapped
+wrapped-reading = Räknar ut dina rutter…
+wrapped-previous = Föregående bild
+wrapped-next = Nästa bild
+wrapped-play = Spela
+wrapped-pause = Pausa
+wrapped-position = Bild { $slide } av { $count }
+wrapped-colour = Färg
+wrapped-slides = Bilder
+wrapped-slide-cover = Omslag
+wrapped-slide-card = Sammanfattning
+wrapped-title = Titel
+wrapped-language = Språk
+wrapped-language-app = Samma som appen
+wrapped-options = Alternativ
+wrapped-light = Ljus
+wrapped-hide-bank = Dölj banksaldot
+wrapped-credit = { $app } · { $link }
+wrapped-about-trips = Om resorna
+wrapped-reset = Återställ
+wrapped-reset-hint = Tillbaka till standard för färg, titel, språk, alternativ och bilder.
+wrapped-export-picture = Exportera den här bilden…
+wrapped-export-picture-hint = Den här bilden som PNG, 1080 × 1920.
+wrapped-exported-picture = Sparad som { $file }
+wrapped-export-pictures = Exportera alla bilder…
+wrapped-export-pictures-hint = Alla bilder som PNG, 1080 × 1920.
+wrapped-export-film = Exportera video…
+wrapped-export-film-hint = Hela berättelsen som video eller GIF.
+wrapped-export-film-needs-ffmpeg = Videoexport kräver ffmpeg, som inte är installerat. Installera det och starta om editorn.
+wrapped-ffmpeg-about = Videoexport kräver ffmpeg, ett gratisverktyg.
+wrapped-ffmpeg-install = Installera ffmpeg
+wrapped-ffmpeg-install-hint = En nedladdning på 100 MB via winget, Windows pakethanterare.
+wrapped-ffmpeg-installing = Installerar ffmpeg… Det kan ta några minuter.
+wrapped-ffmpeg-failed = Det gick inte att installera ffmpeg. { $error } Eller ladda ner det från ffmpeg.org och starta om editorn.
+wrapped-film-mp4 = MP4
+wrapped-film-webm = WebM
+wrapped-film-gif = GIF
+wrapped-export-folder = Exportera hit
+wrapped-exporting = Exporterar… { $percent } %
+wrapped-exported-pictures = { $count ->
+        [one] { $count } bild sparad i { $folder }
+       *[other] { $count } bilder sparade i { $folder }
+    }
+wrapped-exported-film = Videon sparades som { $file }
+wrapped-export-failed = Det gick inte att exportera: { $error }
+wrapped-note = Resorna på omslaget är en gissning: den kortaste vägen längs vägar du har kört. Sparfiler minns var en leverans började och slutade, inte vägen.
+wrapped-money = { $amount } { $currency }
+wrapped-times = { $count }×
+wrapped-label-distance = Sträcka
+wrapped-label-trucks = Dina lastbilar
+wrapped-label-time = Tid
+wrapped-label-cargo = Last
+wrapped-label-borders = Gränser
+wrapped-label-haul = Längsta körningen
+wrapped-label-fines = Böter
+wrapped-label-road = Längs vägen
+wrapped-label-business = Företaget
+wrapped-label-class = Förarklass
+wrapped-cover-lead = Varje väg hittills.
+wrapped-cover-home = Hemmabas: { $city }
+wrapped-distance-before = Du körde
+wrapped-distance-after = { $unit ->
+        [mi] miles med lastbil.
+       *[km] kilometer med lastbil.
+    }
+wrapped-laps = Det är { $laps } varv runt jorden.
+wrapped-coach = Plus { $distance } med buss, med { $passengers ->
+        [one] { $shown } passagerare
+       *[other] { $shown } passagerare
+    }.
+wrapped-trucks-headline = { $deliveries ->
+        [one] Din { $in_brand } leverans kördes med en { $brand }.
+       *[other] { $in_brand } av { $deliveries } leveranser med en { $brand }.
+    }
+wrapped-trucks-owned = { $owned ->
+        [one] Du äger { $shown } lastbil. Du har kört { $used }.
+       *[other] Du äger { $shown } lastbilar. Du har kört { $used }.
+    }
+wrapped-hours-lead = riktiga timmar bakom ratten.
+wrapped-game-days = dagar i spelet, ungefär { $years } år
+wrapped-workshops = verkstadsbesök
+wrapped-fuel-stops = tankstopp
+wrapped-cargo-headline = { $cargo }, { $count } gånger.
+wrapped-cargo-never-twice = Aldrig samma last två gånger.
+wrapped-cargo-kinds = { $kinds ->
+        [one] { $kinds } sorts last hittills.
+       *[other] { $kinds } olika laster.
+    }
+wrapped-borders-headline = { $cities ->
+        [one] { $cities } stad
+       *[other] { $cities } städer
+    }, { $game ->
+        [ats] { $regions ->
+            [one] { $regions } delstat
+           *[other] { $regions } delstater
+        }
+       *[ets2] { $regions ->
+            [one] { $regions } land
+           *[other] { $regions } länder
+        }
+    }.
+wrapped-borders-lead = De flesta leveranserna gick till:
+wrapped-haul-headline = { $from } till { $to }
+wrapped-haul-about = { $cargo }, { $distance }, i ett enda jobb.
+wrapped-haul-damaged = Lasten kom fram { $damage } % skadad.
+wrapped-haul-unpaid = Du fick inte betalt.
+wrapped-fines-lead = { $offences ->
+        [one] { $shown } förseelse, på { $distance }.
+       *[other] { $shown } förseelser. En var { $distance }.
+    }
+wrapped-offence-collision = Kollisioner
+wrapped-offence-no-sleep = Körning utan sömn
+wrapped-offence-wrong-way = Fel körriktning
+wrapped-offence-speed-camera = Fartkameror
+wrapped-offence-no-lights = Släckta lyktor
+wrapped-offence-red-light = Rödljus
+wrapped-offence-speeding = Fortkörning, stoppad
+wrapped-offence-weighing = Missade vågstationer
+wrapped-offence-trailer = Otillåtet släp
+wrapped-offence-inspection = Missade kontroller
+wrapped-offence-border = Olaglig gränspassage
+wrapped-offence-hard-shoulder = Vägren
+wrapped-offence-damaged-vehicle = Skadat fordon
+wrapped-offence-other = Övriga förseelser
+wrapped-road-headline = { $ferries ->
+        [none] Bränsle och krockar.
+       *[some] Bränsle, krockar och färjor.
+    }
+wrapped-fuel-litres = { $amount } L
+wrapped-fuel-gallons = { $amount } gal
+wrapped-fuel-per-100 = diesel, ungefär { $amount } L per 100 km
+wrapped-fuel-mpg = diesel, ungefär { $amount } miles per gallon
+wrapped-collisions = krockar
+wrapped-ferries = färjor och tåg, på { $routes ->
+        [one] { $routes } rutt
+       *[other] { $routes } rutter
+    }
+wrapped-earned = tjänade du själv.
+wrapped-earned-with-drivers = tjänade du själv. { $drivers ->
+        [one] Din { $shown } förare
+       *[other] Dina { $shown } förare
+    } drog in { $revenue }.
+wrapped-best-job = Bäst betalda jobbet
+wrapped-best-job-line = { $cargo }, { $distance }, { $income }
+wrapped-bank = På banken
+wrapped-bank-beyond = Vi frågar inte.
+wrapped-bank-earned = Efter räkningarna.
+wrapped-class-lead = { $class ->
+       *[other] Det gör dig till en
+    }
+wrapped-class-fresh-start = Nybörjare
+wrapped-class-amber-gambler = Gulljus-chansare
+wrapped-class-lead-foot = Blyfot
+wrapped-class-model-citizen = Mönsterförare
+wrapped-class-long-hauler = Långtradare
+wrapped-class-road-regular = Stamgäst på vägen
+wrapped-why-fresh-start = { $deliveries ->
+        [0] Inga leveranser än.
+        [one] { $deliveries } leverans hittills. Tidigt än.
+       *[other] { $deliveries } leveranser hittills. Tidigt än.
+    }
+wrapped-why-amber-gambler = { $red_lights } rödljuskörningar på { $deliveries } leveranser. { $speeding } fortkörningsböter. { $wrong_way ->
+        [one] { $wrong_way } gång
+       *[other] { $wrong_way } gånger
+    } i fel körriktning.
+wrapped-why-lead-foot = { $speeding } fortkörningsböter på { $deliveries } leveranser.
+wrapped-why-model-citizen = { $deliveries ->
+        [one] { $deliveries } leverans och inte en enda bot.
+       *[other] { $deliveries } leveranser och inte en enda bot.
+    }
+wrapped-why-long-hauler = Du tar jobben som korsar hela kartan.
+wrapped-why-road-regular = { $deliveries } leveranser, { $offences } böter, och fortfarande på vägen.
+wrapped-caption-distance = { $unit ->
+        [mi] { $count ->
+            [one] mile
+           *[other] miles
+        }
+       *[km] { $count ->
+           *[other] kilometer
+        }
+    }
+wrapped-caption-deliveries = { $count ->
+        [one] leverans
+       *[other] leveranser
+    }
+wrapped-caption-cities = { $count ->
+        [one] stad
+       *[other] städer
+    }
+wrapped-caption-regions = { $game ->
+        [ats] { $count ->
+            [one] delstat
+           *[other] delstater
+        }
+       *[ets2] { $count ->
+            [one] land
+           *[other] länder
+        }
+    }
+wrapped-caption-fines = i böter
+wrapped-caption-class = förarklass
+wrapped-fines-thousands = { $amount }k { $currency }

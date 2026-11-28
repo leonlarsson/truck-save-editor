@@ -121,6 +121,7 @@ time-years-ago = { $count ->
 
 ## Sidebar and pages
 
+sidebar-new = Nowe
 sidebar-career = Kariera
 sidebar-company = Firma
 sidebar-map = Mapa
@@ -1288,3 +1289,212 @@ live-fact-remove-note = Z menu Wtyczka na tej stronie, także gdy gra działa.
 sidebar-live = Gra
 live-vehicle = Twój pojazd
 live-other-game = Działa gra: { $running }, ale otwarty zapis pochodzi z gry: { $open }, więc to nie ta mapa i twoja pozycja nie jest pokazana. Otwórz zapis z gry: { $running }, aby zobaczyć, gdzie jesteś.
+
+## Wrapped: kariera jako opowieść w obrazach. Komunikaty od `wrapped-label-…` do
+## `wrapped-fines-thousands` są rysowane dużą czcionką na samych obrazach: mają być krótkie.
+## Wersja robocza z tłumaczenia maszynowego, czeka na sprawdzenie przez rodzimego użytkownika.
+
+page-wrapped = Wrapped
+wrapped-reading = Wyznaczanie tras…
+wrapped-previous = Poprzedni obraz
+wrapped-next = Następny obraz
+wrapped-play = Odtwórz
+wrapped-pause = Pauza
+wrapped-position = Obraz { $slide } z { $count }
+wrapped-colour = Kolor
+wrapped-slides = Obrazy
+wrapped-slide-cover = Okładka
+wrapped-slide-card = Podsumowanie
+wrapped-title = Tytuł
+wrapped-language = Język
+wrapped-language-app = Jak w aplikacji
+wrapped-options = Opcje
+wrapped-light = Jasny
+wrapped-hide-bank = Ukryj stan konta
+wrapped-credit = { $app } · { $link }
+wrapped-about-trips = O trasach
+wrapped-reset = Resetuj
+wrapped-reset-hint = Przywraca domyślny kolor, tytuł, język, opcje i obrazy.
+wrapped-export-picture = Eksportuj ten obraz…
+wrapped-export-picture-hint = Ten obraz jako PNG, 1080 × 1920.
+wrapped-exported-picture = Zapisano jako: { $file }
+wrapped-export-pictures = Eksportuj wszystkie obrazy…
+wrapped-export-pictures-hint = Wszystkie obrazy jako PNG, 1080 × 1920.
+wrapped-export-film = Eksportuj wideo…
+wrapped-export-film-hint = Cała opowieść jako wideo lub GIF.
+wrapped-export-film-needs-ffmpeg = Eksport wideo wymaga ffmpeg, którego nie zainstalowano. Zainstaluj go i uruchom edytor ponownie.
+wrapped-ffmpeg-about = Eksport wideo wymaga ffmpeg, darmowego narzędzia.
+wrapped-ffmpeg-install = Zainstaluj ffmpeg
+wrapped-ffmpeg-install-hint = Pobranie 100 MB przez winget, menedżer pakietów systemu Windows.
+wrapped-ffmpeg-installing = Instalowanie ffmpeg… To może potrwać kilka minut.
+wrapped-ffmpeg-failed = Nie udało się zainstalować ffmpeg. { $error } Można też pobrać go z ffmpeg.org i uruchomić edytor ponownie.
+wrapped-film-mp4 = MP4
+wrapped-film-webm = WebM
+wrapped-film-gif = GIF
+wrapped-export-folder = Eksportuj tutaj
+wrapped-exporting = Eksportowanie… { $percent } %
+wrapped-exported-pictures = { $count ->
+        [one] Zapisano { $count } obraz w: { $folder }
+        [few] Zapisano { $count } obrazy w: { $folder }
+        [many] Zapisano { $count } obrazów w: { $folder }
+       *[other] Zapisano { $count } obrazu w: { $folder }
+    }
+wrapped-exported-film = Wideo zapisano jako: { $file }
+wrapped-export-failed = Nie udało się wyeksportować: { $error }
+wrapped-note = Trasy na okładce to przybliżenie: najkrótsza droga po drogach, którymi jechałeś. Zapisy pamiętają początek i koniec dostawy, nie trasę.
+wrapped-money = { $amount } { $currency }
+wrapped-times = { $count }×
+wrapped-label-distance = Dystans
+wrapped-label-trucks = Twoje ciężarówki
+wrapped-label-time = Czas
+wrapped-label-cargo = Ładunek
+wrapped-label-borders = Granice
+wrapped-label-haul = Najdłuższa trasa
+wrapped-label-fines = Mandaty
+wrapped-label-road = Po drodze
+wrapped-label-business = Firma
+wrapped-label-class = Klasa kierowcy
+wrapped-cover-lead = Wszystkie drogi do tej pory.
+wrapped-cover-home = Baza: { $city }
+wrapped-distance-before = Przejechano
+wrapped-distance-after = { $unit ->
+        [mi] mil ciężarówką.
+       *[km] kilometrów ciężarówką.
+    }
+wrapped-laps = To { $laps } okrążenia Ziemi.
+wrapped-coach = Do tego { $distance } autokarem, pasażerów: { $passengers ->
+       *[other] { $shown }
+    }.
+wrapped-trucks-headline = { $deliveries ->
+        [one] Dostawy marką { $brand }: { $in_brand } z { $deliveries }.
+       *[other] Dostawy marką { $brand }: { $in_brand } z { $deliveries }.
+    }
+wrapped-trucks-owned = { $owned ->
+       *[other] Ciężarówki w firmie: { $shown }. Prowadzone: { $used }.
+    }
+wrapped-hours-lead = prawdziwych godzin za kierownicą.
+wrapped-game-days = dni w grze, około { $years ->
+        [one] { $years } rok
+        [few] { $years } lata
+        [many] { $years } lat
+       *[other] { $years } roku
+    }
+wrapped-workshops = wizyty w warsztacie
+wrapped-fuel-stops = tankowania
+wrapped-cargo-headline = { $cargo }, { $count } razy.
+wrapped-cargo-never-twice = Nigdy dwa razy ten sam ładunek.
+wrapped-cargo-kinds = Różne ładunki: { $kinds }.
+wrapped-borders-headline = Miasta: { $cities }, { $game ->
+        [ats] stany: { $regions }
+       *[ets2] kraje: { $regions }
+    }.
+wrapped-borders-lead = Najwięcej dostaw trafiło do:
+wrapped-haul-headline = { $from } – { $to }
+wrapped-haul-about = { $cargo }, { $distance }, w jednym zleceniu.
+wrapped-haul-damaged = Ładunek dotarł uszkodzony w { $damage } %.
+wrapped-haul-unpaid = Zapłaty nie było.
+wrapped-fines-lead = { $offences ->
+        [one] { $shown } wykroczenie, na { $distance }.
+        [few] { $shown } wykroczenia. Jedno co { $distance }.
+        [many] { $shown } wykroczeń. Jedno co { $distance }.
+       *[other] { $shown } wykroczenia. Jedno co { $distance }.
+    }
+wrapped-offence-collision = Kolizje
+wrapped-offence-no-sleep = Jazda bez snu
+wrapped-offence-wrong-way = Jazda pod prąd
+wrapped-offence-speed-camera = Fotoradary
+wrapped-offence-no-lights = Jazda bez świateł
+wrapped-offence-red-light = Czerwone światła
+wrapped-offence-speeding = Prędkość, zatrzymanie
+wrapped-offence-weighing = Ominięte ważenie
+wrapped-offence-trailer = Niedozwolona naczepa
+wrapped-offence-inspection = Ominięta kontrola
+wrapped-offence-border = Nielegalna granica
+wrapped-offence-hard-shoulder = Pas awaryjny
+wrapped-offence-damaged-vehicle = Uszkodzony pojazd
+wrapped-offence-other = Inne wykroczenia
+wrapped-road-headline = { $ferries ->
+        [none] Paliwo i kolizje.
+       *[some] Paliwo, kolizje i promy.
+    }
+wrapped-fuel-litres = { $amount } L
+wrapped-fuel-gallons = { $amount } gal
+wrapped-fuel-per-100 = oleju napędowego, około { $amount } L na 100 km
+wrapped-fuel-mpg = oleju napędowego, około { $amount } mil na galon
+wrapped-collisions = kolizje
+wrapped-ferries = promy i pociągi, liczba tras: { $routes }
+wrapped-earned = to Twój zarobek.
+wrapped-earned-with-drivers = to Twój zarobek. Kierowcy ({ $drivers ->
+       *[other] { $shown }
+    }) zarobili { $revenue }.
+wrapped-best-job = Najlepiej płatne zlecenie
+wrapped-best-job-line = { $cargo }, { $distance }, { $income }
+wrapped-bank = W banku
+wrapped-bank-beyond = Nie pytamy.
+wrapped-bank-earned = Po rachunkach.
+wrapped-class-lead = { $class ->
+       *[other] Czyli jesteś:
+    }
+wrapped-class-fresh-start = Nowicjusz
+wrapped-class-amber-gambler = Mistrz żółtego
+wrapped-class-lead-foot = Ciężka noga
+wrapped-class-model-citizen = Wzorowy kierowca
+wrapped-class-long-hauler = Maratończyk
+wrapped-class-road-regular = Stały bywalec dróg
+wrapped-why-fresh-start = { $deliveries ->
+        [0] Jeszcze żadnych dostaw.
+       *[other] Dostawy do tej pory: { $deliveries }. To dopiero początek.
+    }
+wrapped-why-amber-gambler = Czerwone światła: { $red_lights } na { $deliveries } dostaw. Mandaty za prędkość: { $speeding }. Jazda pod prąd: { $wrong_way }.
+wrapped-why-lead-foot = Mandaty za prędkość: { $speeding } na { $deliveries } dostaw.
+wrapped-why-model-citizen = { $deliveries ->
+        [one] { $deliveries } dostawa i ani jednego mandatu.
+        [few] { $deliveries } dostawy i ani jednego mandatu.
+        [many] { $deliveries } dostaw i ani jednego mandatu.
+       *[other] { $deliveries } dostawy i ani jednego mandatu.
+    }
+wrapped-why-long-hauler = Bierzesz zlecenia przez całą mapę.
+wrapped-why-road-regular = Dostawy: { $deliveries }, mandaty: { $offences }, a Ty wciąż w trasie.
+wrapped-caption-distance = { $unit ->
+        [mi] { $count ->
+            [one] mila
+            [few] mile
+            [many] mil
+           *[other] mili
+        }
+       *[km] { $count ->
+            [one] kilometr
+            [few] kilometry
+            [many] kilometrów
+           *[other] kilometra
+        }
+    }
+wrapped-caption-deliveries = { $count ->
+        [one] dostawa
+        [few] dostawy
+        [many] dostaw
+       *[other] dostawy
+    }
+wrapped-caption-cities = { $count ->
+        [one] miasto
+        [few] miasta
+        [many] miast
+       *[other] miasta
+    }
+wrapped-caption-regions = { $game ->
+        [ats] { $count ->
+            [one] stan
+            [few] stany
+            [many] stanów
+           *[other] stanu
+        }
+       *[ets2] { $count ->
+            [one] kraj
+            [few] kraje
+            [many] krajów
+           *[other] kraju
+        }
+    }
+wrapped-caption-fines = w mandatach
+wrapped-caption-class = klasa kierowcy
+wrapped-fines-thousands = { $amount } tys. { $currency }

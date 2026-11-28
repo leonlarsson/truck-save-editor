@@ -17,6 +17,8 @@ gamedata = { path = "../gamedata" }
 # What the running game says, heard from the editor's plugin (live.rs).
 live = { path = "../live" }
 hashfs = { path = "../hashfs" }
+# A career as a story of slides, drawn to pictures (pages/wrapped.rs).
+wrapped = { path = "../wrapped" }
 gpui-kit.workspace = true
 dirs = "7.0.0"
 fluent-bundle = "0.16.0"

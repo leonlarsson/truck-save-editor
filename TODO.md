@@ -186,6 +186,29 @@ The running game in the editor (`docs/decisions.md`). Built without the game at 
 - [x] 0.5.1 released (2026-11-27): several cities or viewpoints changed at once, pages without boxes, and the start screen's profile list and saves search.
 - [x] In ATS (owner, 2026-11-25): the page fills in with mph, gallons, miles and dollars, on ATS's map, with the arrow and the trail on the right roads.
 
+## Wrapped (2026-11-28, prototype)
+
+A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`docs/decisions.md`). Also from `cargo run --release -p wrapped --example wrapped`.
+
+- [x] The page in the app: the story playing, Previous, Play or Pause, Next, Export as pictures and as a film; its text in every language (2026-11-28).
+- [ ] In the Windows build (owner): Install ffmpeg (winget downloads about 100 MB), then Export film as MP4, WebM and GIF. Neither has been run yet: only the failure without ffmpeg has been seen.
+- [ ] A GIF without ffmpeg, encoded by the editor itself.
+- [ ] In the Windows build (owner): the page at real DPI and speed, Export pictures into a folder, Export film once ffmpeg is installed.
+- [ ] A UI integration test for the page (Play, Next, Export disabled without ffmpeg).
+- [x] Previous on the first slide plays it again; a click on the picture goes back or on; the story waits for the map (2026-11-28).
+- [x] No driver class before five deliveries (Rookie until then); counts read right at one ("1 delivery", "1 city") in every language (2026-11-28).
+- [x] The story's accent colour (seven swatches) and which slides it has, kept in the settings; the globe's line runs; a number's separators keep their own width (2026-11-28).
+- [x] A light story, a title of your own, the story's own language, Hide bank balance, the "Made with" line; the page in rows that fit the smallest window (2026-11-28).
+- [ ] More to choose, as ideas (owner's call): how long a slide stays; a square or 4:5 picture for feeds; which figures the closing card shows; any colour, with a check that it reads.
+- [x] Reset on the Wrapped page puts the story's settings back; every slide's foot says whose story it is and what made it (2026-11-28).
+- [ ] Arrow keys for Previous and Next; remember the folder pictures were last exported to.
+- [ ] In game (owner): the kinds of offence, against the game's own list of fines.
+- [ ] ATS: tried on a save with one delivery only. A longer ATS career would show the slides that one skips.
+- [x] Nothing overlaps, leaves the slide or is cut by surprise: text that can't fit shrinks, then is cut with an ellipsis; paragraphs keep to a number of lines; `wrapped::check` finds what's wrong, and a test runs it on the story in every language, for both games, with the largest numbers and the longest names (2026-11-28).
+- [ ] The check sees text against text and against the slide's edges, not text against the map or the graphics: those are by eye.
+- [ ] A native speaker reviews the story's German and Polish; the driver classes' names in every language.
+- [ ] A year's story, from totals kept at the year's start.
+
 ## Later
 
 - [ ] American Truck Simulator: test on real ATS saves (the code is written for both from the start). Until then, ATS profiles and saves show a warning (2026-11-22). Still ETS2-only: the game's data (city names, ranks, engines, icons, the DLC check), distances in miles, and Settings (the game's folder, whether it's running, its config.cfg).

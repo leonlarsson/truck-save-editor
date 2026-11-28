@@ -74,6 +74,13 @@ A page of its own, for saves with a coach career:
   <img alt="Statistics: career totals and every delivery" src="docs/screenshots/statistics-light.png">
 </picture>
 
+### Wrapped: your career as a story (experimental)
+
+- **A story of slides** made from your save: how far you've driven, your trucks, your cargo, where your deliveries went, your longest haul, your fines, what the company earned, and what kind of driver all that makes you. The cover replays your deliveries on the map, along the roads you've driven.
+- **Make it yours**: an accent colour, light or dark, a title of your own, which slides it has, a language that needn't be the app's, and the bank balance left out if you'd rather not show it.
+- **Export** one slide or all of them as pictures (1080 by 1920), or the whole story as a video or GIF. Video needs ffmpeg, which the editor can install for you on Windows (through winget).
+- Read-only: it changes nothing in your save. Both games, each in its own units.
+
 ### Fleet: trucks, coaches and trailers
 
 - Every truck, coach and trailer, with its garage, odometer, fuel and wear; your own truck and trailer tagged and listed first, with filters for needs repair, no garage and yours.

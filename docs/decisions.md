@@ -585,3 +585,98 @@ One file of short entries instead of a folder of Architecture Decision Records. 
 
 **Kept:** cards over a map (`MapCard`) keep their border and shadow, since they sit above other content; tables keep the kit's frame and stripes (frameless tables were tried the same day and the owner preferred the frame).
 
+## 2026-11-28: Wrapped: a career as a story of pictures, drawn without a window (prototype)
+
+**Decided:** a new crate, `crates/wrapped`, turns a save into a story: a run of 9:16 slides (distance, trucks, time, cargo, borders, the longest haul, fines, money, a driver class, a closing card), each a flat poster. It reads the numbers (`summary`), makes the map small enough to draw and routes each delivery along the driven roads as a trip (`Roads`), and draws a slide at a moment of its time to a pixel buffer (`Renderer`). Pictures leave as PNGs; a whole story leaves as a film (MP4, WebM or GIF) by handing the frames to ffmpeg, which the player has to have installed. `examples/wrapped.rs` builds the story in English for either game and writes it out, to try it on a copy of a save. Nothing in the app uses it yet.
+
+**No wording in the crate:** a story is data (`Slide`, `Block`), and whoever builds it fills in every string. The example holds the English while the slides are tried out; in the app they become messages in `locales/`, in every language, as for any other text.
+
+**Drawn on the CPU, with two new dependencies:** `tiny-skia` (paths, fills and strokes on a pixel buffer, PNG out; BSD-3-Clause) and `rustybuzz` (text shaping with the font's own kerning, and each glyph's outline; MIT). A slide at 1080 by 1920 draws in tens of milliseconds, the same code serves a preview, an export and a test, and it needs no GPU and no window, so it runs anywhere the tests do.
+
+**A typeface of its own:** Schibsted Grotesk (SIL Open Font License 1.1), one variable font file in `crates/wrapped/assets/` with its licence beside it and in `THIRD_PARTY_NOTICES.md`. The slides are posters and set type far larger and heavier than the app's interface does.
+
+**Trips are a guess, and say so:** a save records where a delivery started and ended, not the way it went. A trip is the shortest way between the two along roads the save says were driven; the pieces of driven road a ferry or a junction leaves unconnected are joined by their nearest points with links that cost more than a road and are never drawn. The cover replays the trips in the order they were made, and the driven roads no trip explains (free roaming, detours) arrive at the end.
+
+**No dates:** a save counts game minutes and keeps career totals, so the story is of the whole career, not of a year. A year's story would need the totals kept from the year's start to compare with.
+
+**Open (this is a prototype):** the page in the app (a preview, and Export as pictures or as a film), with its text in every language; whether ffmpeg is looked for only, or offered for download; the kinds of offence are named in the order the game's telemetry SDK lists them, which matched one real save's fines but isn't confirmed in the game; the film has not been made end to end yet (the machine it was written on had no full ffmpeg); the driver classes and their rules are a first draft; the licences list (`mise run licenses`) changes once the app depends on the crate.
+
+**Considered:** the story as a web page the editor writes out and opens in the browser (it was prototyped that way first, and looks the same; but pictures and a film would then need a browser driven from the app, and the app couldn't show the story itself); drawing with GPUI and capturing the window (no way to draw off-screen at an exact size, and nothing for a film); the browser's own recording from a canvas (real time only, and no GIF or MP4 everywhere).
+
+## 2026-11-28: Wrapped is a page, and its script and words are apart
+
+**Decided:** Wrapped is a page in the sidebar's Career group, marked Experimental as Live is. It shows the story playing (the frame at the left, as tall as the page), with Previous, Play or Pause and Next beside it, and Export: pictures (a folder gets a PNG per slide, 1080 by 1920) and film (MP4, WebM or GIF, from a menu). The story is made from the session's preview of the save. The roads are joined into trips in the background, and so is every frame: the page keeps one renderer, lends it to the background for a frame and shows the newest one that came back. The story waits while the page isn't on screen.
+
+**The script moved into the crate, behind two traits:** `wrapped::slides` decides which slides a career gets and what goes on each; every name comes from a `Names` (the game's own) and every sentence and formatted number from a `Words`. The app's `Words` reads `locales/` (English, Swedish, German and Polish, the last two machine-drafted like the rest of theirs), so the story follows the app's language and number style; the example's is plain English. One method per sentence, so each language orders its words and picks its plurals. This replaces "the example holds the English" in the entry above.
+
+**Film needs ffmpeg, and says so:** ffmpeg is looked for once, when the page is made (on the PATH, or named by `TSE_FFMPEG`). Without it, Export film is disabled and the line under it says why and what to do.
+
+**Why a page:** the owner asked for it in the app, reachable without a command line. A page is found, has a palette command and a `TSE_PAGE` name like every other, and the story needs the room.
+
+**Open:** no UI integration test drives the page yet; a film has still not been made end to end; arrow keys for Previous and Next; where an export's pictures go is asked every time; the page's Polish and German text awaits the same native review as the rest.
+
+**Considered:** a button on Statistics that opens the story in a dialog (a dialog is for a short decision, and the story wants the height); drawing each frame on the main thread (tens of milliseconds a frame: the window would stutter while it plays).
+
+## 2026-11-28: Wrapped installs ffmpeg through winget when asked
+
+**Decided:** when ffmpeg isn't found, the Wrapped page says what it is and offers Install ffmpeg (on Windows). The button runs `winget install --id Gyan.FFmpeg.Essentials --exact` in the background, without a console window, and looks for ffmpeg again when winget is done. ffmpeg is looked for on the PATH and, since a running program doesn't see a PATH that changed after it started, in the two places winget puts a portable program (`%LOCALAPPDATA%\Microsoft\WinGet\Links` and the package's folder under `Packages`), so Export film works straight after, without restarting the editor. Whether the install worked is whether ffmpeg is there afterwards. When it isn't, the page says what winget said and that ffmpeg.org has it too.
+
+**Why:** the owner's players aren't developers: "install ffmpeg, then start the editor again" asks for a download page, an archive and the PATH. winget is Windows' own (part of Windows 11 and current Windows 10), checks what it downloads against the hash in its catalogue, installs this package for the current user without administrator rights, and can remove it again. The editor ships nothing of ffmpeg's and has no version or address of it to keep up to date.
+
+**This uses the network, on a click:** until now only the update check did (`updates.rs`). Here it's winget that downloads, about 100 MB, only when the player presses Install ffmpeg, and the line under the button says so.
+
+**Not run yet:** the install itself has not been tried (it changes the owner's PC, so it's theirs to press); the package was found in winget's catalogue, and the folder it's looked for in follows winget's documented layout, with a test on a made-up folder.
+
+**Also (the same day):** Previous on the first slide plays it again from its start, and a click on the picture's left third goes back and anywhere else goes on, as stories work in the apps people know them from. The story isn't made before the game's data and its map are read: made earlier, it started playing without roads and was replaced mid-play when they arrived.
+
+**Considered:** downloading an ffmpeg build ourselves into the editor's folder (an address, a version and a checksum to maintain, and an unpacker to add); shipping ffmpeg inside the .exe (about 100 MB more for a feature few use, and its GPL build's terms to meet); encoding in Rust without ffmpeg (a GIF is within reach and worth doing later, but MP4 is what people post, and an H.264 encoder is a large dependency with patents attached); opening the download page in the browser (still leaves the archive and the PATH to the player).
+
+## 2026-11-28: Wrapped's text always fits, and a check proves it
+
+**Decided:** every text on a slide has a rule for when it's too long. A name that can't wrap where it stands (a city, a truck, a cargo, a save's name, a driver class) gets smaller, down to 70 % of its size, and is then cut with an ellipsis; a number is never cut, it shrinks as far as it must; a paragraph keeps to a number of lines (a sentence five, a headline three, a caption two) and gets smaller if one word is wider than a line; a title takes two lines at most. The two labels at a slide's top share the line. A place's name on the map is cut to under half the width and moved in from the edge it would cross. Blocks that take the room that's left (a stack, the globe, the lights) keep a least height. `wrapped::check` draws every slide and reports blocks taller than the slide, text past an edge, text over text, and text that was cut.
+
+**Tested where the words are:** the app has the story's words, so the app has the test: the story is written in every language, for both games, for seven invented careers (one per driver class, a career of one delivery, an empty one) with the largest numbers a career gets. With ordinary names nothing may be reported at all, so every sentence fits as written; with the longest names only cuts may be. A new language, or a reworded sentence, that doesn't fit fails the test by name.
+
+**Why:** the owner found a save's name drawn over the game's, and a city pair off the edge of a slide. A slide is a picture people post: it can't be checked by hand for every save, language and game.
+
+**Considered:** shrinking a whole slide's text until it fits (text sizes would differ from slide to slide, and the posters' rhythm goes); wrapping names onto more lines everywhere (rows of uneven height, and the ranking's type scale stops meaning anything).
+
+## 2026-11-28: A Wrapped story's colour and slides can be chosen
+
+**Decided:** the Wrapped page has two choices for the story, both kept in the settings (`wrapped_accent`, and a `wrapped_hide` line per slide left out): its accent colour, from seven swatches, and which slides it has, from a checklist of the slides this save's story can have. Choosing either writes the story again at once (the roads stay joined), and exports follow what's shown. A story keeps at least one slide: the last one shown can't be left out.
+
+**Colours are four, and the rest is mixed:** a story is drawn in a dark, a light, an accent and an alert colour (`wrapped::Colours`). Quieter text, hairlines and the map's roads not driven are mixed from those, and a slide that is all one colour takes whichever ink reads on it, so a story stays of a piece and readable whatever the accent. Only the accent is offered for now.
+
+**Swatches, not a colour picker:** the seven are all bright enough to point on the dark slides and to carry dark ink on the slides that are all accent. Any colour at all would let a story be made that can't be read (a dark accent on the dark slides).
+
+**Also (the same day):** the line round the globe on the distance slide runs as the slide plays, a lap for every lap driven; even-width digits are made by the renderer (every digit gets the widest digit's room) and no longer asked of the font, whose own feature also widened the comma or full stop between a number's thousands.
+
+**Considered:** choosing every colour (see above); themes of several colours picked together (more to design before it's worth it); the choices kept per save (a player's taste is the player's, not the save's).
+
+## 2026-11-28: More of a Wrapped story to choose, on a page that fits the window
+
+**Decided:** beside its accent and its slides, a story now has: Light (the dark and the light changed over; dark stays the usual), a title in place of the save's name, a language of its own (Same as the app, or any the app has), Hide bank balance (the business slide without what's in the bank; leaving the whole slide out is still the checklist's), and the "Made with" line at the closing card's foot, on unless turned off. All kept in the settings, like the first two.
+
+**A light story is the same four colours:** dark and light change places, and everything mixed from them follows. An accent picked to stand out on dark is too pale to draw with on light (amber on white), so where the accent points on the story's ground (a figure, a driven road) it's moved towards the ink until it stands out; on the slides that are all accent it's used as it is.
+
+**The story's language is the story's:** its words come through one place (`AppWords::text`), which reads the chosen language's messages or the app's, and its numbers are written in that language's style. The game's own names (cities, cargo, trucks) stay in the app's language: that's the one the game's data was read in.
+
+**The page, at the window's smallest:** the controls are rows with their names in one column (Colour, Title, Language, Options, Slides), three regions with a hairline between, and no running text: what an export gives, what ffmpeg is and what the cover's trips are moved into tooltips. At 880 by 560 the story keeps its height and the controls scroll beside it; at the size the app opens in, everything shows at once.
+
+**Considered:** Light as a second set of swatches (it's a choice of its own, not a colour); the story's language changing the game's names too (the game's data would have to be read a second time, in another language, for a story); the bank balance hidden by leaving the business slide out (it also drops what was earned and the best job, which people do want to show).
+
+## 2026-11-28: Every Wrapped slide says whose it is and what made it
+
+**Decided:** every slide carries two small lines in its foot's margin: the story's name at the left (the title the player gave it, or the save's name) and "Made with Truck Save Editor" at the right, in the slide's quiet colour. The cover leaves the name out of its foot: the name is its title. The line can't be turned off, and the closing card no longer repeats the name beside the game's at its top. This replaces the "Made with" option of the entry above.
+
+**Why:** the owner's call: a slide is posted on its own, away from the rest, and each one that travels should say where it came from. In the margin, small and quiet, it's there to be found without competing with the slide.
+
+**The page's rows:** a setting's name stands level with the middle of its control, and the Slides row's with its first line (it stood a few pixels low against every control).
+
+## 2026-11-28: A Wrapped slide's foot names the editor and where to find it
+
+**Decided:** the line at every slide's foot is the editor's name and an address: "Truck Save Editor · tse.leonlarsson.com". The address is a redirect on the owner's domain (a Cloudflare rule, 302) to the project's page on GitHub. This replaces "Made with Truck Save Editor".
+
+**Why:** a picture can't carry a link that can be clicked, so what's on it has to be read and typed: short, and plainly the owner's. A redirect can be pointed elsewhere later (a page of its own, another domain) and every picture already posted follows.
+
+**Considered:** the GitHub address itself (too long for a slide's foot); the owner's link shortener (short, but says nothing and reads as a tracking link); a domain of the product's own name (the better address, when the owner buys one: the redirect then points there, or the line changes).

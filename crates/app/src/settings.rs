@@ -52,6 +52,17 @@ pub struct Settings {
     /// Whether maps draw each road as a dot where it is, as they did before they drew roads as
     /// lines (the legend's Roads as dots).
     pub map_roads_as_dots: bool,
+    /// Wrapped: the story's accent colour, by its name there (empty: the usual one), and the
+    /// slides left out of the story, by theirs.
+    pub wrapped_accent: String,
+    pub wrapped_hidden: Vec<String>,
+    /// Wrapped: a light story (dark is the usual), a title in place of the save's name (empty:
+    /// the save's), the story's language when it isn't the app's (a language's code, or empty),
+    /// and whether the bank balance is left out.
+    pub wrapped_light: bool,
+    pub wrapped_title: String,
+    pub wrapped_language: String,
+    pub wrapped_hide_bank: bool,
 }
 
 impl Default for Settings {
@@ -65,6 +76,12 @@ impl Default for Settings {
             // On unless turned off: a game update can need a new version of the editor.
             check_for_updates: true,
             map_roads_as_dots: false,
+            wrapped_accent: String::new(),
+            wrapped_hidden: Vec::new(),
+            wrapped_light: false,
+            wrapped_title: String::new(),
+            wrapped_language: String::new(),
+            wrapped_hide_bank: false,
         }
     }
 }
@@ -104,6 +121,15 @@ impl Settings {
                 }
                 "check_for_updates" => settings.check_for_updates = value != "false",
                 "map_roads_as_dots" => settings.map_roads_as_dots = value == "true",
+                "wrapped_accent" => settings.wrapped_accent = value.to_string(),
+                "wrapped_light" => settings.wrapped_light = value == "true",
+                "wrapped_title" => settings.wrapped_title = value.to_string(),
+                "wrapped_language" => settings.wrapped_language = value.to_string(),
+                "wrapped_hide_bank" => settings.wrapped_hide_bank = value == "true",
+                // One line for each slide left out.
+                "wrapped_hide" if !value.is_empty() => {
+                    settings.wrapped_hidden.push(value.to_string())
+                }
                 _ => {}
             }
         }
@@ -139,12 +165,23 @@ impl Settings {
             .iter()
             .map(|dir| format!("profile_dir = {}\n", dir.to_string_lossy()))
             .collect();
+        let wrapped_hidden: String = self
+            .wrapped_hidden
+            .iter()
+            .map(|slide| format!("wrapped_hide = {slide}\n"))
+            .collect();
         format!(
-            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\n",
+            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\n{wrapped_hidden}",
             self.language.code(),
             self.appearance.code(),
             self.check_for_updates,
-            self.map_roads_as_dots
+            self.map_roads_as_dots,
+            self.wrapped_accent,
+            self.wrapped_light,
+            // One line: a title is one.
+            self.wrapped_title.replace(['\n', '\r'], " "),
+            self.wrapped_language,
+            self.wrapped_hide_bank
         )
     }
 }
@@ -216,6 +253,12 @@ mod tests {
             ],
             check_for_updates: false,
             map_roads_as_dots: true,
+            wrapped_accent: "mint".to_string(),
+            wrapped_hidden: vec!["fines".to_string(), "business".to_string()],
+            wrapped_light: true,
+            wrapped_title: "Ten years on the road".to_string(),
+            wrapped_language: "de".to_string(),
+            wrapped_hide_bank: true,
         };
         assert_eq!(Settings::parse(&settings.to_text()), settings);
         let odd = Settings::parse("language = klingon\nwhatever\nappearance=light\n");
