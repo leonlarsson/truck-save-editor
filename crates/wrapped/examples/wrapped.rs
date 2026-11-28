@@ -27,6 +27,8 @@ const KM_PER_MILE: f64 = 1.609_344;
 const LITRES_PER_GALLON: f64 = 3.785_41;
 
 struct Options {
+    /// The line at each slide's foot saying what made it (the app writes its own).
+    credit: Option<String>,
     save: PathBuf,
     install: PathBuf,
     out: PathBuf,
@@ -42,9 +44,10 @@ struct Options {
 }
 
 fn options() -> Result<Options, String> {
-    let usage = "usage: wrapped <game.sii> <install folder> <out folder> [--game ats] [--name <name>] [--film mp4|webm|gif] [--width 1080] [--fps 30] [--frame <slide> <seconds>] [--accent <r,g,b>]";
+    let usage = "usage: wrapped <game.sii> <install folder> <out folder> [--game ats] [--name <name>] [--credit <text>] [--film mp4|webm|gif] [--width 1080] [--fps 30] [--frame <slide> <seconds>] [--accent <r,g,b>]";
     let mut plain: Vec<String> = Vec::new();
     let mut options = Options {
+        credit: None,
         save: PathBuf::new(),
         install: PathBuf::new(),
         out: PathBuf::new(),
@@ -68,6 +71,7 @@ fn options() -> Result<Options, String> {
                 }
             }
             "--name" => options.name = value()?,
+            "--credit" => options.credit = Some(value()?),
             "--film" => {
                 options.film = Some(match value()?.as_str() {
                     "mp4" => Film::Mp4,
@@ -575,7 +579,10 @@ fn run(options: &Options) -> Result<(), String> {
         &words,
         options.game.name(),
         &options.name,
-        &wrapped::Options::default(),
+        &wrapped::Options {
+            credit: options.credit.clone(),
+            ..wrapped::Options::default()
+        },
     );
     let story = Story {
         slides,
