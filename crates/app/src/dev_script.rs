@@ -8,7 +8,8 @@
 //! run Visit every city    a palette command, by its label as the palette shows it
 //! open truck              open the first truck's panel (or `trailer`, `coach`; `garage`: one with a free driver slot; `truck-fill`: Fill with trucks for it)
 //! pick 3                  tick the first three rows' checkboxes (on Cities or Gallery)
-//! tilt on                 Live's Tilted map on (or `off`), as its switch does (kept in the settings)
+//! tilt 90                 Live's map tilted that far, in percent of the most (`on`: 90, `off`: 0), as its slider does (kept in the settings)
+//! zoom out 3              Live's map three steps out (or `in`)
 //! close                   close the open panel or dialog
 //! wait 1500               wait that many milliseconds (World map draws its tiles meanwhile)
 //! shot gallery-dark       ask for a picture (see below), and wait until it's taken
@@ -41,8 +42,10 @@ pub enum Step {
     OpenTruckFill,
     /// Picks the first rows of the page's table, as ticking their checkboxes would.
     Pick(usize),
-    /// Turns Live's Tilted map on or off.
-    Tilt(bool),
+    /// Tilts Live's map, in percent of the most.
+    Tilt(f32),
+    /// Zooms Live's map in (`true`) or out, this many steps.
+    Zoom(bool, u32),
     Close,
     Wait(u64),
     Shot(String),
@@ -69,10 +72,19 @@ pub fn parse(text: &str) -> Vec<Step> {
             },
             "run" if !rest.is_empty() => Some(Step::Run(rest.to_string())),
             "pick" => rest.parse().ok().map(Step::Pick),
+            "zoom" => {
+                let (way, times) = rest.split_once(' ').unwrap_or((rest, "1"));
+                let times = times.trim().parse().ok();
+                match (way, times) {
+                    ("in", Some(times)) => Some(Step::Zoom(true, times)),
+                    ("out", Some(times)) => Some(Step::Zoom(false, times)),
+                    _ => None,
+                }
+            }
             "tilt" => match rest {
-                "on" => Some(Step::Tilt(true)),
-                "off" => Some(Step::Tilt(false)),
-                _ => None,
+                "on" => Some(Step::Tilt(90.0)),
+                "off" => Some(Step::Tilt(0.0)),
+                percent => percent.parse().ok().map(Step::Tilt),
             },
             "close" => Some(Step::Close),
             "wait" => rest.parse().ok().map(Step::Wait),
@@ -212,7 +224,8 @@ pub fn act(
             }
         }
         Step::Pick(count) => workspace.dev_pick(count, cx),
-        Step::Tilt(is_tilted) => workspace.dev_tilt(is_tilted, cx),
+        Step::Tilt(percent) => workspace.dev_tilt(percent / 100.0, window, cx),
+        Step::Zoom(is_in, times) => workspace.dev_zoom(is_in, times, cx),
         Step::Close => {
             window.close_dialog(cx);
             window.close_sheet(cx);

@@ -102,11 +102,14 @@ const FOUND_ZOOM: f32 = 25.0;
 const GALLERY_MARKER: f32 = 24.0;
 const GALLERY_DOT: f32 = 8.0;
 const MARKER_ICON_ZOOM: f32 = 250.0;
-/// Live's tilted map (see `Camera`): how far below the horizon the view looks, and how tall it
-/// is as an angle, in degrees; where the truck sits, as a share of the map's height from its
-/// top; how far ahead roads are drawn, in multiples of the camera's distance from the truck; and
-/// from what share of that they fade out (the far edge of the drawn roads isn't a hard line).
-const TILT_DEGREES: f32 = 40.0;
+/// Live's tilted map (see `Camera`): how far below the horizon the view looks at the most tilt
+/// (the Tilt slider's end, 80° back from straight down; straight down is 90), and how tall it is
+/// as an angle, in degrees; where the truck sits, as a share of the map's height from its top;
+/// how far ahead roads (and names and markers) are drawn, in multiples of the camera's distance
+/// from the truck; and from what share of that they fade out (the far edge of the drawn roads
+/// isn't a hard line). Steeply tilted, the horizon shows inside the map, with nothing above it:
+/// the player's choice.
+pub const MOST_TILT_DEGREES: f32 = 10.0;
 const TILT_FIELD_DEGREES: f32 = 45.0;
 const TILT_TRUCK_AT: f32 = 0.72;
 const TILT_FARTHEST_AHEAD: f32 = 6.0;
@@ -119,10 +122,30 @@ const TILT_NEAREST: f32 = 0.15;
 const TILT_FARTHEST_ZOOM: f32 = 12.0;
 /// How close the tilted map starts: metres a pixel at the truck, close enough to see the road
 /// and the junctions coming up.
-const TILT_START_ZOOM: f32 = 2.5;
+const TILT_START_ZOOM: f32 = 0.7;
+/// The closest the tilted map zooms: metres a pixel at the truck (a lane is then about twenty
+/// pixels wide). Its roads are shapes, so they stay sharp however close.
+const TILT_CLOSEST: f32 = 0.15;
+/// How wide a road is on the tilted map: this many metres (a road of two lanes and its edges),
+/// up to this many pixels at the truck.
+const TILT_ROAD_METRES: f32 = 9.0;
+const TILT_WIDEST_ROAD: f32 = 60.0;
+/// How wide the road driven this session is on the tilted map, as a share of the road's width.
+const TILT_TRAIL_SHARE: f32 = 0.35;
+/// From what half width, in pixels, the tilted map rounds off the ends of its roads (narrower,
+/// a square end is too small to notice).
+const ROUNDED_FROM: f32 = 2.0;
+/// How much of the accent's saturation the roads driven keep in the dark theme.
+const DRIVEN_SATURATION_DARK: f32 = 0.7;
 /// How many pixels on screen a piece of a road on the tilted map spans at most (curves are drawn
 /// as short straight pieces).
 const TILT_PIECE: f32 = 6.0;
+/// How many widths a road on the tilted map is drawn in for each doubling of its width, per pixel
+/// of its width at the truck, and at least and at most: wide roads need more, or each change of
+/// width would show as a step along the road. With these a step is under a pixel or so.
+const TILT_BANDS_PER_PIXEL: f32 = 0.7;
+const TILT_FEWEST_BANDS: f32 = 6.0;
+const TILT_MOST_BANDS: f32 = 48.0;
 /// The running game's truck glides from one position the game sends to the next, so it (and a
 /// map following it) moves smoothly instead of in steps. Each glide takes as long as the wait for
 /// that position did (the game sends about ten a second, not exactly), so the truck keeps moving
@@ -564,8 +587,12 @@ pub struct MapView {
     is_bare: bool,
     /// The city the running game's job goes to, by token: flagged on the map.
     destination: Option<String>,
-    /// Whether the map tilts while it follows the running game's truck (Live's Tilted map).
-    tilts: bool,
+    /// How far the map tilts while it follows the running game's vehicle, 0 (flat) to 1 (the
+    /// most, `MOST_TILT_DEGREES`): Live's Tilt slider.
+    tilt_wanted: f32,
+    /// Whether the next change of tilt jumps there rather than moving (the slider being dragged:
+    /// the drag itself is the movement).
+    snaps_next_tilt: bool,
     /// The tilted map's camera, while the map is tilted (set on every frame).
     camera: Option<Camera>,
     /// The running game's truck gliding to where the game last said it is.
@@ -576,6 +603,14 @@ pub struct MapView {
     tilt_change: Option<Change>,
     /// The zoom gliding in, when the map starts following the truck or tilts.
     zoom_change: Option<Change>,
+    /// While following, whether the vehicle is in the middle of the map rather than low on it,
+    /// and whether north stays up instead of the map turning with the vehicle (Live's settings).
+    centres_vehicle: bool,
+    keeps_north_up: bool,
+    /// How far the map is turned with the vehicle: 0 north up, 1 the way it points, between
+    /// while it turns into place (`turn_change`).
+    turn: f32,
+    turn_change: Option<Change>,
     _work: Vec<Task<()>>,
 }
 
@@ -607,12 +642,17 @@ impl MapView {
             needs_live_zoom: false,
             is_bare: false,
             destination: None,
-            tilts: false,
+            tilt_wanted: 0.0,
+            snaps_next_tilt: false,
             camera: None,
             glide: None,
             tilt: 0.0,
             tilt_change: None,
             zoom_change: None,
+            centres_vehicle: true,
+            keeps_north_up: true,
+            turn: 0.0,
+            turn_change: None,
             _work: Vec::new(),
         }
     }
@@ -662,13 +702,16 @@ impl MapView {
             view.x + from_middle.0 * view.metres_per_pixel,
             view.z + from_middle.1 * view.metres_per_pixel,
         );
-        // Tilted, not as far out (see `TILT_FARTHEST_ZOOM`).
-        let farthest = if self.camera.is_some() {
+        // Tilted or turning with the vehicle (roads drawn as shapes), much closer in (see
+        // `TILT_CLOSEST`), and not as far out (see `TILT_FARTHEST_ZOOM`).
+        let is_shaped = self.follows_live && self.wants_shapes();
+        let farthest = if is_shaped {
             TILT_FARTHEST_ZOOM
         } else {
             self.farthest()
         };
-        let metres_per_pixel = (view.metres_per_pixel * factor).clamp(CLOSEST, farthest);
+        let closest = if is_shaped { TILT_CLOSEST } else { CLOSEST };
+        let metres_per_pixel = (view.metres_per_pixel * factor).clamp(closest, farthest);
         self.view = Some(View {
             x: under.0 - from_middle.0 * metres_per_pixel,
             z: under.1 - from_middle.1 * metres_per_pixel,
@@ -679,9 +722,11 @@ impl MapView {
 
     /// Shows the whole map.
     pub fn fit(&mut self, cx: &mut Context<Self>) {
-        // Flat at once: the whole map tilting out would draw every road as a shape.
+        // Flat and north up at once: the whole map moving there would draw every road as a shape.
         self.tilt = 0.0;
         self.tilt_change = None;
+        self.turn = 0.0;
+        self.turn_change = None;
         self.zoom_change = None;
         if let (Some(index), Some(area)) = (&self.index, self.area.get()) {
             self.view = Some(Self::fitted(
@@ -801,7 +846,10 @@ impl MapView {
                 .layers
                 .not_driven
                 .then(|| bgra(theme.muted_foreground.into(), 0.4)),
-            driven: self.layers.driven.then(|| bgra(theme.primary.into(), 1.0)),
+            driven: self
+                .layers
+                .driven
+                .then(|| bgra(driven_colour(theme).into(), 1.0)),
         };
         let look = self.look.clone();
         let scale = window.scale_factor();
@@ -1016,25 +1064,62 @@ impl MapView {
         self.zoom(STEP, None, cx);
     }
 
-    /// Tilts the map while it follows the running game's truck, or lays it flat again (Live's
-    /// Tilted map).
-    pub fn set_tilted(&mut self, tilts: bool, cx: &mut Context<Self>) {
-        if self.tilts != tilts {
-            self.tilts = tilts;
-            // Tilted only while following: turning it on follows the truck again (it may have
-            // been let go by a drag, or Whole map), close in.
-            if tilts {
+    /// Tilts the map this far while it follows the running game's vehicle (0 flat, 1 the most:
+    /// Live's Tilt slider). It moves there, unless `snaps` (while the slider is dragged).
+    pub fn set_tilt(&mut self, tilt: f32, snaps: bool, cx: &mut Context<Self>) {
+        let tilt = tilt.clamp(0.0, 1.0);
+        if self.tilt_wanted == tilt {
+            return;
+        }
+        let was_tilted = self.tilt_wanted > 0.0;
+        self.tilt_wanted = tilt;
+        self.snaps_next_tilt = snaps;
+        // From flat to tilted, or back: tilted only while following, so tilting follows the
+        // vehicle again (it may have been let go by a drag, or Whole map), close in.
+        if (tilt > 0.0) != was_tilted {
+            if tilt > 0.0 {
                 self.follows_live = true;
             }
             self.needs_live_zoom = self.follows_live;
-            // Back to tiles, or off them: drawn again either way.
+        }
+        cx.notify();
+    }
+
+    /// While following, the vehicle in the middle of the map, or low on it with more of the road
+    /// ahead (Live's Centred on you). Only when there's an ahead: tilted, or turning with it.
+    pub fn set_centres_vehicle(&mut self, centres: bool, cx: &mut Context<Self>) {
+        self.centres_vehicle = centres;
+        cx.notify();
+    }
+
+    /// While following, north always up, or the map turning with the vehicle (Live's North up).
+    pub fn set_keeps_north_up(&mut self, keeps_north_up: bool, cx: &mut Context<Self>) {
+        if self.keeps_north_up != keeps_north_up {
+            self.keeps_north_up = keeps_north_up;
+            // It only turns while following: turning it on follows again, close in.
+            if !keeps_north_up {
+                self.follows_live = true;
+            }
+            self.needs_live_zoom = self.follows_live;
             cx.notify();
         }
     }
 
-    /// Whether the map tilts while it follows the running game's truck.
-    pub fn is_tilted(&self) -> bool {
-        self.tilts
+    /// How far the map is set to tilt while it follows the running game's vehicle (0 flat): the
+    /// slider's value, not the tilt drawn this moment (which moves there).
+    pub fn tilt_wanted(&self) -> f32 {
+        self.tilt_wanted
+    }
+
+    /// Whether north stays up while the map follows the running game's vehicle.
+    pub fn keeps_north_up(&self) -> bool {
+        self.keeps_north_up
+    }
+
+    /// Whether, while following, the map is drawn through the camera (roads as shapes): tilted,
+    /// or turning with the vehicle.
+    fn wants_shapes(&self) -> bool {
+        self.tilt_wanted > 0.0 || !self.keeps_north_up
     }
 
     /// Shows or hides one of the things the map shows (Live's settings).
@@ -1320,9 +1405,48 @@ impl Change {
     }
 }
 
+/// Moves `value` towards `wanted`: starts a change when what's wanted is new (or jumps there when
+/// `snaps`), and takes the change one frame on. Whether it's still changing (more frames wanted).
+fn advance(
+    value: &mut f32,
+    change: &mut Option<Change>,
+    wanted: f32,
+    snaps: bool,
+    now: std::time::Instant,
+    lasts: std::time::Duration,
+    easing: &gpui_kit::base::Easing,
+) -> bool {
+    let heading_for = change.map_or(*value, |change| change.to);
+    if wanted != heading_for {
+        if snaps {
+            *value = wanted;
+            *change = None;
+        } else {
+            *change = Some(Change {
+                from: *value,
+                to: wanted,
+                started: now,
+                lasts,
+            });
+        }
+    }
+    match *change {
+        Some(going) if going.is_done(now) => {
+            *value = going.to;
+            *change = None;
+            false
+        }
+        Some(going) => {
+            *value = going.from + (going.to - going.from) * easing.sample(going.share(now));
+            true
+        }
+        None => false,
+    }
+}
+
 /// Live's tilted map: the ground seen from behind and above the truck, the way it drives
 /// pointing up, as a sat nav shows the road ahead. A pinhole camera looks down at the truck at
-/// `TILT_DEGREES` below the horizon, far enough back that at the truck one pixel is as many metres
+/// up to `MOST_TILT_DEGREES` below the horizon, far enough back that at the truck one pixel is as many metres
 /// as the flat map's zoom says: things ahead get smaller with distance, things behind bigger.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Camera {
@@ -1345,19 +1469,30 @@ struct Camera {
 }
 
 impl Camera {
-    /// The camera `amount` of the way from the flat map (0: straight down, north up, the truck
-    /// in the middle, exactly as the flat map draws) to the tilted one (1), so the map can turn
-    /// and tilt into place.
-    fn new(pose: Pose, metres_per_pixel: f32, area: Bounds<Pixels>, amount: f32) -> Self {
-        // Turned from north towards the truck's heading, the short way round.
-        let mut turn = pose.heading;
-        turn -= turn.round();
-        let angle = turn * amount * std::f32::consts::TAU;
+    /// The camera `tilt` of the way from looking straight down (0) to tilted (1), and turned
+    /// `turn` of the way from north up (0) to the way the vehicle points (1). At 0 and 0 it draws
+    /// exactly as the flat map does, so the map can tilt and turn into place.
+    /// `truck_share` is where the vehicle sits once tilted or turned, as a share of the map's
+    /// height from its top (`TILT_TRUCK_AT`, or a half: in the middle).
+    fn new(
+        pose: Pose,
+        metres_per_pixel: f32,
+        area: Bounds<Pixels>,
+        tilt: f32,
+        turn: f32,
+        truck_share: f32,
+    ) -> Self {
+        // Turned from north towards the vehicle's heading, the short way round.
+        let mut heading = pose.heading;
+        heading -= heading.round();
+        let angle = heading * turn * std::f32::consts::TAU;
         let ahead = [-angle.sin(), -angle.cos()];
         let height = f32::from(area.size.height).max(1.0);
         let focal = height / 2.0 / (TILT_FIELD_DEGREES.to_radians() / 2.0).tan();
-        let tilt = 90f32.to_radians() + (TILT_DEGREES.to_radians() - 90f32.to_radians()) * amount;
-        let truck_share = 0.5 + (TILT_TRUCK_AT - 0.5) * amount;
+        let pitch =
+            90f32.to_radians() + (MOST_TILT_DEGREES.to_radians() - 90f32.to_radians()) * tilt;
+        // Low on the map only where there's an ahead to see more of.
+        let truck_share = 0.5 + (truck_share - 0.5) * tilt.max(turn);
         Self {
             x: pose.x,
             z: pose.z,
@@ -1365,8 +1500,8 @@ impl Camera {
             right: [-ahead[1], ahead[0]],
             distance: focal * metres_per_pixel,
             focal,
-            sin: tilt.sin(),
-            cos: tilt.cos(),
+            sin: pitch.sin(),
+            cos: pitch.cos(),
             truck_at: point(area.center().x, area.origin.y + px(height * truck_share)),
         }
     }
@@ -1402,8 +1537,13 @@ impl Camera {
         })
     }
 
+    /// Where a point of the map is on screen: `None` behind the camera, and beyond where roads
+    /// fade out (steeply tilted, every far-off city's name would line up along the horizon).
     fn project(&self, x: f32, z: f32) -> Option<Point<Pixels>> {
         let (right, ahead) = self.ground(x, z);
+        if ahead > self.distance * TILT_FARTHEST_AHEAD {
+            return None;
+        }
         self.project_ground(right, ahead)
     }
 
@@ -1461,6 +1601,102 @@ impl Projection {
     }
 }
 
+/// Runs of points cut to a rectangle: each piece clipped to it, a run broken where it leaves and
+/// starting again where it comes back. GPUI draws nothing of a shape that reaches far outside
+/// the window (the tilted map's road behind the truck goes thousands of pixels below it).
+fn clip_runs(runs: Vec<Vec<Point<Pixels>>>, to: Bounds<Pixels>) -> Vec<Vec<Point<Pixels>>> {
+    let (left, top) = (f32::from(to.left()), f32::from(to.top()));
+    let (right, bottom) = (f32::from(to.right()), f32::from(to.bottom()));
+    let mut clipped: Vec<Vec<Point<Pixels>>> = Vec::new();
+    for run in runs {
+        let mut current: Vec<Point<Pixels>> = Vec::new();
+        for pair in run.windows(2) {
+            let (from, to) = (pair[0], pair[1]);
+            let (x0, y0) = (f32::from(from.x), f32::from(from.y));
+            let (dx, dy) = (f32::from(to.x) - x0, f32::from(to.y) - y0);
+            // Liang–Barsky: the share of the piece, from `enter` to `leave`, inside.
+            let (mut enter, mut leave) = (0.0_f32, 1.0_f32);
+            let mut is_inside = true;
+            for (step, room) in [
+                (-dx, x0 - left),
+                (dx, right - x0),
+                (-dy, y0 - top),
+                (dy, bottom - y0),
+            ] {
+                if step == 0.0 {
+                    if room < 0.0 {
+                        is_inside = false;
+                    }
+                } else {
+                    let share = room / step;
+                    if step < 0.0 {
+                        enter = enter.max(share);
+                    } else {
+                        leave = leave.min(share);
+                    }
+                }
+            }
+            if !is_inside || enter > leave {
+                // Wholly outside: the run so far ends.
+                if current.len() >= 2 {
+                    clipped.push(std::mem::take(&mut current));
+                }
+                current.clear();
+                continue;
+            }
+            let at = |share: f32| point(px(x0 + dx * share), px(y0 + dy * share));
+            if current.is_empty() || enter > 0.0 {
+                if current.len() >= 2 {
+                    clipped.push(std::mem::take(&mut current));
+                }
+                current = vec![at(enter)];
+            }
+            current.push(at(leave));
+            if leave < 1.0 {
+                // It leaves here: the run ends.
+                clipped.push(std::mem::take(&mut current));
+            }
+        }
+        if current.len() >= 2 {
+            clipped.push(current);
+        }
+    }
+    clipped
+}
+
+/// The colour of the roads driven: the accent, a little less saturated in the dark theme, where
+/// a whole map of roads in the full accent glares.
+fn driven_colour(theme: &gpui_kit::component::Theme) -> Hsla {
+    let accent = theme.primary;
+    if theme.is_dark() {
+        Hsla {
+            s: accent.s * DRIVEN_SATURATION_DARK,
+            ..accent
+        }
+    } else {
+        accent
+    }
+}
+
+/// A disc as a polygon around a point, with enough corners to look round at its size.
+fn disc(centre: Point<Pixels>, radius: f32) -> Vec<Point<Pixels>> {
+    let corners = ((radius * 1.5) as usize).clamp(8, 32);
+    (0..corners)
+        .map(|corner| {
+            let angle = corner as f32 / corners as f32 * std::f32::consts::TAU;
+            point(
+                centre.x + px(radius * angle.cos()),
+                centre.y + px(radius * angle.sin()),
+            )
+        })
+        .collect()
+}
+
+/// How wide a road is drawn at the truck on the tilted map, in pixels, at a zoom.
+fn tilted_road_width(metres_per_pixel: f32) -> f32 {
+    (TILT_ROAD_METRES / metres_per_pixel).clamp(THINNEST_ROAD, TILT_WIDEST_ROAD)
+}
+
 /// Roads on the tilted map drawn at one width and colour: runs of points on screen.
 struct TiltedRoads {
     width: Pixels,
@@ -1470,7 +1706,7 @@ struct TiltedRoads {
 
 /// The roads the tilted map shows, as shapes: wider and stronger near the truck, thinner and
 /// fainter far ahead, the driven ones on top. Roads are sorted by how far away each piece is
-/// into bands a third of a doubling apart, so a few shapes draw them all.
+/// into bands of width (see `TILT_BANDS_PER_PIXEL`), so a few dozen shapes draw them all.
 fn tilted_roads(
     index: &Index,
     driven: &HashSet<u64>,
@@ -1487,10 +1723,12 @@ fn tilted_roads(
     let faded_ahead = camera.distance * TILT_FARTHEST_AHEAD;
     let fade_from = camera.scale(camera.depth(faded_ahead * TILT_FADE_FROM));
     let fade_to = camera.scale(camera.depth(faded_ahead));
-    let width_at_truck = (ROAD_METRES / metres_per_pixel).clamp(THINNEST_ROAD, WIDEST_ROAD);
-    let band_of = |scale: f32| (scale.log2() * 3.0).round() as i32;
+    let width_at_truck = tilted_road_width(metres_per_pixel);
+    let bands_per_doubling =
+        (width_at_truck * TILT_BANDS_PER_PIXEL).clamp(TILT_FEWEST_BANDS, TILT_MOST_BANDS);
+    let band_of = |scale: f32| (scale.log2() * bands_per_doubling).round() as i32;
     // The screen and a little around it (a road's width), where pieces are drawn.
-    let near_screen = area.dilate(px(WIDEST_ROAD * 2.0));
+    let near_screen = area.dilate(px(TILT_WIDEST_ROAD * 2.0));
     // Runs by whether they're driven and their band.
     let mut bands: HashMap<(bool, i32), Vec<Vec<Point<Pixels>>>> = HashMap::new();
     for line in lines {
@@ -1509,7 +1747,7 @@ fn tilted_roads(
                 .max(camera.distance * TILT_NEAREST),
         );
         let on_screen = line.length() / metres_per_pixel * largest_scale;
-        let pieces = ((on_screen / TILT_PIECE).ceil() as usize).clamp(1, 64);
+        let pieces = ((on_screen / TILT_PIECE).ceil() as usize).clamp(1, 256);
         // The run being drawn: its band and points (the last point, its depth).
         let mut run: Option<(i32, Vec<Point<Pixels>>, f32)> = None;
         // Whether the last point was on screen (or near it): pieces with both ends off it are
@@ -1553,9 +1791,12 @@ fn tilted_roads(
                         points.push(screen);
                         Some((piece_band, points, depth))
                     } else {
-                        // A new band: the old run ends here, and the new one starts at the
-                        // piece's start, so the road has no gap.
+                        // A new band: the new run starts at the piece's start, and the old
+                        // one takes in the piece too. The two overlap by a piece, so no seam
+                        // shows where their ends meet (the colours are solid: the overlap
+                        // doesn't show either).
                         let start = *points.last().unwrap_or(&screen);
+                        points.push(screen);
                         bands.entry((is_driven, band)).or_default().push(points);
                         Some((piece_band, vec![start, screen], depth))
                     }
@@ -1575,7 +1816,7 @@ fn tilted_roads(
         .filter_map(|key| {
             let (is_driven, band) = key;
             let colour = if is_driven { colours.1 } else { colours.0 }?;
-            let scale = 2f32.powf(band as f32 / 3.0);
+            let scale = 2f32.powf(band as f32 / bands_per_doubling);
             // Looking straight down (the start of a tilt), everything is as far away: no fade.
             let strength = if fade_from - fade_to > 0.0001 {
                 ((scale - fade_to) / (fade_from - fade_to)).clamp(0.0, 1.0)
@@ -1583,11 +1824,11 @@ fn tilted_roads(
                 1.0
             };
             (strength > 0.0).then(|| TiltedRoads {
-                width: px((width_at_truck * scale).clamp(0.6, WIDEST_ROAD * 2.0)),
+                runs: clip_runs(bands.remove(&key).unwrap_or_default(), near_screen),
+                width: px((width_at_truck * scale).clamp(0.6, TILT_WIDEST_ROAD * 1.5)),
                 // Mixed with the background rather than see-through: where two pieces overlap
                 // (a band's end, a junction) it would show darker.
                 colour: background.blend(colour.opacity(strength)),
-                runs: bands.remove(&key).unwrap_or_default(),
             })
         })
         .collect()
@@ -1792,15 +2033,15 @@ impl Render for MapView {
         if self.follows_live
             && let (Some(Pose { x, z, .. }), Some(view)) = (live, self.view)
         {
-            // Starting to follow (or to tilt): in close, gliding there.
+            // Starting to follow (or to tilt, or turn): in close, gliding there.
             if self.needs_live_zoom {
                 self.needs_live_zoom = false;
-                let start = if self.tilts {
-                    TILT_START_ZOOM
+                let (start, closest) = if self.wants_shapes() {
+                    (TILT_START_ZOOM, TILT_CLOSEST)
                 } else {
-                    FOUND_ZOOM
+                    (FOUND_ZOOM, CLOSEST)
                 };
-                let to = view.metres_per_pixel.clamp(CLOSEST, start);
+                let to = view.metres_per_pixel.clamp(closest, start);
                 self.zoom_change = (!snaps && to != view.metres_per_pixel).then_some(Change {
                     from: view.metres_per_pixel,
                     to,
@@ -1829,8 +2070,8 @@ impl Render for MapView {
                         (change.from.ln() + (change.to.ln() - change.from.ln()) * share).exp();
                     window.request_animation_frame();
                 }
-                // Tilted, not as far out (see `TILT_FARTHEST_ZOOM`).
-                None if self.tilts => {
+                // Tilted or turning, not as far out (see `TILT_FARTHEST_ZOOM`).
+                None if self.wants_shapes() => {
                     metres_per_pixel = metres_per_pixel.min(TILT_FARTHEST_ZOOM);
                 }
                 None => {}
@@ -1841,50 +2082,59 @@ impl Render for MapView {
                 metres_per_pixel,
             });
         }
-        // Tilted while it follows the truck; let go (dragged, the whole map), it's flat again.
-        // Between the two, it turns and tilts into place.
-        let wants_tilt = if self.tilts && self.follows_live && live.is_some() {
+        // Tilted and turned with the vehicle while following, as the player asks; let go
+        // (dragged, the whole map), flat and north up again. Between, it moves into place.
+        let is_following = self.follows_live && live.is_some();
+        let wants_tilt = if is_following { self.tilt_wanted } else { 0.0 };
+        let wants_turn = if !self.keeps_north_up && is_following {
             1.0
         } else {
             0.0
         };
-        let tilt_to = self.tilt_change.map_or(self.tilt, |change| change.to);
-        if wants_tilt != tilt_to {
-            self.tilt_change = (!snaps).then_some(Change {
-                from: self.tilt,
-                to: wants_tilt,
-                started: now,
-                lasts: move_lasts,
-            });
-            if snaps {
-                self.tilt = wants_tilt;
-            }
+        let is_tilting = advance(
+            &mut self.tilt,
+            &mut self.tilt_change,
+            wants_tilt,
+            snaps || std::mem::take(&mut self.snaps_next_tilt),
+            now,
+            move_lasts,
+            &easing,
+        );
+        let is_turning = advance(
+            &mut self.turn,
+            &mut self.turn_change,
+            wants_turn,
+            snaps,
+            now,
+            move_lasts,
+            &easing,
+        );
+        if is_tilting || is_turning {
+            window.request_animation_frame();
         }
-        match self.tilt_change {
-            Some(change) if change.is_done(now) => {
-                self.tilt = change.to;
-                self.tilt_change = None;
-            }
-            Some(change) => {
-                self.tilt =
-                    change.from + (change.to - change.from) * easing.sample(change.share(now));
-                window.request_animation_frame();
-            }
-            None => {}
-        }
+        // The vehicle low on the screen (more of the road ahead), or in the middle.
+        let truck_share = if self.centres_vehicle {
+            0.5
+        } else {
+            TILT_TRUCK_AT
+        };
         self.camera = match (live, self.view, self.area.get()) {
-            (Some(pose), Some(view), Some(area)) if self.tilt > 0.0 => Some(Camera::new(
-                // Around the middle of the view: the truck while following, where the map was
-                // let go otherwise.
-                Pose {
-                    x: view.x,
-                    z: view.z,
-                    heading: pose.heading,
-                },
-                view.metres_per_pixel,
-                area,
-                self.tilt,
-            )),
+            (Some(pose), Some(view), Some(area)) if self.tilt > 0.0 || self.turn > 0.0 => {
+                Some(Camera::new(
+                    // Around the middle of the view: the vehicle while following, where the map
+                    // was let go otherwise.
+                    Pose {
+                        x: view.x,
+                        z: view.z,
+                        heading: pose.heading,
+                    },
+                    view.metres_per_pixel,
+                    area,
+                    self.tilt,
+                    self.turn,
+                    truck_share,
+                ))
+            }
             _ => None,
         };
         self.prepare(window, cx);
@@ -1903,7 +2153,7 @@ impl Render for MapView {
                     self.layers
                         .not_driven
                         .then(|| theme.muted_foreground.opacity(0.4)),
-                    self.layers.driven.then_some(theme.primary),
+                    self.layers.driven.then_some(driven_colour(theme)),
                 );
                 tilted_roads(
                     index,
@@ -1992,8 +2242,9 @@ impl Render for MapView {
             gpui_kit::assets::IconName::Camera,
             cx,
         );
-        let (primary, muted, danger, info) = (
-            theme.primary,
+        // The legend's dot for driven roads in the roads' own colour.
+        let (driven, muted, danger, info) = (
+            driven_colour(&theme),
             theme.muted_foreground,
             theme.danger,
             theme.info,
@@ -2007,7 +2258,7 @@ impl Render for MapView {
             .child(item(
                 "layer-driven",
                 Layer::Driven,
-                dot(primary),
+                dot(driven),
                 driven_label,
                 cx,
             ))
@@ -2147,14 +2398,21 @@ impl Render for MapView {
         ) {
             (Some(pose), Some(projection), Some(area)) => {
                 let angle = pose.heading * std::f32::consts::TAU;
-                // Tilted, the way ahead is always up the screen.
-                let ahead = match projection {
-                    Projection::Flat(..) => (-angle.sin(), -angle.cos()),
-                    Projection::Tilted(_) => (0.0, -1.0),
-                };
-                projection
-                    .project(pose.x, pose.z)
-                    .map(|at| (at, ahead))
+                // The way it points on screen: towards where a point a metre ahead of it is
+                // drawn (straight up once the map has turned with it).
+                let at = projection.project(pose.x, pose.z);
+                let ahead_at = projection.project(pose.x - angle.sin(), pose.z - angle.cos());
+                at.zip(ahead_at)
+                    .map(|(at, ahead_at)| {
+                        let (x, y) = (f32::from(ahead_at.x - at.x), f32::from(ahead_at.y - at.y));
+                        let length = x.hypot(y);
+                        let ahead = if length > 0.0 {
+                            (x / length, y / length)
+                        } else {
+                            (-angle.sin(), -angle.cos())
+                        };
+                        (at, ahead)
+                    })
                     .filter(|(at, _)| area.contains(at))
             }
             _ => None,
@@ -2198,6 +2456,11 @@ impl Render for MapView {
                 }
             }
         }
+        // Cut to the map (and a little around it) so no run reaches far outside the window.
+        let trail_runs = match self.area.get() {
+            Some(area) => clip_runs(trail_runs, area.dilate(px(TILT_WIDEST_ROAD * 2.0))),
+            None => trail_runs,
+        };
         // The job's destination: the city's place on the map.
         let destination_at = match (&self.destination, &self.places, projection, self.area.get()) {
             (Some(token), Some(places), Some(projection), Some(area))
@@ -2281,6 +2544,13 @@ impl Render for MapView {
         // roads', which the truck is usually on.
         let live_marker = (theme.info, theme.background, theme.foreground.opacity(0.22));
         let garage_colors = (theme.foreground, theme.background, theme.primary);
+        // Tilted and close in, the trail is as wide as part of the road it runs along.
+        let trail_width = match (self.camera, self.view) {
+            (Some(_), Some(view)) => {
+                (tilted_road_width(view.metres_per_pixel) * TILT_TRAIL_SHARE).max(TRAIL_WIDTH)
+            }
+            _ => TRAIL_WIDTH,
+        };
         let area = self.area.clone();
         let entity = cx.entity().downgrade();
         let map = canvas(
@@ -2295,6 +2565,11 @@ impl Render for MapView {
                 // The tilted map's roads: shapes, far and thin first.
                 for roads in &tilted {
                     let mut shape = gpui_kit::PathBuilder::stroke(roads.width);
+                    // Each run's ends rounded off: a line ends square, so where two roads meet
+                    // at an angle (a junction, a bend between two pieces) a notch of background
+                    // would show, plainly once roads are wide.
+                    let mut ends = gpui_kit::PathBuilder::fill();
+                    let radius = f32::from(roads.width) / 2.0;
                     for run in &roads.runs {
                         let mut points = run.iter();
                         let Some(first) = points.next() else {
@@ -2304,9 +2579,19 @@ impl Render for MapView {
                         for at in points {
                             shape.line_to(*at);
                         }
+                        if radius >= ROUNDED_FROM {
+                            for end in [run.first(), run.last()].into_iter().flatten() {
+                                ends.add_polygon(&disc(*end, radius), true);
+                            }
+                        }
                     }
                     if let Ok(shape) = shape.build() {
                         window.paint_path(shape, roads.colour);
+                    }
+                    if radius >= ROUNDED_FROM
+                        && let Ok(ends) = ends.build()
+                    {
+                        window.paint_path(ends, roads.colour);
                     }
                 }
                 for tile in paint {
@@ -2353,7 +2638,7 @@ impl Render for MapView {
                     let Some(first) = points.next() else {
                         continue;
                     };
-                    let mut line = gpui_kit::PathBuilder::stroke(px(TRAIL_WIDTH));
+                    let mut line = gpui_kit::PathBuilder::stroke(px(trail_width));
                     line.move_to(*first);
                     for at in points {
                         line.line_to(*at);
@@ -2700,7 +2985,7 @@ mod tests {
             z: 5000.0,
             heading: 0.0,
         };
-        let camera = Camera::new(truck, 2.0, area(), 1.0);
+        let camera = Camera::new(truck, 2.0, area(), 1.0, 1.0, TILT_TRUCK_AT);
         let at_truck = camera
             .project(1000.0, 5000.0)
             .expect("the truck is in view");
@@ -2715,8 +3000,11 @@ mod tests {
         assert!(at_truck.y - near.y > near.y - far.y);
         // East is to the right.
         assert!(beside.x > at_truck.x);
-        // Far behind it is behind the camera: not drawn.
+        // Far behind it is behind the camera, and far ahead is past where roads fade: neither is
+        // drawn.
         assert_eq!(camera.project(1000.0, 5000.0 + camera.distance * 2.0), None);
+        let far_ahead = camera.distance * TILT_FARTHEST_AHEAD * 1.1;
+        assert_eq!(camera.project(1000.0, 5000.0 - far_ahead), None);
         // Turned west (a quarter turn counterclockwise), west is ahead.
         let west = Camera::new(
             Pose {
@@ -2726,6 +3014,8 @@ mod tests {
             2.0,
             area(),
             1.0,
+            1.0,
+            TILT_TRUCK_AT,
         );
         let ahead = west.project(900.0, 5000.0).expect("in view");
         assert!((f32::from(ahead.x) - 400.0).abs() < 0.01 && ahead.y < at_truck.y);
@@ -2744,7 +3034,7 @@ mod tests {
             z: 5000.0,
             heading: 0.3,
         };
-        let camera = Camera::new(pose, 4.0, area(), 0.0);
+        let camera = Camera::new(pose, 4.0, area(), 0.0, 0.0, TILT_TRUCK_AT);
         let view = View {
             x: 1000.0,
             z: 5000.0,
@@ -2762,6 +3052,75 @@ mod tests {
                 "{tilted:?} {flat:?}"
             );
         }
+    }
+
+    #[test]
+    fn puts_the_truck_in_the_middle_when_asked() {
+        let centred = Camera::new(
+            Pose {
+                x: 0.0,
+                z: 0.0,
+                heading: 0.2,
+            },
+            1.0,
+            area(),
+            1.0,
+            1.0,
+            0.5,
+        );
+        assert_eq!(centred.project(0.0, 0.0), Some(point(px(400.0), px(300.0))));
+    }
+
+    #[test]
+    fn turns_with_the_vehicle_without_tilting() {
+        // Flat, turned to the west (a quarter turn counterclockwise): west is up, a pixel is as
+        // many metres as the zoom says, and the vehicle is low on the map.
+        let pose = Pose {
+            x: 0.0,
+            z: 0.0,
+            heading: 0.25,
+        };
+        let camera = Camera::new(pose, 2.0, area(), 0.0, 1.0, TILT_TRUCK_AT);
+        let at = camera.project(0.0, 0.0).expect("in view");
+        assert_eq!(at, point(px(400.0), px(600.0 * TILT_TRUCK_AT)));
+        let west = camera.project(-20.0, 0.0).expect("in view");
+        assert!((f32::from(west.x - at.x)).abs() < 0.01);
+        assert!((f32::from(at.y - west.y) - 10.0).abs() < 0.01);
+        // Neither tilted nor turned, it's in the middle whatever's asked.
+        let flat = Camera::new(pose, 2.0, area(), 0.0, 0.0, TILT_TRUCK_AT);
+        assert_eq!(flat.project(0.0, 0.0), Some(point(px(400.0), px(300.0))));
+    }
+
+    #[test]
+    fn cuts_runs_to_a_rectangle() {
+        let p = |x: f32, y: f32| point(px(x), px(y));
+        let bounds = Bounds::new(p(0.0, 0.0), size(px(100.0), px(100.0)));
+        // In, out and back in: two runs, each cut where it crosses the edge.
+        let runs = clip_runs(
+            vec![vec![
+                p(50.0, 50.0),
+                p(50.0, 150.0),
+                p(80.0, 150.0),
+                p(80.0, 50.0),
+            ]],
+            bounds,
+        );
+        assert_eq!(
+            runs,
+            vec![
+                vec![p(50.0, 50.0), p(50.0, 100.0)],
+                vec![p(80.0, 100.0), p(80.0, 50.0)],
+            ]
+        );
+        // Wholly inside: as it was; wholly outside: nothing.
+        let inside = vec![p(10.0, 10.0), p(20.0, 20.0), p(30.0, 10.0)];
+        assert_eq!(clip_runs(vec![inside.clone()], bounds), vec![inside]);
+        assert!(clip_runs(vec![vec![p(200.0, 0.0), p(300.0, 50.0)]], bounds).is_empty());
+        // Crossing it from far outside: just the part inside.
+        assert_eq!(
+            clip_runs(vec![vec![p(50.0, -4000.0), p(50.0, 4000.0)]], bounds),
+            vec![vec![p(50.0, 0.0), p(50.0, 100.0)]]
+        );
     }
 
     #[test]
@@ -2810,6 +3169,8 @@ mod tests {
             2.0,
             area(),
             1.0,
+            1.0,
+            TILT_TRUCK_AT,
         );
         let colour = Hsla::white();
         let background = Hsla::black();

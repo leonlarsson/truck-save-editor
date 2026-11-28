@@ -737,3 +737,15 @@ The running game's truck now glides between the positions the game sends (ten a 
 
 **Why:** the owner tried it in the game: the tilt didn't show, the movement felt laggy, and the switch read as on when off.
 
+## 2026-11-28: Live's map settings are independent, and say "you", not "truck"
+
+**Decided:** Live's settings menu has three switches for its map while it follows the player, each on its own: Tilted map (seen from behind and above), North up (off: the map turns as the player drives, tilted or flat), and Centred on you (off: the player sits low on the map with more of the road ahead), shown only when the map is tilted or turning, where there's an ahead. A setting that doesn't apply is hidden, not greyed out. Defaults: not tilted, north up (the map as it was), centred. Vehicle wear and Where you last saved start hidden; once the player changes what's shown, the settings file keeps the whole list (`live_hidden_chosen`). The labels say "you" and "vehicle", since buses and other vehicles drive too. A map that's tilted or turning draws its roads as shapes through one camera, with the tilt and the turn each moving into place on their own. This replaces North up when zoomed out, and the tilted map's own sub-settings, from the entries above.
+
+**Why:** the owner's call, after trying it: north up and a flat map that turns are both wanted without a tilt, and greyed-out switches under an off one only added clutter.
+
+## 2026-11-28: Tilt is a slider
+
+**Decided:** Live's Tilted map switch is a Tilt slider, from flat (looking straight down) to 80° back (10° below the horizon: steeply tilted, the horizon shows inside the map; the owner's call, a matter of taste), shown as "Flat" or the angle. Names and markers end where the roads fade out, or far-off cities would line up along the horizon. The map follows the slider while it's dragged, and the setting (`live_map_tilt`, 0 to 1) is kept when it's let go. At zero it's the flat map, and Centred on you hides as it did with the switch off. This replaces the switch in the entry above.
+
+**Why:** the owner's ask: how far the map leans is a matter of taste, and the camera already draws every angle in between (its tilt moves through them).
+

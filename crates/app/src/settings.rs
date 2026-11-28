@@ -52,11 +52,17 @@ pub struct Settings {
     /// Whether maps draw each road as a dot where it is, as they did before they drew roads as
     /// lines (the legend's Roads as dots).
     pub map_roads_as_dots: bool,
-    /// Whether Live's map, while it follows the truck, turns with it and is seen from behind and
-    /// above it, as a sat nav shows the road ahead (Live's settings: Tilted map).
-    pub live_map_tilted: bool,
+    /// Live's settings, for its map while it follows the player: how far it's seen from behind
+    /// and above, 0 (flat) to 1, as a sat nav shows the road ahead (Tilt); north up, or turning as the player drives
+    /// (North up); the player in the middle, or low with more of the road ahead (Centred on you,
+    /// for a map that's tilted or turning).
+    pub live_map_tilt: f32,
+    pub live_north_up: bool,
+    pub live_centred: bool,
     /// What Live doesn't show (its panels and the map's layers), by their names there (see
-    /// `pages::live::Part`).
+    /// `pages::live::Part`). Some start hidden (`LIVE_HIDDEN_AT_FIRST`); once the player has
+    /// chosen, the file holds the whole list (`live_hidden_chosen` says so, as an empty list
+    /// writes no lines).
     pub live_hidden: Vec<String>,
     /// The game of the save opened last: the start screen opens on it. `None` until a save has
     /// been opened (then the start screen opens on the game saved in most recently).
@@ -85,8 +91,14 @@ impl Default for Settings {
             // On unless turned off: a game update can need a new version of the editor.
             check_for_updates: true,
             map_roads_as_dots: false,
-            live_map_tilted: false,
-            live_hidden: Vec::new(),
+            live_map_tilt: 0.0,
+            // North up, as the map has always been; in the middle, as the owner prefers.
+            live_north_up: true,
+            live_centred: true,
+            live_hidden: LIVE_HIDDEN_AT_FIRST
+                .iter()
+                .map(|part| part.to_string())
+                .collect(),
             last_game: None,
             wrapped_accent: String::new(),
             wrapped_hidden: Vec::new(),
@@ -98,12 +110,18 @@ impl Default for Settings {
     }
 }
 
+/// What Live hides until the player chooses otherwise: the vehicle's wear, and where the save
+/// left the vehicle (by their names in `pages::live::Part`).
+const LIVE_HIDDEN_AT_FIRST: [&str; 2] = ["truck", "saved_truck"];
+
 impl Global for Settings {}
 
 impl Settings {
     /// Reads `name = value` lines; anything unknown or unreadable keeps its default.
     fn parse(text: &str) -> Self {
         let mut settings = Settings::default();
+        // Whether the file has the player's own list of what Live hides yet.
+        let mut has_live_hidden = false;
         for line in text.lines() {
             let Some((name, value)) = line.split_once('=') else {
                 continue;
@@ -133,8 +151,24 @@ impl Settings {
                 }
                 "check_for_updates" => settings.check_for_updates = value != "false",
                 "map_roads_as_dots" => settings.map_roads_as_dots = value == "true",
-                "live_map_tilted" => settings.live_map_tilted = value == "true",
+                "live_map_tilt" => {
+                    if let Ok(tilt) = value.parse::<f32>()
+                        && tilt.is_finite()
+                    {
+                        settings.live_map_tilt = tilt.clamp(0.0, 1.0);
+                    }
+                }
+                "live_north_up" => settings.live_north_up = value != "false",
+                "live_centred" => settings.live_centred = value != "false",
                 // One line for each thing hidden.
+                // The player's own list replaces the one Live starts with.
+                "live_hidden_chosen" | "live_hide" if !has_live_hidden => {
+                    has_live_hidden = true;
+                    settings.live_hidden.clear();
+                    if name.trim() == "live_hide" && !value.is_empty() {
+                        settings.live_hidden.push(value.to_string());
+                    }
+                }
                 "live_hide" if !value.is_empty() => settings.live_hidden.push(value.to_string()),
                 "last_game" => {
                     settings.last_game = match value {
@@ -198,12 +232,14 @@ impl Settings {
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlive_map_tilted = {}\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\n{wrapped_hidden}",
+            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlive_map_tilt = {}\nlive_north_up = {}\nlive_centred = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\n{wrapped_hidden}",
             self.language.code(),
             self.appearance.code(),
             self.check_for_updates,
             self.map_roads_as_dots,
-            self.live_map_tilted,
+            self.live_map_tilt,
+            self.live_north_up,
+            self.live_centred,
             match self.last_game {
                 Some(save::Game::Ets2) => "ets2",
                 Some(save::Game::Ats) => "ats",
@@ -286,7 +322,9 @@ mod tests {
             ],
             check_for_updates: false,
             map_roads_as_dots: true,
-            live_map_tilted: true,
+            live_map_tilt: 0.5,
+            live_north_up: false,
+            live_centred: false,
             live_hidden: vec!["speed".to_string(), "trail".to_string()],
             last_game: Some(save::Game::Ats),
             wrapped_accent: "mint".to_string(),
@@ -302,6 +340,19 @@ mod tests {
         assert_eq!(odd.appearance, Appearance::Light);
         // Checking for updates is on unless the file says otherwise.
         assert!(odd.check_for_updates);
+        // Live: north up and centred unless the file says otherwise, and wear and the saved
+        // position hidden until the player has chosen; an empty choice stays empty.
+        assert!(odd.live_north_up && odd.live_centred);
+        assert_eq!(odd.live_hidden, ["truck", "saved_truck"]);
+        let nothing_hidden = Settings {
+            live_hidden: Vec::new(),
+            ..Settings::default()
+        };
+        assert!(
+            Settings::parse(&nothing_hidden.to_text())
+                .live_hidden
+                .is_empty()
+        );
         // ETS2's folder as written before ATS had one of its own.
         let before = Settings::parse("game_dir = /games/ets2\n");
         assert_eq!(

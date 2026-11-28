@@ -40,10 +40,11 @@ const REMOVED_PLUGIN_FILE: &str = "tse_live.dll.removed";
 /// What a plugin is called while it's being written, before it takes its place.
 const NEW_PLUGIN_FILE: &str = "tse_live.dll.new";
 
-/// How far the truck moves before the trail gets a new point, in metres, and how many points
-/// the trail keeps (the oldest half goes when it's full: a very long session).
-const TRAIL_STEP: f32 = 20.0;
-const TRAIL_POINTS: usize = 50_000;
+/// How far the truck moves before the trail gets a new point, in metres (close enough that it
+/// follows the road's curves on the tilted map close in), and how many points the trail keeps
+/// (about a thousand kilometres; the oldest half goes when it's full).
+const TRAIL_STEP: f32 = 4.0;
+const TRAIL_POINTS: usize = 250_000;
 
 /// The game as last heard (`None` when it isn't heard), and where the truck has been since it
 /// was first heard: the trail on the map, in the game's metres (east, south).

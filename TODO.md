@@ -185,8 +185,9 @@ The running game in the editor (`docs/decisions.md`). Built without the game at 
 - [x] In game (owner, 2026-11-25, both games): the plugin added from the Live page, the page filling in, the marker on the right road and pointing the right way, fines showing as they happen, pausing, quitting, and removing the plugin while driving.
 - [ ] In game: a delivery and a toll showing up with their amounts; a cargo job's strip and destination flag.
 - [ ] Live without a save open (from the start screen).
-- [x] Live's settings (2026-11-28): Tilted map (the road ahead from behind and above, turning with the truck), and every panel and map layer shown or hidden. The truck glides between the game's positions.
-- [ ] In game: the tilted map while driving (smoothness, the zoom it starts at, how far ahead it shows).
+- [x] Live's settings (2026-11-28): Tilted map, North up and Centred on you, each on its own (a sat-nav view, or a flat map that turns as you drive); every panel and map layer shown or hidden (Vehicle wear and Where you last saved hidden at first). Zooms much closer when tilted or turning. The vehicle glides between the game's positions.
+- [ ] In game: the settings in every combination while driving (smoothness, starting zoom, junctions close in).
+- [ ] The road driven this session disappeared at the closest zoom in some WSL test runs (cause not found; not seen in game yet).
 - [x] Remove the plugin from anywhere on Live, at any time (2026-11-25): the Plugin menu is on the page whatever the game is doing. While the game has the file loaded it's renamed out of the way (so the game doesn't load it again) and deleted once the game has closed. Tried in game (owner, 2026-11-25, ATS): removed while driving, Live keeps working until the game closes.
 - [x] Live has its own place at the top of the sidebar, with whether the game is heard; the page is map-first, with the numbers in cards over the map (2026-11-25, designs agreed with the owner).
 - [x] The plugin ships inside the .exe (2026-11-25).

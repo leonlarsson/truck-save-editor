@@ -16,6 +16,7 @@ use gpui_kit::component::{
     h_flex,
     popover::Popover,
     progress::Progress,
+    slider::{Slider, SliderEvent, SliderState},
     switch::Switch,
     tag::Tag,
     v_flex,
@@ -50,6 +51,9 @@ const DAY: u32 = 1440;
 const OVER_THE_LIMIT_BY: f32 = 0.6;
 /// How many of the newest events the session card lists.
 const SHOWN_EVENTS: usize = 5;
+
+/// How far `TSE_LIVE_TILTED` tilts the map (development builds), as a share of the most.
+const DEV_TILT: f32 = 0.9;
 
 /// How often the game's folder is looked at for the plugin (see `LivePage::plugin_looked_at`).
 const PLUGIN_LOOKED_AT_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
@@ -195,6 +199,8 @@ pub struct LivePage {
     plugin_looked_at: std::cell::Cell<Option<(std::time::Instant, PluginState)>>,
     /// Whether the settings menu is open (the palette's Live settings opens it).
     is_settings_open: bool,
+    /// The settings menu's Tilt slider (kept here: a slider's position is an entity).
+    tilt_slider: Entity<SliderState>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -215,13 +221,28 @@ struct PluginInfo {
 
 impl LivePage {
     pub fn new(session: Entity<Session>, cx: &mut Context<Self>) -> Self {
+        // Development builds: `TSE_LIVE_TILTED=1` tilts it without changing the settings.
+        let initial_tilt =
+            if cfg!(debug_assertions) && std::env::var_os("TSE_LIVE_TILTED").is_some() {
+                DEV_TILT
+            } else {
+                crate::settings::get(cx).live_map_tilt
+            };
+        // The Tilt slider, in percent of the most tilt.
+        let tilt_slider = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(100.)
+                .step(1.)
+                .default_value(initial_tilt * 100.)
+        });
         let map_view = cx.new(|cx| {
             let mut map = MapView::new(session.clone(), cx).bare();
             map.follow_live(true, cx);
-            // Development builds: `TSE_LIVE_TILTED=1` tilts it without changing the settings.
-            let is_tilted = crate::settings::get(cx).live_map_tilted
-                || (cfg!(debug_assertions) && std::env::var_os("TSE_LIVE_TILTED").is_some());
-            map.set_tilted(is_tilted, cx);
+            map.set_tilt(initial_tilt, true, cx);
+            let settings = crate::settings::get(cx);
+            map.set_centres_vehicle(settings.live_centred, cx);
+            map.set_keeps_north_up(settings.live_north_up, cx);
             // What the player hid on the map last time stays hidden.
             for part in Part::MAP {
                 if let Some(layer) = part.layer() {
@@ -238,6 +259,20 @@ impl LivePage {
             }),
             // Its Follow player box says whether the map still follows (dragging lets go).
             cx.observe(&map_view, |_, _, cx| cx.notify()),
+            // The map tilts as the slider moves; the setting is kept once it's let go.
+            cx.subscribe(&tilt_slider, |this, _, event: &SliderEvent, cx| {
+                let (value, is_released) = match event {
+                    SliderEvent::Change(value) => (value.start(), false),
+                    SliderEvent::Release(value) => (value.start(), true),
+                };
+                let tilt = value / 100.0;
+                this.map_view
+                    .update(cx, |map, cx| map.set_tilt(tilt, true, cx));
+                if is_released {
+                    crate::settings::update(cx, |settings| settings.live_map_tilt = tilt);
+                }
+                cx.notify();
+            }),
         ];
         // Tests have no game writing saves to watch for.
         let _watching_saves = (!cfg!(test)).then(|| Self::watch_saves(cx));
@@ -249,6 +284,7 @@ impl LivePage {
             plugin_problem: None,
             plugin_looked_at: std::cell::Cell::new(None),
             is_settings_open: false,
+            tilt_slider,
             _subscriptions,
         };
         page.flag_destination(cx);
@@ -401,6 +437,7 @@ impl LivePage {
         let map_view = self.map_view.clone();
         let page = cx.entity().downgrade();
         let page_for_panel = page.clone();
+        let tilt_slider = self.tilt_slider.clone();
         Popover::new("live-settings-menu")
             .anchor(gpui_kit::Anchor::TopRight)
             .open(self.is_settings_open)
@@ -419,14 +456,50 @@ impl LivePage {
                     .tip(label.clone())
                     .accessibility_label(label),
             )
-            .content(move |_, _, cx| settings_panel(page_for_panel.clone(), map_view.clone(), cx))
+            .content(move |_, _, cx| {
+                settings_panel(
+                    page_for_panel.clone(),
+                    map_view.clone(),
+                    tilt_slider.clone(),
+                    cx,
+                )
+            })
     }
 
-    /// Tilts the map, or lays it flat, and keeps that in the settings (the menu's Tilted map).
-    pub fn set_tilted(&mut self, is_tilted: bool, cx: &mut Context<Self>) {
-        crate::settings::update(cx, |settings| settings.live_map_tilted = is_tilted);
+    /// Tilts the map this far (0 flat, 1 the most), moving there, and keeps that in the settings
+    /// (as the menu's Tilt slider does; for development scripts).
+    pub fn set_tilt(&mut self, tilt: f32, window: &mut Window, cx: &mut Context<Self>) {
+        let tilt = tilt.clamp(0.0, 1.0);
+        crate::settings::update(cx, |settings| settings.live_map_tilt = tilt);
+        self.tilt_slider
+            .update(cx, |slider, cx| slider.set_value(tilt * 100.0, window, cx));
         self.map_view
-            .update(cx, |map, cx| map.set_tilted(is_tilted, cx));
+            .update(cx, |map, cx| map.set_tilt(tilt, false, cx));
+    }
+
+    /// Tilted: the truck in the middle of the map, or low on it; kept in the settings.
+    pub fn set_centred(&mut self, is_centred: bool, cx: &mut Context<Self>) {
+        crate::settings::update(cx, |settings| settings.live_centred = is_centred);
+        self.map_view
+            .update(cx, |map, cx| map.set_centres_vehicle(is_centred, cx));
+    }
+
+    /// Tilted: north always up, or the map turning with the truck; kept in the settings.
+    pub fn set_north_up(&mut self, north_up: bool, cx: &mut Context<Self>) {
+        crate::settings::update(cx, |settings| settings.live_north_up = north_up);
+        self.map_view
+            .update(cx, |map, cx| map.set_keeps_north_up(north_up, cx));
+    }
+
+    /// Zooms the map in or out a step (development scripts).
+    pub fn zoom(&mut self, is_in: bool, cx: &mut Context<Self>) {
+        self.map_view.update(cx, |map, cx| {
+            if is_in {
+                map.zoom_in(cx)
+            } else {
+                map.zoom_out(cx)
+            }
+        });
     }
 
     /// Opens the settings menu (the palette's Live settings).
@@ -1184,15 +1257,47 @@ impl LivePage {
     }
 }
 
+/// What a switch in the settings menu does when flipped: the page's change, with the new value.
+type SwitchChange = Box<dyn Fn(&mut LivePage, bool, &mut Context<LivePage>)>;
+
 /// The page's settings menu, kept between sessions: Tilted map, and a box for each panel and
 /// each thing on the map, to show or hide it.
 fn settings_panel(
     page: WeakEntity<LivePage>,
     map_view: Entity<MapView>,
+    tilt_slider: Entity<SliderState>,
     cx: &App,
 ) -> impl IntoElement + use<> {
     let muted = cx.theme().muted_foreground;
-    let is_tilted = map_view.read(cx).is_tilted();
+    let tilt = map_view.read(cx).tilt_wanted();
+    let is_tilted = tilt > 0.0;
+    // How far it leans back from looking straight down, in whole degrees.
+    let tilt_label = if is_tilted {
+        let degrees = (tilt * (90.0 - crate::pages::map_view::MOST_TILT_DEGREES)).round() as i64;
+        t!(cx, "live-tilt-degrees", degrees = degrees)
+    } else {
+        t!(cx, "live-tilt-flat")
+    };
+    let tilt_name = t!(cx, "live-tilt");
+    let keeps_north_up = map_view.read(cx).keeps_north_up();
+    let settings = crate::settings::get(cx);
+    // A switch with a note under it.
+    let switch = |id: &'static str,
+                  label: SharedString,
+                  note: SharedString,
+                  is_on: bool,
+                  change: SwitchChange| {
+        let page = page.clone();
+        v_flex()
+            .gap_1()
+            .child(Switch::new(id).label(label).checked(is_on).on_change(
+                move |checked: &bool, _, cx| {
+                    let checked = *checked;
+                    let _ = page.update(cx, |page, cx| change(page, checked, cx));
+                },
+            ))
+            .child(div().text_xs().text_color(muted).child(note))
+    };
     // A box for each part, two to a row.
     let boxes = |parts: &[Part], cx: &App| {
         div()
@@ -1219,22 +1324,42 @@ fn settings_panel(
         .child(div().font_semibold().child(t!(cx, "live-settings")))
         .child(
             v_flex()
-                .gap_1()
+                .gap_3()
                 .child(
-                    Switch::new("live-map-tilted")
-                        .label(t!(cx, "live-map-tilted"))
-                        .checked(is_tilted)
-                        .on_change(move |checked: &bool, _, cx| {
-                            let is_tilted = *checked;
-                            let _ = page.update(cx, |page, cx| page.set_tilted(is_tilted, cx));
-                        }),
+                    v_flex()
+                        .gap_1()
+                        .child(
+                            h_flex()
+                                .justify_between()
+                                .text_sm()
+                                .child(tilt_name.clone())
+                                .child(div().text_color(muted).child(tilt_label)),
+                        )
+                        .child(Slider::new(&tilt_slider).accessibility_label(tilt_name))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(muted)
+                                .child(t!(cx, "live-tilt-note")),
+                        ),
                 )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(t!(cx, "live-map-tilted-note")),
-                ),
+                .child(switch(
+                    "live-north-up",
+                    t!(cx, "live-north-up"),
+                    t!(cx, "live-north-up-note"),
+                    keeps_north_up,
+                    Box::new(|page, checked, cx| page.set_north_up(checked, cx)),
+                ))
+                // Only where there's an ahead to see more of: tilted, or turning as you drive.
+                .when(is_tilted || !keeps_north_up, |this| {
+                    this.child(switch(
+                        "live-centred",
+                        t!(cx, "live-centred"),
+                        t!(cx, "live-centred-note"),
+                        settings.live_centred,
+                        Box::new(|page, checked, cx| page.set_centred(checked, cx)),
+                    ))
+                }),
         )
         .child(
             v_flex()

@@ -473,11 +473,19 @@ impl Workspace {
         }
     }
 
-    pub(crate) fn dev_tilt(&mut self, is_tilted: bool, cx: &mut Context<Self>) {
+    pub(crate) fn dev_tilt(&mut self, tilt: f32, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(opened) = &self.opened {
             opened
                 .live
-                .update(cx, |page, cx| page.set_tilted(is_tilted, cx));
+                .update(cx, |page, cx| page.set_tilt(tilt, window, cx));
+        }
+    }
+
+    pub(crate) fn dev_zoom(&mut self, is_in: bool, times: u32, cx: &mut Context<Self>) {
+        if let Some(opened) = &self.opened {
+            for _ in 0..times {
+                opened.live.update(cx, |page, cx| page.zoom(is_in, cx));
+            }
         }
     }
 
