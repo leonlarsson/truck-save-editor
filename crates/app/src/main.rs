@@ -65,6 +65,18 @@ pub fn bind_keys(cx: &mut gpui_kit::App) {
         KeyBinding::new("enter", workspace::OpenDetails, Some("DataTable")),
         KeyBinding::new("ctrl-,", workspace::OpenSettings, None),
         KeyBinding::new("cmd-,", workspace::OpenSettings, None),
+        // Wrapped's Previous and Next. In the workspace's context, so a text field, a list or a
+        // slider with focus keeps its own use of the arrows (a deeper context wins).
+        KeyBinding::new(
+            "left",
+            pages::wrapped::PreviousSlide,
+            Some(workspace::KEY_CONTEXT),
+        ),
+        KeyBinding::new(
+            "right",
+            pages::wrapped::NextSlide,
+            Some(workspace::KEY_CONTEXT),
+        ),
     ]);
 }
 

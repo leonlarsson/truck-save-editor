@@ -37,6 +37,16 @@ use wrapped::{
 };
 
 use crate::format::NumberStyle;
+
+gpui_kit::actions!(
+    wrapped,
+    [
+        /// The left arrow on Wrapped: Previous.
+        PreviousSlide,
+        /// The right arrow on Wrapped: Next.
+        NextSlide,
+    ]
+);
 use crate::game_data;
 use crate::i18n::t;
 use crate::i18n::{Arg, Language, Strings};
@@ -566,9 +576,19 @@ impl WrappedPage {
         cx.notify();
     }
 
+    /// Next: on a slide, unless this is the last.
+    pub fn show_next(&mut self, cx: &mut Context<Self>) {
+        let Stage::Ready(story) = &self.stage else {
+            return;
+        };
+        if self.slide + 1 < story.slides.len() {
+            self.show_slide(self.slide + 1, cx);
+        }
+    }
+
     /// Previous, as stories work in the apps people know them from: back a slide, and on the
     /// first slide, the first slide again from its start.
-    fn show_previous(&mut self, cx: &mut Context<Self>) {
+    pub fn show_previous(&mut self, cx: &mut Context<Self>) {
         if self.slide > 0 {
             self.show_slide(self.slide - 1, cx);
             return;
@@ -610,9 +630,10 @@ impl WrappedPage {
             return;
         };
         let (story, slide) = (story.clone(), self.slide);
-        let folder = dirs::picture_dir()
-            .or_else(dirs::home_dir)
-            .unwrap_or_default();
+        let folder = start_folder(
+            crate::settings::get(cx).wrapped_picture_dir,
+            dirs::picture_dir(),
+        );
         let name = format!("wrapped-{:02}.png", slide + 1);
         let prompt = cx.prompt_for_new_path(&folder, Some(&name));
         cx.spawn(async move |this, cx| {
@@ -623,6 +644,11 @@ impl WrappedPage {
             if file.extension().is_none() {
                 file.set_extension("png");
             }
+            remember_folder(
+                &file,
+                |settings, folder| settings.wrapped_picture_dir = folder,
+                cx,
+            );
             let Ok((done, _)) = this.update(cx, |this, cx| this.start_export(cx)) else {
                 return;
             };
@@ -669,6 +695,13 @@ impl WrappedPage {
             let Some(folder) = paths.into_iter().next() else {
                 return;
             };
+            // The folder itself: a single picture exported next asks there first. (The folder
+            // prompt can't be told where to start: the system's own remembers it.)
+            cx.update(|cx| {
+                crate::settings::update(cx, |settings| {
+                    settings.wrapped_picture_dir = Some(folder.clone())
+                })
+            });
             let Ok((done, is_stopped)) = this.update(cx, |this, cx| this.start_export(cx)) else {
                 return;
             };
@@ -695,15 +728,18 @@ impl WrappedPage {
             return;
         };
         let story = story.clone();
-        let folder = dirs::video_dir()
-            .or_else(dirs::home_dir)
-            .unwrap_or_default();
+        let folder = start_folder(crate::settings::get(cx).wrapped_film_dir, dirs::video_dir());
         let name = format!("wrapped.{}", film.extension());
         let prompt = cx.prompt_for_new_path(&folder, Some(&name));
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(file))) = prompt.await else {
                 return;
             };
+            remember_folder(
+                &file,
+                |settings, folder| settings.wrapped_film_dir = folder,
+                cx,
+            );
             let Ok((done, is_stopped)) = this.update(cx, |this, cx| this.start_export(cx)) else {
                 return;
             };
@@ -735,6 +771,19 @@ impl WrappedPage {
             let _ = this.update(cx, |this, cx| this.finish_export(outcome, cx));
         })
         .detach();
+    }
+
+    /// The page as after an export, for the dev script's pictures (no file is written).
+    pub fn dev_exported(&mut self, is_folder: bool, cx: &mut Context<Self>) {
+        let folder = dirs::picture_dir().unwrap_or_default().join("Wrapped");
+        self.outcome = Some(if is_folder {
+            Outcome::Pictures { count: 12, folder }
+        } else {
+            Outcome::Picture {
+                file: folder.join("wrapped-03.png"),
+            }
+        });
+        cx.notify();
     }
 
     /// Marks an export as under way, and gives what the work reports to and is stopped by.
@@ -900,9 +949,7 @@ impl WrappedPage {
                             .tip(t!(cx, "wrapped-next"))
                             .accessibility_label(t!(cx, "wrapped-next"))
                             .disabled(!is_ready || slide + 1 >= count)
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| this.show_slide(slide + 1, cx)),
-                            ),
+                            .on_click(cx.listener(|this, _, _, cx| this.show_next(cx))),
                     )
                     .child(div().flex_1())
                     // What the cover's trips are, for whoever wonders: not worth the page's room.
@@ -1266,14 +1313,16 @@ impl WrappedPage {
                     .into_any_element(),
             );
         }
-        let (text, is_failure) = match self.outcome.as_ref()? {
+        // What was written, and how to get to it: a file is shown in its folder (selected), a
+        // folder of slides opened.
+        let (text, shown): (SharedString, Option<Shown>) = match self.outcome.as_ref()? {
             Outcome::Picture { file } => (
                 t!(
                     cx,
                     "wrapped-exported-picture",
                     file = file.display().to_string()
                 ),
-                false,
+                Some(Shown::File(file.clone())),
             ),
             Outcome::Pictures { count, folder } => (
                 t!(
@@ -1282,7 +1331,7 @@ impl WrappedPage {
                     count = *count,
                     folder = folder.display().to_string()
                 ),
-                false,
+                Some(Shown::Folder(folder.clone())),
             ),
             Outcome::Film { file } => (
                 t!(
@@ -1290,23 +1339,46 @@ impl WrappedPage {
                     "wrapped-exported-film",
                     file = file.display().to_string()
                 ),
-                false,
+                Some(Shown::File(file.clone())),
             ),
             Outcome::Failed(error) => (
                 t!(cx, "wrapped-export-failed", error = error.as_str()),
-                true,
+                None,
             ),
         };
-        Some(
-            div()
-                .text_sm()
-                // A failure reads as one by its words; the colour only adds to them.
-                .text_color(if is_failure {
-                    cx.theme().danger
-                } else {
-                    cx.theme().muted_foreground
+        let is_failure = shown.is_none();
+        let button = shown.map(|shown| {
+            let label = match &shown {
+                Shown::File(_) => t!(cx, "backup-show"),
+                Shown::Folder(_) => t!(cx, "start-folder-show"),
+            };
+            Button::new("wrapped-show-export")
+                .xsmall()
+                .ghost()
+                .icon(Icon::new(IconName::FolderOpen))
+                .label(label)
+                .on_click(move |_, _, cx| match &shown {
+                    Shown::File(file) => cx.reveal_path(file),
+                    // Revealing a folder would open the one around it: open it instead.
+                    Shown::Folder(folder) => cx.open_with_system(folder),
                 })
-                .child(text)
+        });
+        Some(
+            v_flex()
+                .items_start()
+                .gap_1()
+                .child(
+                    div()
+                        .text_sm()
+                        // A failure reads as one by its words; the colour only adds to them.
+                        .text_color(if is_failure {
+                            cx.theme().danger
+                        } else {
+                            cx.theme().muted_foreground
+                        })
+                        .child(text),
+                )
+                .children(button)
                 .into_any_element(),
         )
     }
@@ -1383,6 +1455,36 @@ fn run_winget() -> Result<(), String> {
 
 /// Every slide as it ends, written into `folder` as `wrapped-01.png` and on. `None` when it was
 /// stopped before the last one.
+/// Where a save prompt starts: the folder last exported to, while it's still there; otherwise the
+/// usual one (Pictures, Videos), or home.
+fn start_folder(remembered: Option<PathBuf>, usual: Option<PathBuf>) -> PathBuf {
+    remembered
+        .filter(|folder| folder.is_dir())
+        .or(usual)
+        .or_else(dirs::home_dir)
+        .unwrap_or_default()
+}
+
+/// Keeps the folder a file was exported into, for the next export of its kind to ask there.
+fn remember_folder(
+    file: &std::path::Path,
+    keep: impl FnOnce(&mut crate::settings::Settings, Option<PathBuf>),
+    cx: &mut gpui_kit::AsyncApp,
+) {
+    let Some(folder) = file.parent().map(std::path::Path::to_path_buf) else {
+        return;
+    };
+    cx.update(|cx| crate::settings::update(cx, |settings| keep(settings, Some(folder))));
+}
+
+/// Where Show in folder goes after an export.
+enum Shown {
+    /// A picture or film: its folder, with it selected.
+    File(PathBuf),
+    /// A folder of slides: opened.
+    Folder(PathBuf),
+}
+
 fn write_pictures(
     story: &Story,
     folder: &std::path::Path,
@@ -1962,6 +2064,17 @@ mod tests {
     use wrapped::{Offences, Problem, Summary, Tally};
 
     use super::*;
+
+    #[test]
+    fn exports_ask_in_the_folder_used_last_while_it_is_there() {
+        let here = std::env::temp_dir();
+        let usual = PathBuf::from("/usual");
+        assert_eq!(start_folder(Some(here.clone()), Some(usual.clone())), here);
+        // Gone (a USB stick taken out): the usual folder.
+        let gone = here.join("no-such-folder-for-wrapped");
+        assert_eq!(start_folder(Some(gone), Some(usual.clone())), usual);
+        assert_eq!(start_folder(None, Some(usual.clone())), usual);
+    }
 
     /// The game's names, made up: ordinary ones, or about the longest the games have.
     struct MadeUpNames {

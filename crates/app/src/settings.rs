@@ -74,6 +74,10 @@ pub struct Settings {
     pub wrapped_title: String,
     pub wrapped_language: String,
     pub wrapped_hide_bank: bool,
+    /// Wrapped: the folders pictures and films were last exported to, where the next Export asks
+    /// first (`None`: Pictures and Videos).
+    pub wrapped_picture_dir: Option<PathBuf>,
+    pub wrapped_film_dir: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -100,6 +104,8 @@ impl Default for Settings {
             wrapped_title: String::new(),
             wrapped_language: String::new(),
             wrapped_hide_bank: false,
+            wrapped_picture_dir: None,
+            wrapped_film_dir: None,
         }
     }
 }
@@ -167,6 +173,12 @@ impl Settings {
                 "wrapped_title" => settings.wrapped_title = value.to_string(),
                 "wrapped_language" => settings.wrapped_language = value.to_string(),
                 "wrapped_hide_bank" => settings.wrapped_hide_bank = value == "true",
+                "wrapped_picture_dir" if !value.is_empty() => {
+                    settings.wrapped_picture_dir = Some(PathBuf::from(value))
+                }
+                "wrapped_film_dir" if !value.is_empty() => {
+                    settings.wrapped_film_dir = Some(PathBuf::from(value))
+                }
                 // One line for each slide left out.
                 "wrapped_hide" if !value.is_empty() => {
                     settings.wrapped_hidden.push(value.to_string())
@@ -217,7 +229,7 @@ impl Settings {
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\n{wrapped_hidden}",
+            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}",
             self.language.code(),
             self.appearance.code(),
             self.check_for_updates,
@@ -233,7 +245,9 @@ impl Settings {
             // One line: a title is one.
             self.wrapped_title.replace(['\n', '\r'], " "),
             self.wrapped_language,
-            self.wrapped_hide_bank
+            self.wrapped_hide_bank,
+            path(&self.wrapped_picture_dir),
+            path(&self.wrapped_film_dir)
         )
     }
 }
@@ -314,6 +328,8 @@ mod tests {
             wrapped_title: "Ten years on the road".to_string(),
             wrapped_language: "de".to_string(),
             wrapped_hide_bank: true,
+            wrapped_picture_dir: Some(PathBuf::from("D:/pictures/wrapped")),
+            wrapped_film_dir: Some(PathBuf::from("/home/someone/films")),
         };
         assert_eq!(Settings::parse(&settings.to_text()), settings);
         let odd = Settings::parse("language = klingon\nwhatever\nappearance=light\n");

@@ -35,6 +35,13 @@ pub enum Step {
     Theme(Appearance),
     Run(String),
     Open(save::VehicleKind),
+    /// Opens the panel of the first truck in a garage with a hired driver (`true`) or with no
+    /// driver (`false`).
+    OpenTruckWithDriver(bool),
+    /// Presses a key, as on the keyboard (`left`, `right`, `escape`, `enter`).
+    Key(&'static str),
+    /// Wrapped as after exporting a picture (`false`) or a folder of slides (`true`).
+    Exported(bool),
     /// Opens the panel of the company's first garage with a free driver slot (else its first).
     OpenGarage,
     /// Opens Fill with trucks for that same garage.
@@ -78,6 +85,11 @@ pub fn parse(text: &str) -> Vec<Step> {
                     _ => None,
                 }
             }
+            "exported" => match rest {
+                "picture" => Some(Step::Exported(false)),
+                "folder" => Some(Step::Exported(true)),
+                _ => None,
+            },
             "close" => Some(Step::Close),
             "wait" => rest.parse().ok().map(Step::Wait),
             "open" => match rest {
@@ -86,8 +98,15 @@ pub fn parse(text: &str) -> Vec<Step> {
                 "coach" => Some(Step::Open(save::VehicleKind::Coach)),
                 "garage" => Some(Step::OpenGarage),
                 "truck-fill" => Some(Step::OpenTruckFill),
+                "truck-driven" => Some(Step::OpenTruckWithDriver(true)),
+                "truck-driverless" => Some(Step::OpenTruckWithDriver(false)),
                 _ => None,
             },
+            // Only keys named here: a keystroke is parsed from a `'static` text.
+            "key" => ["left", "right", "escape", "enter"]
+                .into_iter()
+                .find(|key| *key == rest)
+                .map(Step::Key),
             "shot" if !rest.is_empty() => Some(Step::Shot(rest.to_string())),
             _ => None,
         };
@@ -196,6 +215,35 @@ pub fn act(
                 _ => eprintln!("TSE_SCRIPT: the save has no {kind:?} to open"),
             }
         }
+        Step::OpenTruckWithDriver(has_driver) => {
+            let truck = session.as_ref().and_then(|session| {
+                let session = session.read(cx);
+                let hired: Vec<String> = session.drivers().into_iter().map(|d| d.id).collect();
+                session.vehicles().into_iter().find(|vehicle| {
+                    let driver = session.truck_driver(&vehicle.id);
+                    vehicle.kind == save::VehicleKind::Truck
+                        && vehicle.garage_city.is_some()
+                        && match &driver {
+                            Some(id) => has_driver && hired.contains(id),
+                            None => !has_driver,
+                        }
+                })
+            });
+            match (session, truck) {
+                (Some(session), Some(truck)) => {
+                    crate::pages::details::open_vehicle(session, &truck, window, cx)
+                }
+                _ => eprintln!("TSE_SCRIPT: the save has no such truck to open"),
+            }
+        }
+        Step::Key(key) => match gpui_kit::Keystroke::parse(key) {
+            // After this step: the key's handler may update the workspace, which this step is
+            // running inside of.
+            Ok(keystroke) => window.defer(cx, move |window, cx| {
+                window.dispatch_keystroke(keystroke, cx);
+            }),
+            Err(_) => eprintln!("TSE_SCRIPT: can't press {key}"),
+        },
         Step::OpenGarage | Step::OpenTruckFill => {
             let garage = session.as_ref().and_then(|session| {
                 let garages = session.read(cx).garages();
@@ -216,6 +264,7 @@ pub fn act(
             }
         }
         Step::Pick(count) => workspace.dev_pick(count, cx),
+        Step::Exported(is_folder) => workspace.dev_exported(is_folder, cx),
         Step::Zoom(is_in, times) => workspace.dev_zoom(is_in, times, cx),
         Step::Close => {
             window.close_dialog(cx);

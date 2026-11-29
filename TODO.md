@@ -115,7 +115,7 @@ Agreed work, in order. Each step should end with something the owner can see or 
 - [ ] In game (owner): a truck with its engine dragged to about 50 % and its wheels to about 25 % (wear sliders), saved as a new slot. Does the game show that wear, and does its own repair clear it?
 - [x] Every city, not only those with a garage (2026-11-23): small towns have no garage unit, so the city list, the map's names and Visit every city missed them. Now the game's own city list (its map DLCs the save was made with, on the map) joins the save's.
 - [x] The editor counts cities as the game's Career Progress does (2026-11-23): a city counts when it has a company or a garage (ferry ports and villages without either don't), and the save's non-city tokens (`truckersmp`, event places `x_…`) aren't cities.
-- [ ] Map view: roads as lines (needs each road's ends, deeper in its item).
+- [x] Map view: roads as lines (shipped in 0.5.0; smooth lines when zoomed in close, 2026-11-29).
 
 ## More to edit (2026-11-23)
 
@@ -161,7 +161,7 @@ Agreed work, in order. Each step should end with something the owner can see or 
   - [x] In game (owner, ATS, 2026-11-28): a career that had never hired, with no agency discovered: one garage filled with trucks and drivers. Driver Manager opens and lists them, the new trucks have their own plates of the garage's state, and a driver went out on a job.
   - [ ] In game (owner): an added driver's earnings after its first delivery.
   - [ ] Remove deletes a hired driver from the save for good (one fewer to ever hire). The game seems to put a dismissed driver back with those for hire (`state` with its top bit set, hometown kept): do the same? (owner's call)
-  - [ ] Add a driver from a truck's panel: the panel doesn't show the truck's driver yet.
+  - [x] A truck's panel shows its driver (their panel opens from there), or Add a driver: the most skilled still for hire, into the slot beside that truck, wherever it is when saving (2026-11-29).
 - [ ] Game settings: traffic density (`g_traffic`) and parking double trailers, beside the console and convoys.
 - [ ] Ideas (owner's call): a profile out as a ZIP and in again (without its World of Trucks login); Statistics and the delivery log exported as CSV.
 - [ ] Cars: the player's car (`player.cars`, ATS's Road Trip car) in Fleet, with fuel, wear, repairs and plate.
@@ -215,7 +215,7 @@ A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`doc
 - [x] A light story, a title of your own, the story's own language, Hide bank balance, the "Made with" line; the page in rows that fit the smallest window (2026-11-28).
 - [ ] More to choose, as ideas (owner's call): how long a slide stays; a square or 4:5 picture for feeds; which figures the closing card shows; any colour, with a check that it reads.
 - [x] Reset on the Wrapped page puts the story's settings back; every slide's foot says whose story it is and what made it (2026-11-28).
-- [ ] Arrow keys for Previous and Next; remember the folder pictures were last exported to.
+- [x] Arrow keys for Previous and Next; Export asks first in the folder pictures (or films) were last exported to, while it's still there (2026-11-29). The folder prompt of Export pictures can't be told where to start (GPUI's prompt has no such option); the system's own dialog remembers it.
 - [ ] In game (owner): the kinds of offence, against the game's own list of fines.
 - [ ] ATS: tried on a save with one delivery only. A longer ATS career would show the slides that one skips.
 - [x] Nothing overlaps, leaves the slide or is cut by surprise: text that can't fit shrinks, then is cut with an ellipsis; paragraphs keep to a number of lines; `wrapped::check` finds what's wrong, and a test runs it on the story in every language, for both games, with the largest numbers and the longest names (2026-11-28).

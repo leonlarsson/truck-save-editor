@@ -30,6 +30,7 @@ use crate::APP_NAME;
 use crate::game_data;
 use crate::i18n::t;
 use crate::labels;
+use crate::pages::wrapped::{NextSlide, PreviousSlide};
 use crate::pages::{
     Page,
     all_data::AllDataPage,
@@ -478,6 +479,15 @@ impl Workspace {
             for _ in 0..times {
                 opened.live.update(cx, |page, cx| page.zoom(is_in, cx));
             }
+        }
+    }
+
+    /// Wrapped as after an export: a picture (`false`) or a folder of slides (`true`).
+    pub(crate) fn dev_exported(&mut self, is_folder: bool, cx: &mut Context<Self>) {
+        if let Some(opened) = &self.opened {
+            opened
+                .wrapped
+                .update(cx, |page, cx| page.dev_exported(is_folder, cx));
         }
     }
 
@@ -1455,6 +1465,24 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, _: &OpenSettings, _, cx| {
                 this.page = Page::Settings;
                 cx.notify();
+            }))
+            // The arrows step through Wrapped's story. Handled here, where focus usually is (the
+            // page holds none of its own); on any other page the keys go on as if unbound.
+            .on_action(cx.listener(|this, _: &PreviousSlide, _, cx| {
+                match (&this.opened, this.page) {
+                    (Some(opened), Page::Wrapped) => opened
+                        .wrapped
+                        .update(cx, |wrapped, cx| wrapped.show_previous(cx)),
+                    _ => cx.propagate(),
+                }
+            }))
+            .on_action(cx.listener(|this, _: &NextSlide, _, cx| {
+                match (&this.opened, this.page) {
+                    (Some(opened), Page::Wrapped) => opened
+                        .wrapped
+                        .update(cx, |wrapped, cx| wrapped.show_next(cx)),
+                    _ => cx.propagate(),
+                }
             }))
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
