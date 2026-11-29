@@ -512,6 +512,7 @@ impl Render for VehicleDetail {
         let Some(vehicle) = find(&self.session, &self.id, cx) else {
             return div().child(t!(cx, "detail-gone")).into_any_element();
         };
+        let driver = self.render_driver(&vehicle, cx);
         let unit = self.session.read(cx).unit(&self.id);
         let where_kept: SharedString = match (
             &vehicle.garage_city,
@@ -651,6 +652,7 @@ impl Render for VehicleDetail {
                         }
                         None => fact(t!(cx, "column-garage"), where_kept, cx).into_any_element(),
                     })
+                    .children(driver)
                     .child(fact(
                         t!(cx, "column-odometer"),
                         div().w(rems(11.)).child(self.odometer.clone()),
@@ -902,6 +904,110 @@ impl Render for VehicleDetail {
 }
 
 impl VehicleDetail {
+    /// A truck in a garage: who drives it (their panel opens from here), or Add a driver, which
+    /// puts the most skilled driver still for hire beside it. `None` for anything else.
+    fn render_driver(
+        &self,
+        vehicle: &Vehicle,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui_kit::AnyElement> {
+        if vehicle.kind != VehicleKind::Truck || vehicle.garage_city.is_none() {
+            return None;
+        }
+        let session = self.session.read(cx);
+        let slot_driver = session.truck_driver(&self.id);
+        let hired = slot_driver.as_ref().and_then(|id| {
+            session
+                .drivers()
+                .into_iter()
+                .find(|driver| &driver.id == id)
+        });
+        let best_for_hire = session
+            .drivers_for_hire()
+            .first()
+            .map(|driver| driver.id.clone());
+        let content = match (slot_driver, hired) {
+            // A hired driver: a quiet button with their face and hometown, opening their panel.
+            (Some(_), Some(driver)) => {
+                let hometown = game_data::city_name(cx, &driver.hometown);
+                // Loading the face needs `cx` mutably, so the session isn't borrowed past here.
+                let face = game_data::driver_face(cx, &driver.id);
+                let session = self.session.clone();
+                Button::new("truck-driver")
+                    .small()
+                    .ghost()
+                    .tip(t!(cx, "garage-driver-open"))
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .size(rems(1.4))
+                                    .rounded(cx.theme().radius)
+                                    .bg(cx.theme().muted)
+                                    .children(face.map(|face| {
+                                        GameIconView::new(face).size(1.4).rounded(cx.theme().radius)
+                                    })),
+                            )
+                            .child(t!(cx, "driver-from", city = hometown)),
+                    )
+                    .on_click(move |_, window, cx| {
+                        super::open_driver(session.clone(), &driver, window, cx)
+                    })
+                    .into_any_element()
+            }
+            // Someone in the slot who isn't a hired driver: the player.
+            (Some(_), None) => div()
+                .text_sm()
+                .child(t!(cx, "truck-driver-you"))
+                .into_any_element(),
+            (None, _) => {
+                let problem = best_for_hire
+                    .is_none()
+                    .then(|| t!(cx, "hire-driver-none-left"));
+                let truck = self.id.clone();
+                v_flex()
+                    .items_end()
+                    .gap_1()
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(t!(cx, "truck-driver-none")),
+                            )
+                            .child(
+                                Button::new("add-truck-driver")
+                                    .xsmall()
+                                    .outline()
+                                    .label(t!(cx, "hire-driver-quick"))
+                                    .tip(t!(cx, "hire-driver-for-truck-tooltip"))
+                                    .disabled(problem.is_some())
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if let Some(driver) = &best_for_hire {
+                                            this.session.update(cx, |session, cx| {
+                                                session.hire_driver_for_truck(driver, &truck, cx)
+                                            });
+                                        }
+                                    })),
+                            ),
+                    )
+                    .children(problem.map(|why| {
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(why)
+                    }))
+                    .into_any_element()
+            }
+        };
+        Some(fact(t!(cx, "truck-driver"), content, cx).into_any_element())
+    }
+
     /// Copy coach: a copy joins the player's coaches (no garage), with a coach's plate for the
     /// headquarters' country.
     fn copy_coach_button(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {

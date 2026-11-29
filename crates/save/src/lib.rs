@@ -68,7 +68,10 @@ pub use garages::{
     Garage, LARGE_GARAGE_SLOTS, MoveOptions, MoveProblem, can_move_to_garage, garage_of, garages,
     move_options, move_to_garage, upgrade_garage,
 };
-pub use hiring::{HireProblem, drivers_for_hire, fill_plan, hire_driver, hire_targets};
+pub use hiring::{
+    HireProblem, drivers_for_hire, fill_plan, hire_driver, hire_driver_for_truck, hire_targets,
+    truck_driver,
+};
 pub use info::{SlotInfo, read_info, set_name, update_info};
 pub use jobs::{
     Job, NewJob, OfferTrailer, Route, add_job, extend_offers, game_time, jobs, known_route,

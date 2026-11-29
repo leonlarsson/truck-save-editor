@@ -44,10 +44,12 @@ const LOOK_FOR_WORK_EVENT: &str = "3";
 pub enum HireProblem {
     /// The save has no such driver for hire (hired already, or not one the editor adds).
     NotForHire,
-    /// The garage isn't the company's.
+    /// The garage isn't the company's (or the truck isn't in one of its garages).
     NotAGarage,
     /// Every driver slot of the garage is taken.
     GarageFull,
+    /// The truck has a driver already.
+    TruckHasDriver,
     /// The save's lists aren't in a shape the editor knows (a newer game version).
     UnknownShape,
 }
@@ -149,6 +151,64 @@ pub fn fill_plan(document: &Document, only: Option<&[String]>) -> Vec<(String, S
 /// Adds a driver for hire to one of the company's garages (see the module's notes for what
 /// changes). The truck in the slot it takes, if any, is the one it drives.
 pub fn hire_driver(document: &mut Document, driver: &str, garage: &str) -> Result<(), HireProblem> {
+    let garage_unit = document
+        .unit(garage)
+        .filter(|unit| is_owned(unit))
+        .ok_or(HireProblem::NotAGarage)?;
+    let slot = free_driver_slot(garage_unit).ok_or(HireProblem::GarageFull)?;
+    hire_into(document, driver, garage, slot)
+}
+
+/// Adds a driver for hire to drive one truck: into the driver slot beside it, in whichever of the
+/// company's garages it's in now (Add a driver in a truck's panel).
+pub fn hire_driver_for_truck(
+    document: &mut Document,
+    driver: &str,
+    truck: &str,
+) -> Result<(), HireProblem> {
+    let (garage, slot) = slot_of(document, truck).ok_or(HireProblem::NotAGarage)?;
+    let garage_unit = document
+        .unit(&garage)
+        .filter(|unit| is_owned(unit))
+        .ok_or(HireProblem::NotAGarage)?;
+    match garage_unit.items("drivers").get(slot) {
+        Some(id) if id == "null" => hire_into(document, driver, &garage, slot),
+        Some(_) => Err(HireProblem::TruckHasDriver),
+        // The garage's two lists aren't the same length: not a shape the editor knows.
+        None => Err(HireProblem::UnknownShape),
+    }
+}
+
+/// The driver in a truck's garage slot (hired, or the player's own), if it has one.
+pub fn truck_driver(document: &Document, truck: &str) -> Option<String> {
+    let (garage, slot) = slot_of(document, truck)?;
+    document
+        .unit(&garage)?
+        .items("drivers")
+        .get(slot)
+        .filter(|id| *id != "null")
+        .cloned()
+}
+
+/// The garage and slot a truck is in.
+fn slot_of(document: &Document, truck: &str) -> Option<(String, usize)> {
+    document.units_of_kind("garage").find_map(|garage| {
+        garage
+            .items("vehicles")
+            .iter()
+            .position(|id| id == truck)
+            .map(|index| (garage.id.clone(), index))
+    })
+}
+
+/// Adds a driver for hire into one driver slot of an owned garage (`hire_driver` and
+/// `hire_driver_for_truck` have picked it and checked it's free).
+fn hire_into(
+    document: &mut Document,
+    driver: &str,
+    garage: &str,
+    slot: usize,
+) -> Result<(), HireProblem> {
     let economy = document
         .first_of_kind("economy")
         .ok_or(HireProblem::UnknownShape)?;
@@ -161,11 +221,6 @@ pub fn hire_driver(document: &mut Document, driver: &str, garage: &str) -> Resul
     if !document.unit(driver).is_some_and(is_plain) {
         return Err(HireProblem::NotForHire);
     }
-    let garage_unit = document
-        .unit(garage)
-        .filter(|unit| is_owned(unit))
-        .ok_or(HireProblem::NotAGarage)?;
-    let slot = free_driver_slot(garage_unit).ok_or(HireProblem::GarageFull)?;
     let city = garage.strip_prefix("garage.").unwrap_or(garage).to_string();
     let player_id = player(document).ok_or(HireProblem::UnknownShape)?;
     let lists = parallel_lists(document, &player_id, &DRIVER_LISTS, "driver_", &[])
@@ -384,6 +439,51 @@ mod tests {
                 .expect("garage")
                 .items("drivers"),
             ["driver.3", "driver.8", "driver.7"]
+        );
+    }
+
+    #[test]
+    fn adds_a_driver_beside_the_truck_asked_for() {
+        let mut document = document();
+        // A truck with a driver, and one that isn't in a garage: refused.
+        assert_eq!(
+            hire_driver_for_truck(&mut document, "driver.7", "truck.a"),
+            Err(HireProblem::TruckHasDriver)
+        );
+        assert_eq!(
+            hire_driver_for_truck(&mut document, "driver.7", "truck.none"),
+            Err(HireProblem::NotAGarage)
+        );
+        assert_eq!(
+            truck_driver(&document, "truck.a").as_deref(),
+            Some("driver.3")
+        );
+        assert_eq!(truck_driver(&document, "truck.b"), None);
+
+        hire_driver_for_truck(&mut document, "driver.7", "truck.b").expect("hires");
+        assert_eq!(
+            truck_driver(&document, "truck.b").as_deref(),
+            Some("driver.7")
+        );
+        assert_eq!(
+            document.unit("p").expect("player").items("drivers"),
+            ["me", "driver.3", "driver.7"]
+        );
+        assert_eq!(crate::drop_unreachable(&mut document), 0);
+    }
+
+    #[test]
+    fn adds_a_driver_beside_a_truck_that_isnt_first_in_line() {
+        // Two trucks waiting for a driver: the second one asked for gets it, not the first.
+        let text = SAVE.replace(" vehicles[1]: null\r\n", " vehicles[1]: truck.c\r\n");
+        let mut document = sii::parse_text(&text).expect("parses");
+        hire_driver_for_truck(&mut document, "driver.7", "truck.b").expect("hires");
+        assert_eq!(
+            document
+                .unit("garage.lyon")
+                .expect("garage")
+                .items("drivers"),
+            ["driver.3", "null", "driver.7"]
         );
     }
 

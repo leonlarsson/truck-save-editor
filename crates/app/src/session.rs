@@ -107,9 +107,9 @@ struct Pending {
     /// is the same in the preview and when saving, since both add them to the same save in the
     /// same order.
     added: Vec<Addition>,
-    /// Drivers for hire added to the company (driver id, garage id), in the order asked; applied
-    /// after the additions, so a driver finds the truck added for it.
-    hired: Vec<(String, String)>,
+    /// Drivers for hire added to the company, in the order asked; applied after the additions,
+    /// so a driver finds the truck added for it.
+    hired: Vec<Hire>,
     /// Whether to cancel the job in progress when saving.
     cancel_job: bool,
     /// Whether to remove the job in progress's deadline when saving.
@@ -289,6 +289,28 @@ impl Addition {
             Addition::Truck(truck) => Some(&truck.garage),
             Addition::Trailer(trailer) => Some(&trailer.garage),
             Addition::Coach(_) | Addition::CopyCoach(..) => None,
+        }
+    }
+}
+
+/// A driver for hire added to the company.
+#[derive(Clone, Debug, PartialEq)]
+struct Hire {
+    /// The driver (`driver.12`).
+    driver: String,
+    /// The garage it goes in (for a truck's driver, the truck's garage when it was asked for).
+    garage: String,
+    /// The truck it drives, when it was added from a truck's panel: it takes the slot beside that
+    /// truck, wherever the truck is by then. `None`: the garage's first free slot.
+    truck: Option<String>,
+}
+
+impl Hire {
+    fn into_garage((driver, garage): (String, String)) -> Hire {
+        Hire {
+            driver,
+            garage,
+            truck: None,
         }
     }
 }
@@ -1461,8 +1483,29 @@ impl Session {
     /// Adds a driver for hire to a garage when saving (Undo takes it back).
     pub fn hire_driver(&mut self, driver: &str, garage: &str, cx: &mut Context<Self>) {
         self.change(cx, |pending, _| {
-            pending.hired.push((driver.to_string(), garage.to_string()));
+            pending
+                .hired
+                .push(Hire::into_garage((driver.to_string(), garage.to_string())));
         });
+    }
+
+    /// Adds a driver for hire to drive one truck when saving: into the slot beside it (Undo takes
+    /// it back).
+    pub fn hire_driver_for_truck(&mut self, driver: &str, truck: &str, cx: &mut Context<Self>) {
+        let garage = save::garage_of(&self.preview(), truck).unwrap_or_default();
+        self.change(cx, |pending, _| {
+            pending.hired.push(Hire {
+                driver: driver.to_string(),
+                garage,
+                truck: Some(truck.to_string()),
+            });
+        });
+    }
+
+    /// The driver in a truck's garage slot (hired, or the player's own), as the save will be after
+    /// the changes so far.
+    pub fn truck_driver(&self, truck: &str) -> Option<String> {
+        save::truck_driver(&self.preview(), truck)
     }
 
     /// How many drivers Fill the garages would add: one for each free driver slot, as far as the
@@ -1475,10 +1518,16 @@ impl Session {
     /// garages alone), as one change; returns how many were added.
     pub fn fill_garages(&mut self, only: Option<&[String]>, cx: &mut Context<Self>) -> usize {
         let plan = save::fill_plan(&self.preview(), only);
-        if !plan.is_empty() {
-            self.change(cx, |pending, _| pending.hired.extend(plan.iter().cloned()));
+        let count = plan.len();
+        if count > 0 {
+            // `plan` moves into the change: its length is read first.
+            self.change(cx, |pending, _| {
+                pending
+                    .hired
+                    .extend(plan.into_iter().map(Hire::into_garage))
+            });
         }
-        plan.len()
+        count
     }
 
     /// The additions as the list of changes shows them: each with how many times it was asked
@@ -1520,7 +1569,7 @@ impl Session {
     /// The garages that get drivers, in the order first asked, with how many each gets.
     fn hired_by_garage(&self) -> Vec<(String, usize)> {
         let mut garages: Vec<(String, usize)> = Vec::new();
-        for (_, garage) in &self.pending.hired {
+        for Hire { garage, .. } in &self.pending.hired {
             match garages.iter_mut().find(|(id, _)| id == garage) {
                 Some((_, count)) => *count += 1,
                 None => garages.push((garage.clone(), 1)),
@@ -1541,9 +1590,9 @@ impl Session {
             // A driver added since the save was loaded goes back to being for hire: taking the
             // addition back, rather than removing the driver from the save for good.
             if let save::Removal::Driver(id) = &removal
-                && pending.hired.iter().any(|(driver, _)| driver == id)
+                && pending.hired.iter().any(|hire| &hire.driver == id)
             {
-                pending.hired.retain(|(driver, _)| driver != id);
+                pending.hired.retain(|hire| &hire.driver != id);
                 pending.garage_moves.retain(|(moved, _)| moved != id);
                 pending.maxed_drivers.remove(id);
                 return;
@@ -1758,8 +1807,8 @@ impl Session {
             // On disk, or for a driver added since, the garage it was added to.
             let from = save::garage_of(&self.loaded.game, id)
                 .or_else(|| {
-                    let hire = self.pending.hired.iter().find(|(driver, _)| driver == id);
-                    hire.map(|(_, garage)| garage.clone())
+                    let hire = self.pending.hired.iter().find(|hire| &hire.driver == id);
+                    hire.map(|hire| hire.garage.clone())
                 })
                 .unwrap_or_default();
             let to = save::garage_of(&preview, id).unwrap_or_default();
@@ -2662,13 +2711,16 @@ impl Session {
         }
         // Drivers after the trucks, so one added for a new truck takes its slot. One that no
         // longer fits is skipped, like an addition.
-        for (driver, garage) in &self.pending.hired {
-            let _ = save::hire_driver(&mut slot.game, driver, garage);
+        for hire in &self.pending.hired {
+            let _ = match &hire.truck {
+                Some(truck) => save::hire_driver_for_truck(&mut slot.game, &hire.driver, truck),
+                None => save::hire_driver(&mut slot.game, &hire.driver, &hire.garage),
+            };
         }
         // A move asked of a driver added above had no slot to move when the moves ran: now it has.
         // (A move already done is refused as "already there", so nothing moves twice.)
         for (id, garage) in &self.pending.garage_moves {
-            if self.pending.hired.iter().any(|(driver, _)| driver == id) {
+            if self.pending.hired.iter().any(|hire| &hire.driver == id) {
                 let _ = save::move_to_garage(&mut slot.game, id, garage);
             }
         }
@@ -3077,6 +3129,22 @@ mod tests {
             assert_eq!(session.change_count(), 0);
             assert_eq!(session.drivers_for_hire().len(), 2);
         });
+
+        // From a truck's panel: the driver takes the slot beside that truck.
+        cx.update(|cx| assert_eq!(session.read(cx).truck_driver("_nameless.10"), None));
+        session.update(cx, |session, cx| {
+            session.hire_driver_for_truck("driver.8", "_nameless.10", cx)
+        });
+        cx.update(|cx| {
+            let session = session.read(cx);
+            assert_eq!(
+                session.truck_driver("_nameless.10").as_deref(),
+                Some("driver.8")
+            );
+            assert_eq!(session.change_count(), 1);
+        });
+        session.update(cx, |session, cx| session.undo(cx));
+        cx.update(|cx| assert_eq!(session.read(cx).truck_driver("_nameless.10"), None));
     }
 
     #[gpui_kit::test]
