@@ -49,19 +49,22 @@ if command -v Xvfb >/dev/null; then
         number=$((number + 1))
     done
     display=":$number"
-    Xvfb "$display" -screen 0 1300x820x24 -fbdir "$talk" -nolisten tcp >"$talk/xvfb.txt" 2>&1 &
+    # Two screens: the pointer starts on the first, a tiny one, so nothing in the app shows as
+    # hovered; the app opens on the second (`$display.1`). No pointer is drawn either way.
+    Xvfb "$display" -screen 0 64x64x24 -screen 1 1300x820x24 -nocursor -fbdir "$talk" \
+        -nolisten tcp >"$talk/xvfb.txt" 2>&1 &
     xvfb=$!
-    for _ in $(seq 50); do [ -s "$talk/Xvfb_screen0" ] && break; sleep 0.1; done
-    if [ ! -s "$talk/Xvfb_screen0" ] || ! kill -0 "$xvfb" 2>/dev/null; then
+    for _ in $(seq 50); do [ -s "$talk/Xvfb_screen1" ] && break; sleep 0.1; done
+    if [ ! -s "$talk/Xvfb_screen1" ] || ! kill -0 "$xvfb" 2>/dev/null; then
         echo "Xvfb didn't start. Its output:" >&2
         cat "$talk/xvfb.txt" >&2
         exit 1
     fi
     # With no window manager the window has no frame: a picture is the window, found on the screen.
-    (cd "$repo" && env -u WAYLAND_DISPLAY DISPLAY="$display" TSE_SLOT="$slot" TSE_WINDOW=1238x758 \
+    (cd "$repo" && env -u WAYLAND_DISPLAY DISPLAY="$display.1" TSE_SLOT="$slot" TSE_WINDOW=1238x758 \
         TSE_SCRIPT="$steps" TSE_SHOT_DIR="$talk" "$@" ./target/debug/truck-save-editor \
         >"$talk/log.txt" 2>&1 &)
-    take() { python3 -I "$repo/scripts/xwd-to-png.py" "$talk/Xvfb_screen0" "$1" window; }
+    take() { python3 -I "$repo/scripts/xwd-to-png.py" "$talk/Xvfb_screen1" "$1" window; }
 else
     echo "Xvfb isn't installed, so the app opens under WSLg (sudo apt install xvfb keeps it off the desktop)." >&2
     xvfb=""

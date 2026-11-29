@@ -118,6 +118,8 @@ pages="overview statistics wrapped coach-career fleet world-map gallery"
             echo "page $page"
             # World map draws its tiles in the background.
             if [ "$page" = world-map ]; then echo "wait 2500"; fi
+            # Statistics loads its cargo icons as rows show.
+            if [ "$page" = statistics ]; then echo "wait 1500"; fi
             # Wrapped works out its trips and draws its cover in the background.
             if [ "$page" = wrapped ]; then echo "wait 4000"; fi
             echo "shot screenshots/$page-$theme"
@@ -149,6 +151,17 @@ pages="overview statistics wrapped coach-career fleet world-map gallery"
         echo "run Make a job"
         echo "wait 10000"
         echo "shot $notes/make-a-job"
+        echo "close"
+        # Adding drivers: the panel to pick one, and a garage's panel with its Add and Fill.
+        echo "page drivers"
+        echo "run Add a driver…"
+        echo "wait 500"
+        echo "shot $notes/add-driver"
+        echo "close"
+        echo "page garages"
+        echo "open garage"
+        echo "wait 800"
+        echo "shot $notes/garage"
         echo "close"
     fi
     # The save dialog last, with a few changes to show (nothing is written: it's only opened).
@@ -182,6 +195,21 @@ if [ -n "$ats" ]; then profile_dirs="$profile_dirs:$ats_profiles"; fi
 } >"$work/start-script.txt"
 "$repo/scripts/drive.sh" "$slot" "$work/start-script.txt" "$repo/docs" \
     TSE_PAGE=overview TSE_THEME=light TSE_PROFILE_DIRS="$profile_dirs" TSE_PROFILE_DIRS_ONLY=1
+
+# Live's settings menu, over an invented drive (no game), with settings of its own (a scratch
+# config folder: the default ones, not the developer's).
+if [ -n "$version" ]; then
+    {
+        echo "page live"
+        echo "wait 3000"
+        echo "run Live settings"
+        echo "wait 500"
+        echo "shot release-notes/$version/live-settings"
+    } >"$work/live-script.txt"
+    mkdir -p "$work/config"
+    "$repo/scripts/drive.sh" "$slot" "$work/live-script.txt" "$repo/docs" \
+        TSE_PAGE=live TSE_THEME=dark TSE_LIVE_FAKE=drive XDG_CONFIG_HOME="$work/config"
+fi
 
 # ATS: a few release pictures of a demo ATS profile.
 if [ -n "$ats" ] && [ -n "$version" ]; then
