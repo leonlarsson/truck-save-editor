@@ -763,3 +763,11 @@ The running game's truck now glides between the positions the game sends (ten a 
 
 **Why:** the owner's call: none of the tilted looks tried (thin lines, wide bands, bands with an edge) was good enough, and a known-good map with a small diff is worth more than a nearly right tilt. A tilt can come back later as its own piece of work, starting from the variants tried here.
 
+## 2026-11-29: The app is driven on an unseen screen
+
+**Decided:** `scripts/drive.sh` (and so `scripts/screenshots.sh`) runs the dev build on Xvfb, a virtual X screen nobody sees, when it's installed: the app connects to it over X11 (GPUI's Linux build has both X11 and Wayland; it uses X11 when `WAYLAND_DISPLAY` is unset), draws with the software Vulkan driver it already used under WSLg, and Xvfb keeps its screen in a file (`-fbdir`, XWD) that `scripts/xwd-to-png.py` turns into the picture (plain Python, no modules). Pictures are the same 1238 × 758 as before. Without Xvfb it falls back to WSLg, as before, and says so.
+
+**Why:** the owner's ask: under WSLg the app's window opened on their desktop and moved their windows about while they worked.
+
+**Considered:** having the app capture itself (GPUI can't read its window back, and it would need code in the app); a headless Wayland compositor (weston, also an install, with more parts); keeping WSLg with the window moved off-screen (WSLg doesn't draw what's off every screen, so there's nothing to capture).
+
