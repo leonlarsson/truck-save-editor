@@ -110,6 +110,10 @@ const LINES_UNTIL: f32 = 12.0;
 /// How many pixels a piece of a road spans at most when drawn as a line (curves are drawn as
 /// short straight pieces).
 const TURNED_PIECE: f32 = 6.0;
+/// The most points one drawn shape is given. GPUI numbers a shape's corners in 16 bits (65,535
+/// at most) and a line makes a few corners for each point; a shape over that fails to build and
+/// draws nothing, so many lines (a large window's roads, a long trail) go into several shapes.
+const POINTS_PER_SHAPE: usize = 8_000;
 
 /// What the map shows: the point in the middle (in the game's metres, `x` east and `z` south)
 /// and how many metres one screen pixel covers.
@@ -1314,6 +1318,53 @@ fn road_lines(
     (drawn, dots)
 }
 
+/// Runs of points shared out into shapes of at most `POINTS_PER_SHAPE` points each, a run longer
+/// than that cut into pieces that share their ends (so the line has no gap).
+fn into_shapes(runs: &[Vec<Point<Pixels>>]) -> Vec<Vec<&[Point<Pixels>]>> {
+    let mut shapes: Vec<Vec<&[Point<Pixels>]>> = Vec::new();
+    let mut shape: Vec<&[Point<Pixels>]> = Vec::new();
+    let mut points_in_shape = 0;
+    for run in runs.iter().filter(|run| run.len() >= 2) {
+        let mut start = 0;
+        while start + 1 < run.len() {
+            let end = (start + POINTS_PER_SHAPE).min(run.len());
+            let piece = &run[start..end];
+            if points_in_shape + piece.len() > POINTS_PER_SHAPE && !shape.is_empty() {
+                shapes.push(std::mem::take(&mut shape));
+                points_in_shape = 0;
+            }
+            shape.push(piece);
+            points_in_shape += piece.len();
+            // The next piece starts where this one ended.
+            start = end - 1;
+        }
+    }
+    if !shape.is_empty() {
+        shapes.push(shape);
+    }
+    shapes
+}
+
+/// Draws runs of points as lines of one width and colour, in as many shapes as they need.
+fn paint_lines(window: &mut Window, runs: &[Vec<Point<Pixels>>], width: Pixels, colour: Hsla) {
+    for pieces in into_shapes(runs) {
+        let mut shape = gpui_kit::PathBuilder::stroke(width);
+        for piece in pieces {
+            let mut points = piece.iter();
+            let Some(first) = points.next() else {
+                continue;
+            };
+            shape.move_to(*first);
+            for at in points {
+                shape.line_to(*at);
+            }
+        }
+        if let Ok(shape) = shape.build() {
+            window.paint_path(shape, colour);
+        }
+    }
+}
+
 /// A colour of one of the game's map icons (a channel's, as its material sets it).
 fn game_colour(cx: &App, icon: &str, channel: usize) -> Option<Hsla> {
     let icon = game_data::map_icon(cx, icon)?;
@@ -1924,20 +1975,7 @@ impl Render for MapView {
             move |bounds, _, window, _| {
                 // Close in, or turned, the roads as lines: not driven first, the driven on top.
                 for (colour, runs) in &road_lines {
-                    let mut shape = gpui_kit::PathBuilder::stroke(px(line_width));
-                    for run in runs {
-                        let mut points = run.iter();
-                        let Some(first) = points.next() else {
-                            continue;
-                        };
-                        shape.move_to(*first);
-                        for at in points {
-                            shape.line_to(*at);
-                        }
-                    }
-                    if let Ok(shape) = shape.build() {
-                        window.paint_path(shape, *colour);
-                    }
+                    paint_lines(window, runs, px(line_width), *colour);
                 }
                 for (colour, at) in &road_dots {
                     window.paint_quad(quad(
@@ -1988,20 +2026,12 @@ impl Render for MapView {
                     ));
                 }
                 // Where the running game's truck has been: a line behind it.
-                for run in &trail_runs {
-                    let mut points = run.iter();
-                    let Some(first) = points.next() else {
-                        continue;
-                    };
-                    let mut line = gpui_kit::PathBuilder::stroke(px(TRAIL_WIDTH));
-                    line.move_to(*first);
-                    for at in points {
-                        line.line_to(*at);
-                    }
-                    if let Ok(line) = line.build() {
-                        window.paint_path(line, live_marker.0.opacity(0.7));
-                    }
-                }
+                paint_lines(
+                    window,
+                    &trail_runs,
+                    px(TRAIL_WIDTH),
+                    live_marker.0.opacity(0.7),
+                );
                 // The job's destination: a flag on a pole, standing on the city.
                 if let Some(foot) = destination_at {
                     let pole = Bounds::new(
@@ -2352,6 +2382,40 @@ mod tests {
             assert!(f32::from(turned.x - flat.x).abs() < 0.01);
             assert!(f32::from(turned.y - flat.y).abs() < 0.01);
         }
+    }
+
+    #[test]
+    fn shares_long_lines_out_into_shapes_under_the_limit() {
+        let p = |i: usize| point(px(i as f32), px(0.0));
+        // One run three and a half shapes long, and a few short ones.
+        let long: Vec<Point<Pixels>> = (0..POINTS_PER_SHAPE * 7 / 2).map(p).collect();
+        let short: Vec<Vec<Point<Pixels>>> = (0..5).map(|i| vec![p(i), p(i + 1)]).collect();
+        let mut runs = vec![long.clone()];
+        runs.extend(short);
+        let shapes = into_shapes(&runs);
+        // No shape over the limit, and nothing lost.
+        assert!(shapes.len() >= 4);
+        for shape in &shapes {
+            assert!(shape.iter().map(|piece| piece.len()).sum::<usize>() <= POINTS_PER_SHAPE);
+        }
+        // The long run's pieces join up: each starts where the one before ended, and together
+        // they reach from its first point to its last.
+        let pieces: Vec<&[Point<Pixels>]> = shapes.iter().flatten().copied().collect();
+        let long_pieces = &pieces[..pieces.len() - 5];
+        assert_eq!(
+            long_pieces.first().and_then(|piece| piece.first()),
+            long.first()
+        );
+        assert_eq!(
+            long_pieces.last().and_then(|piece| piece.last()),
+            long.last()
+        );
+        for pair in long_pieces.windows(2) {
+            assert_eq!(pair[0].last(), pair[1].first());
+        }
+        // A run of one point draws nothing, and nothing makes no shapes.
+        assert!(into_shapes(&[vec![p(0)]]).is_empty());
+        assert!(into_shapes(&[]).is_empty());
     }
 
     #[test]
