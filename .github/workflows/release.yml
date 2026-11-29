@@ -3,6 +3,10 @@
 #
 # Run it by hand (Actions → Release → Run workflow) for a rehearsal: the same build, package and
 # notes, kept as a workflow artifact, with no release and no attestation.
+#
+# It runs no tests: CI does, on the same commit, and the draft waits until CI has passed there
+# (the `ci` job). The build starts from CI's compiled dependencies (a cache CI writes from main and
+# this only reads), so a release takes minutes.
 name: Release
 
 on:
@@ -14,6 +18,38 @@ permissions:
   contents: read
 
 jobs:
+  ci:
+    # The commit being released has passed CI (pushed to main, built and tested on Linux and
+    # Windows): waits for CI's run on it when it's still going, and fails when there's none or it
+    # failed. Runs beside the build, so it costs no time.
+    name: CI passed on this commit
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Wait for CI on ${{ github.sha }}
+        run: |
+          run=""
+          # CI starts within seconds of a push; a tag pushed right after its commit can get here
+          # first, so give it a few minutes to show up.
+          for _ in $(seq 30); do
+            run="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event push \
+              --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -z "$run" ]; then
+            echo "::error::CI hasn't run on $GITHUB_SHA. Push the commit to main and let CI pass before tagging it (docs/releasing.md)."
+            exit 1
+          fi
+          gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30 >/dev/null || {
+            echo "::error::CI failed on $GITHUB_SHA: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+            exit 1
+          }
+          echo "CI passed: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+
   build:
     # GPUI compiles its DirectX shaders with the Windows SDK, so the app is built on Windows.
     name: Build for Windows
@@ -24,7 +60,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Rust (rust-toolchain.toml)
         run: rustup toolchain install
+      # CI's Windows cache (ci.yml), read and never written: what a release is built from is only
+      # ever compiled by pushes to main.
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows
+          save-if: false
       - name: Version (and that the tag matches it)
         id: version
         shell: pwsh
@@ -36,7 +77,6 @@ jobs:
             exit 1
           }
           "version=$version" >> $env:GITHUB_OUTPUT
-      - run: cargo test --locked -p sii -p save -p hashfs -p gamedata -p live -p app
       # Live's plugin first: the app's build puts it inside the .exe (crates/app/build.rs).
       - run: cargo build --locked -p live-plugin --release
       - run: cargo build --locked -p app --release
@@ -83,7 +123,7 @@ jobs:
 
   draft:
     name: Draft the release
-    needs: build
+    needs: [ci, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write # the draft release

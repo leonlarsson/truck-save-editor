@@ -771,3 +771,13 @@ The running game's truck now glides between the positions the game sends (ten a 
 
 **Considered:** having the app capture itself (GPUI can't read its window back, and it would need code in the app); a headless Wayland compositor (weston, also an install, with more parts); keeping WSLg with the window moved off-screen (WSLg doesn't draw what's off every screen, so there's nothing to capture).
 
+## 2026-11-29: Releases build from CI's cache and wait for CI instead of testing
+
+**Decided:** the release workflow no longer runs the tests. A `ci` job beside the build waits for CI's run on the tagged commit (pushed to `main`) and fails when there is none or it failed; the draft (and its attestation) needs it. CI's Windows job and the release build share one rust-cache (`shared-key: windows`): CI writes it, and only from pushes to `main`; the release only reads it. CI's Linux job now tests and lints `hashfs`, `gamedata` and `wrapped` too, which only the release run had tested.
+
+**Why:** the owner's ask: the 0.7.0 run took well over ten minutes. The app pulls in 575 crates (nearly all through GPUI), and the release compiled them all twice (the test build and the release build), from a cache of its own that had gone stale, on a Windows runner; CI had already tested the same commit minutes before.
+
+**Security:** what a release is built from is only ever compiled by this repository's own workflows on `main`, which only the owner pushes to: a pull request's runs can't write a cache that `main` or a tag reads (GitHub keeps them to the pull request), and the release never writes one. The attestation still names the workflow and commit.
+
+**Considered:** no cache for releases (the safest, but every release compiles 575 crates); keeping the tests in the release (they repeat CI's on the same commit, and the `ci` job keeps the guarantee).
+
