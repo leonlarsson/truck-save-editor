@@ -1,6 +1,7 @@
 //! How numbers are shown and read back. One place, so every screen writes them the same way, in
 //! the way the app's language writes them (`2,480,350` in English, `2 480 350` in Swedish).
 
+#[cfg(not(test))]
 use std::sync::atomic::{AtomicU8, Ordering};
 
 /// How a language writes numbers.
@@ -27,10 +28,21 @@ impl NumberStyle {
 /// The style in use, for the whole app (set with the language; see `i18n::set_language`). An
 /// atomic rather than passing it everywhere: numbers are formatted in many places that have no
 /// app context at hand, and it changes only when the language does.
+#[cfg(not(test))]
 static STYLE: AtomicU8 = AtomicU8::new(0);
 
+// Tests: one style for each thread. Tests run side by side, each on a thread of its own, and one
+// that goes through every language would otherwise change the numbers another test is reading.
+#[cfg(test)]
+thread_local! {
+    static STYLE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+
 pub fn set_style(style: NumberStyle) {
+    #[cfg(not(test))]
     STYLE.store(style as u8, Ordering::Relaxed);
+    #[cfg(test)]
+    STYLE.with(|current| current.set(style as u8));
 }
 
 /// The number style in use: the app's language's.
@@ -49,7 +61,11 @@ pub fn decimal_in(value: f64, places: usize, style: NumberStyle) -> String {
 }
 
 fn style() -> NumberStyle {
-    match STYLE.load(Ordering::Relaxed) {
+    #[cfg(not(test))]
+    let code = STYLE.load(Ordering::Relaxed);
+    #[cfg(test)]
+    let code = STYLE.with(std::cell::Cell::get);
+    match code {
         1 => NumberStyle::Space,
         2 => NumberStyle::Dot,
         _ => NumberStyle::Comma,

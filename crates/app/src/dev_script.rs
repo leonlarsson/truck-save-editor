@@ -8,7 +8,6 @@
 //! run Visit every city    a palette command, by its label as the palette shows it
 //! open truck              open the first truck's panel (or `trailer`, `coach`; `garage`: one with a free driver slot; `truck-fill`: Fill with trucks for it)
 //! pick 3                  tick the first three rows' checkboxes (on Cities or Gallery)
-//! tilt 90                 Live's map tilted that far, in percent of the most (`on`: 90, `off`: 0), as its slider does (kept in the settings)
 //! zoom out 3              Live's map three steps out (or `in`)
 //! close                   close the open panel or dialog
 //! wait 1500               wait that many milliseconds (World map draws its tiles meanwhile)
@@ -42,8 +41,6 @@ pub enum Step {
     OpenTruckFill,
     /// Picks the first rows of the page's table, as ticking their checkboxes would.
     Pick(usize),
-    /// Tilts Live's map, in percent of the most.
-    Tilt(f32),
     /// Zooms Live's map in (`true`) or out, this many steps.
     Zoom(bool, u32),
     Close,
@@ -81,11 +78,6 @@ pub fn parse(text: &str) -> Vec<Step> {
                     _ => None,
                 }
             }
-            "tilt" => match rest {
-                "on" => Some(Step::Tilt(90.0)),
-                "off" => Some(Step::Tilt(0.0)),
-                percent => percent.parse().ok().map(Step::Tilt),
-            },
             "close" => Some(Step::Close),
             "wait" => rest.parse().ok().map(Step::Wait),
             "open" => match rest {
@@ -224,7 +216,6 @@ pub fn act(
             }
         }
         Step::Pick(count) => workspace.dev_pick(count, cx),
-        Step::Tilt(percent) => workspace.dev_tilt(percent / 100.0, window, cx),
         Step::Zoom(is_in, times) => workspace.dev_zoom(is_in, times, cx),
         Step::Close => {
             window.close_dialog(cx);

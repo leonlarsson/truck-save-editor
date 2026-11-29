@@ -749,3 +749,17 @@ The running game's truck now glides between the positions the game sends (ten a 
 
 **Why:** the owner's ask: how far the map leans is a matter of taste, and the camera already draws every angle in between (its tilt moves through them).
 
+## 2026-11-29: Live's map back to its first shape, with only what earned its place
+
+**Decided:** the map view went back to how it was before 2026-11-28, and only these came back on top, each in its simplest form: the Tilt slider and North up (one camera, which at no lean and no turn draws exactly as the flat map does), closer zoom while leaning or turning, the glide between the game's positions, the panel and layer switches, names and markers ending where roads fade, and the softer gold for driven roads in the dark theme. Roads through the camera are lines as thin as the flat map's, only thinning with distance, so a leaning map reads as the map seen at an angle. The vehicle is always in the middle. The trail draws only the part in view, and only as many of its points as the zoom can show, so a long session doesn't slow every frame. Tests keep the number style per thread, so a test going through every language no longer changes the numbers another test reads. This replaces Centred on you, the wide rounded roads, and the clipping of lines, from the entries above.
+
+**Why:** the owner's call after trying it: the map had strayed from what already looked good (the roads read as tubes), and the code had grown by a second way of drawing roads. What stays is what was liked.
+
+**Considered:** keeping the wide roads for close zoom (they are what read as tubes); Centred on you as a setting (the owner prefers the middle, so it's one setting fewer).
+
+## 2026-11-29: Live's map reverted; only its settings menu stays
+
+**Decided:** the map view, the Live page, the settings and the wording went back exactly to how they were before 2026-11-28, and two things came back on top: Live's settings menu (the gear beside Plugin, and Live settings in the palette) with a box for each panel and each thing on the map (Vehicle wear and Where you last saved hidden at first), and North up (off: while following, the map turns as the vehicle drives, and it zooms no farther out than 12 m a pixel). Every map now draws its roads as smooth lines whenever it's zoomed in to 12 m a pixel or closer (and always while turned, since tiles are laid north up), as wide on screen at every zoom; tiles stay for farther out, where lines would mean most of the map's roads on every frame, and for Roads as dots. Tiles are drawn for fixed zoom levels and scaled between them, so close in their roads showed jagged and thinner or thicker than the lines of the turned map beside them. This replaces every entry about the tilt, the slider, Centred on you, closer zoom, the glide and the softer gold from 2026-11-28 and 2026-11-29. Kept from that work as well: grey off-switches in the theme, the number style kept per thread in tests, the fake drive along real roads for development (`TSE_LIVE_FAKE=drive`), the `zoom` script step, and new positions picked up within 15 ms.
+
+**Why:** the owner's call: none of the tilted looks tried (thin lines, wide bands, bands with an edge) was good enough, and a known-good map with a small diff is worth more than a nearly right tilt. A tilt can come back later as its own piece of work, starting from the variants tried here.
+
