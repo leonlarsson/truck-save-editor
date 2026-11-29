@@ -7,7 +7,7 @@ A save editor for **Euro Truck Simulator 2** and **American Truck Simulator**: f
   <img alt="The editor's Overview: money, experience shown as levels with the game's rank names, and skills" src="docs/screenshots/overview-light.png">
 </picture>
 
-> **Early version.** Most features have been checked in the game (on a Steam Cloud profile, in the current game version); every save is backed up before it's written, and a backup is one click to restore. Both games are supported, each with its own data (ATS's map, cities, cargo, miles and dollars).
+> Every save is backed up before it's written, and a backup is one click to restore. Both games are supported, each with its own data (ATS's map, cities, cargo, miles and dollars), and the editor is checked in the game on its current version.
 
 ## Download
 
