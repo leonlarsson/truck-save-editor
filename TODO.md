@@ -24,7 +24,6 @@ Agreed work, in order. Each step should end with something the owner can see or 
 - [x] In game (2026-11-22): fuel over 100 % (150 % gave about 1.5 tanks of range); removing the side (engine) badge.
 - [x] In game (2026-11-22): coloured plates (as Belgian plates), front and back, and plate text; the truck carrying the World of Trucks plate always gets that plate back on load, so its plate fields are off with the reason.
 - [ ] In game: trailer cargo weight (only shows while the trailer is on a job) and empty weight; whether a coloured plate can keep its own country.
-- [ ] A picker for each badge spot (front `f_badge`, sides `badge`, chassis logo `f_chs_logo`, others) from the game's own accessories, with "none" where the game has one, instead of only removing the side badge.
 - [x] In game (2026-11-22): backing up a profile, a copied profile in the game's list (no World of Trucks link, as meant), copied settings (an option changed in the copy went back), the developer console.
 - [ ] In game: a renamed profile, 128-truck convoys.
 - [x] Engines and transmissions from the game's data for a truck's model (2026-11-22; works in game).
@@ -162,9 +161,8 @@ Agreed work, in order. Each step should end with something the owner can see or 
   - [ ] In game (owner): an added driver's earnings after its first delivery.
   - [ ] Remove deletes a hired driver from the save for good (one fewer to ever hire). The game seems to put a dismissed driver back with those for hire (`state` with its top bit set, hometown kept): do the same? (owner's call)
   - [x] A truck's panel shows its driver (their panel opens from there), or Add a driver: the most skilled still for hire, into the slot beside that truck, wherever it is when saving (2026-11-29).
-- [ ] Game settings: traffic density (`g_traffic`) and parking double trailers, beside the console and convoys.
 - [ ] Ideas (owner's call): a profile out as a ZIP and in again (without its World of Trucks login); Statistics and the delivery log exported as CSV.
-- [ ] Cars: the player's car (`player.cars`, ATS's Road Trip car) in Fleet, with fuel, wear, repairs and plate.
+- [ ] Cars: the player's car (`player.cars`, ATS's Road Trip car) in Fleet, with fuel, wear, repairs and plate. On hold: the owner doesn't have the DLC, so it can't be checked in game.
 - [ ] Create a new save: a fresh career in a new local profile, from the start screen (see "Starting fresh").
 - [ ] Plates: layout and badges (the region's plate, badge images, text placement), from the game's own plate definitions.
 - [ ] Accessories: a vehicle's add-on parts (lights, horns, grilles …), with the game's alternatives for each slot.
@@ -173,7 +171,6 @@ Agreed work, in order. Each step should end with something the owner can see or 
 - [ ] GPS routes: copy a saved route (and the truck's position) between saves.
 - [ ] Restore a damaged save's backup into a new profile; snapshots of the open save to go back to.
 - [ ] Find the game's own versioned backup profiles too.
-- [ ] Updates that download and install themselves (verified), not only a notice.
 - [ ] A log of what the editor did, viewable in the app.
 - [x] French and Spanish (2026-11-28), with the game's own terms.
 
@@ -206,9 +203,9 @@ The running game in the editor (`docs/decisions.md`). Built without the game at 
 A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`docs/decisions.md`). Also from `cargo run --release -p wrapped --example wrapped`.
 
 - [x] The page in the app: the story playing, Previous, Play or Pause, Next, Export as pictures and as a film; its text in every language (2026-11-28).
-- [ ] In the Windows build (owner): Install ffmpeg (winget downloads about 100 MB), then Export film as MP4, WebM and GIF. Neither has been run yet: only the failure without ffmpeg has been seen.
+- [x] In the Windows build (owner, 2026-11-30): Install ffmpeg (winget downloads about 100 MB), then Export film as MP4, WebM and GIF. Neither has been run yet: only the failure without ffmpeg has been seen.
 - [ ] A GIF without ffmpeg, encoded by the editor itself.
-- [ ] In the Windows build (owner): the page at real DPI and speed, Export pictures into a folder, Export film once ffmpeg is installed.
+- [x] In the Windows build (owner, 2026-11-30): the page at real DPI and speed, Export pictures into a folder, Export film once ffmpeg is installed.
 - [ ] A UI integration test for the page (Play, Next, Export disabled without ffmpeg).
 - [x] Previous on the first slide plays it again; a click on the picture goes back or on; the story waits for the map (2026-11-28).
 - [x] No driver class before five deliveries (Rookie until then); counts read right at one ("1 delivery", "1 city") in every language (2026-11-28).
@@ -223,9 +220,19 @@ A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`doc
 - [ ] The check sees text against text and against the slide's edges, not text against the map or the graphics: those are by eye.
 - [ ] A year's story, from totals kept at the year's start.
 
+## Themes (2026-11-30)
+
+- [x] Themes: built-in ones (Light, Dark, Night cab, Old Steam, XP, Retro, Retro light) and your own, every colour, shape and size, gradients and bevels, shared as text; one always or one for each of the system's light and dark (`docs/decisions.md`).
+
+## 1.0.0
+
+- [ ] Retake the README pictures with themes in them (`scripts/screenshots.sh`).
+- [ ] A last look through open issues.
+- [ ] Release notes, then the draft (the owner's "make the draft").
+
 ## Later
 
-- [ ] American Truck Simulator: test on real ATS saves (the code is written for both from the start). Until then, ATS profiles and saves show a warning (2026-11-22). Still ETS2-only: the game's data (city names, ranks, engines, icons, the DLC check), distances in miles, and Settings (the game's folder, whether it's running, its config.cfg).
+- [x] American Truck Simulator: fully supported since 0.4.0, every feature for both games. What follows is how it got there.
   - [x] A first real ATS save (owner, 2026-11-24, a new career; copy in `fixtures/ats/2`) opens and reads; `TSE_GAME=ats` opens it with `TSE_SLOT`.
   - [x] The game's data is read per game, from that game's install (2026-11-24): an ATS save gets ATS's map, cities, dealers, photo album, texts and DLC check; Settings keeps a folder for each game; Game settings acts on the current game. ATS's place names come from its definitions (its texts don't translate them).
   - [x] Coach career only for a game with coaches (`Game::has_coaches`): ATS saves carry empty coach fields.
