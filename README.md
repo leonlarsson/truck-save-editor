@@ -161,15 +161,22 @@ A page of its own, for saves with a coach career:
 - Undo and redo for every change (Ctrl+Z, Ctrl+Shift+Z), Discard to start over.
 - Everything the save doesn't need changed stays exactly as it was, so it keeps working when the game updates.
 
+### Themes
+
+- Light, Dark, Night cab, Old Steam, XP, Retro and Retro light, or one theme for when Windows is light and another for when it's dark. Pick one in Settings or from the button at the foot of the sidebar.
+- **Make your own**: change any of the editor's colours, its corners and size, shadows, gradients and raised buttons. Changing a built-in theme makes a copy that's yours to name.
+- **Share them** as one line of text: Copy theme, and Paste theme on one someone shared.
+
+  <img alt="The theme panel over Night cab: its corners, size, shadows and bevels, then every colour" src="docs/screenshots/themes.png">
+
 ### The app
 
 - In English, French, German, Polish, Spanish and Swedish, with the game's own names (cities, cargo, ranks) in the same language.
-- Light and dark, or the system's.
 - A **command palette** (Ctrl+K) for every page and bulk action, and the whole app usable from the keyboard: the palette for pages, Ctrl+, for Settings, Ctrl+S to review and save, Enter to open a row.
 - Uses the game's own data from your install: level tables, rank names, skill limits, city names, icons, truck parts and the map, so it stays right when the game changes.
 - **Report a problem** opens a GitHub issue filled in with what helps; after a crash, the editor offers to report what happened. Nothing is sent without you posting it.
 - The save's menu at the top of the sidebar: switch to another save, or restore a backup.
-- Settings, the editor's own: the language, light or dark, the backups folder, updates, and resetting them.
+- Settings, the editor's own: the language, the theme, the backups folder, updates, and resetting them (your themes stay unless you say otherwise).
 
 ## Staying compatible
 
