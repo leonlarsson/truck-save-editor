@@ -5,9 +5,7 @@
 //! are in Fleet, beside the trucks and trailers.
 
 use gpui_kit::component::{
-    Disableable as _, Sizable as _,
-    button::Button,
-    h_flex,
+    Disableable as _, Sizable as _, h_flex,
     table::{DataTable, TableState},
     v_flex,
 };
@@ -267,7 +265,7 @@ impl CoachCareerPage {
             Section::new(t!(cx, "coach-skills"))
                 .description(t!(cx, "coach-skills-description"))
                 .action(
-                    Button::new("max-coach-skills")
+                    crate::ui::button("max-coach-skills")
                         .small()
                         .outline()
                         .label(t!(cx, "skills-max"))
@@ -359,7 +357,7 @@ impl CoachCareerPage {
                     .gap_2()
                     .flex_wrap()
                     .child(
-                        Button::new("perfect-satisfaction")
+                        crate::ui::button("perfect-satisfaction")
                             .small()
                             .outline()
                             .label(t!(cx, "coach-perfect-satisfaction"))
@@ -372,7 +370,7 @@ impl CoachCareerPage {
                             })),
                     )
                     .child(
-                        Button::new("discover-bus-stops")
+                        crate::ui::button("discover-bus-stops")
                             .small()
                             .outline()
                             .label(t!(cx, "coach-discover-stops"))

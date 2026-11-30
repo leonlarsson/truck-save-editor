@@ -8,7 +8,7 @@ use crate::i18n::t;
 
 use gpui_kit::component::{
     Sizable as _,
-    button::{Button, ButtonGroup, ButtonVariants as _},
+    button::{ButtonGroup, ButtonVariants as _},
 };
 use gpui_kit::{App, ElementId, IntoElement, RenderOnce, SharedString, Styled as _, Window, rems};
 
@@ -57,7 +57,7 @@ impl RenderOnce for LevelPicker {
         let value = self.value;
         let max = self.max;
         let segments = (1..=max).map(|level| {
-            let button = Button::new(("level", usize::from(level)))
+            let button = crate::ui::button(("level", usize::from(level)))
                 .label(level.to_string())
                 // Every segment the same width, so meters line up from row to row.
                 .w(rems(1.75))

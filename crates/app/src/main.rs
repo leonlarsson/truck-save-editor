@@ -25,6 +25,7 @@ mod slot_picker;
 #[cfg(test)]
 mod tests;
 mod theme;
+mod themes;
 mod ui;
 mod units;
 mod updates;

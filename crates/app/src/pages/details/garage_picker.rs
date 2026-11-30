@@ -4,7 +4,7 @@
 
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
-    select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
+    select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     v_flex,
 };
 use gpui_kit::{
@@ -146,7 +146,7 @@ impl Render for GaragePicker {
                     .gap_1()
                     .child(
                         div().w(rems(11.)).child(
-                            Select::new(&self.select)
+                            crate::ui::select(&self.select)
                                 .small()
                                 // Shown while a search hides the current garage from the list.
                                 .placeholder(current_city)

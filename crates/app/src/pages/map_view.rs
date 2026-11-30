@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
-    button::{Button, ButtonGroup, ButtonVariants as _},
+    button::{ButtonGroup, ButtonVariants as _},
     h_flex, v_flex,
 };
 use gpui_kit::{
@@ -1622,7 +1622,7 @@ impl Render for MapView {
                     label: SharedString,
                     cx: &mut Context<Self>| {
             let shown = layers.shows(layer);
-            Button::new(id)
+            crate::ui::button(id)
                 .ghost()
                 .xsmall()
                 .tip(if shown {
@@ -1783,18 +1783,18 @@ impl Render for MapView {
                     .outline()
                     .xsmall()
                     .child(
-                        Button::new("zoom-in")
+                        crate::ui::button("zoom-in")
                             .label("+")
                             .tip(t!(cx, "map-view-zoom-in"))
                             .accessibility_label(t!(cx, "map-view-zoom-in")),
                     )
                     .child(
-                        Button::new("zoom-out")
+                        crate::ui::button("zoom-out")
                             .label("−")
                             .tip(t!(cx, "map-view-zoom-out"))
                             .accessibility_label(t!(cx, "map-view-zoom-out")),
                     )
-                    .child(Button::new("zoom-fit").label(t!(cx, "map-view-fit")))
+                    .child(crate::ui::button("zoom-fit").label(t!(cx, "map-view-fit")))
                     .on_click(cx.listener(
                         |this, clicked: &Vec<usize>, _, cx| match clicked.first() {
                             Some(0) => this.zoom(1.0 / STEP, None, cx),

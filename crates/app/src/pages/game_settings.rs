@@ -4,10 +4,8 @@
 //! picked on the start screen), whichever of its saves is open, or none.
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    checkbox::Checkbox,
-    h_flex, v_flex,
+    ActiveTheme as _, Disableable as _, Sizable as _, button::ButtonVariants as _,
+    checkbox::Checkbox, h_flex, v_flex,
 };
 use gpui_kit::{
     AppContext as _, Context, IntoElement, ParentElement as _, PathPromptOptions, Render,
@@ -215,7 +213,7 @@ impl Render for GameSettingsPage {
                                     h_flex()
                                         .gap_2()
                                         .child(
-                                            Button::new("choose-game")
+                                            crate::ui::button("choose-game")
                                                 .small()
                                                 .outline()
                                                 .label(t!(cx, "settings-game-choose"))
@@ -224,7 +222,7 @@ impl Render for GameSettingsPage {
                                                 })),
                                         )
                                         .children(is_picked.then(|| {
-                                            Button::new("find-game")
+                                            crate::ui::button("find-game")
                                                 .small()
                                                 .ghost()
                                                 .label(t!(cx, "settings-game-automatic"))

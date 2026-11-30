@@ -3,10 +3,8 @@
 //! save of the same profile.
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _,
-    button::Button,
-    h_flex,
-    select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
+    ActiveTheme as _, Disableable as _, Sizable as _, h_flex,
+    select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     v_flex,
 };
 use gpui_kit::{
@@ -138,7 +136,7 @@ impl Render for PositionPicker {
                     .gap_2()
                     .flex_wrap()
                     .child(
-                        Button::new("quick-travel")
+                        crate::ui::button("quick-travel")
                             .small()
                             .outline()
                             .label(t!(cx, "player-quick-travel"))
@@ -151,7 +149,7 @@ impl Render for PositionPicker {
                     )
                     .child(
                         div().w(rems(14.)).child(
-                            Select::new(&self.select)
+                            crate::ui::select(&self.select)
                                 .small()
                                 .placeholder(t!(cx, "player-move"))
                                 .disabled(move_problem.is_some() || self.slots.is_empty())

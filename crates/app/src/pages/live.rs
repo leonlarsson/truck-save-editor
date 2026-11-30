@@ -11,7 +11,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _,
-    button::{Button, ButtonGroup, ButtonVariants as _},
+    button::{ButtonGroup, ButtonVariants as _},
     checkbox::Checkbox,
     h_flex,
     popover::Popover,
@@ -383,7 +383,7 @@ impl LivePage {
         Popover::new("plugin-menu")
             .anchor(gpui_kit::Anchor::TopRight)
             .trigger(
-                Button::new("plugin")
+                crate::ui::button("plugin")
                     .small()
                     .outline()
                     .label(t!(cx, "live-plugin")),
@@ -409,7 +409,7 @@ impl LivePage {
                 });
             })
             .trigger(
-                Button::new("live-settings")
+                crate::ui::button("live-settings")
                     .small()
                     .outline()
                     .icon(Icon::new(IconName::Settings))
@@ -497,7 +497,7 @@ impl LivePage {
                 .children(action)
         };
         let add = (!is_added).then(|| {
-            Button::new("add-plugin")
+            crate::ui::button("add-plugin")
                 .primary()
                 .label(t!(cx, "live-plugin-add"))
                 .tip(
@@ -1148,18 +1148,18 @@ impl LivePage {
                         .outline()
                         .small()
                         .child(
-                            Button::new("zoom-in")
+                            crate::ui::button("zoom-in")
                                 .label("+")
                                 .tip(t!(cx, "map-view-zoom-in"))
                                 .accessibility_label(t!(cx, "map-view-zoom-in")),
                         )
                         .child(
-                            Button::new("zoom-out")
+                            crate::ui::button("zoom-out")
                                 .label("−")
                                 .tip(t!(cx, "map-view-zoom-out"))
                                 .accessibility_label(t!(cx, "map-view-zoom-out")),
                         )
-                        .child(Button::new("zoom-fit").label(t!(cx, "map-view-fit")))
+                        .child(crate::ui::button("zoom-fit").label(t!(cx, "map-view-fit")))
                         .on_click(cx.listener(|this, clicked: &Vec<usize>, _, cx| {
                             let clicked = clicked.first().copied();
                             this.map_view.update(cx, |map, cx| match clicked {
@@ -1313,14 +1313,14 @@ fn plugin_panel(info: &PluginInfo, cx: &App) -> impl IntoElement + use<> {
                 .gap_2()
                 .flex_wrap()
                 .children(folder.filter(|folder| folder.is_dir()).map(|folder| {
-                    Button::new("open-plugin-folder")
+                    crate::ui::button("open-plugin-folder")
                         .small()
                         .outline()
                         .label(t!(cx, "live-plugin-open-folder"))
                         .on_click(move |_, _, cx| cx.reveal_path(&folder))
                 }))
                 .children((info.is_older && is_added).then(|| {
-                    Button::new("update-plugin")
+                    crate::ui::button("update-plugin")
                         .small()
                         .primary()
                         .label(t!(cx, "live-plugin-update"))
@@ -1328,7 +1328,7 @@ fn plugin_panel(info: &PluginInfo, cx: &App) -> impl IntoElement + use<> {
                         .on_click(change(true))
                 }))
                 .children(is_added.then(|| {
-                    Button::new("remove-plugin")
+                    crate::ui::button("remove-plugin")
                         .small()
                         .danger()
                         .outline()
@@ -1336,7 +1336,7 @@ fn plugin_panel(info: &PluginInfo, cx: &App) -> impl IntoElement + use<> {
                         .on_click(change(false))
                 }))
                 .children((!is_added).then(|| {
-                    Button::new("add-plugin-menu")
+                    crate::ui::button("add-plugin-menu")
                         .small()
                         .primary()
                         .label(t!(cx, "live-plugin-add"))

@@ -6,7 +6,7 @@
 
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
     h_flex,
     notification::{Notification, NotificationType},
@@ -172,7 +172,7 @@ impl Render for SavedColours {
                 h_flex()
                     .gap_2()
                     .child(
-                        Button::new("copy-colours")
+                        crate::ui::button("copy-colours")
                             .small()
                             .outline()
                             .label(t!(cx, "saved-colours-copy"))
@@ -180,7 +180,7 @@ impl Render for SavedColours {
                             .on_click(cx.listener(|this, _, window, cx| this.copy(window, cx))),
                     )
                     .child(
-                        Button::new("paste-colours")
+                        crate::ui::button("paste-colours")
                             .small()
                             .ghost()
                             .label(t!(cx, "saved-colours-paste"))

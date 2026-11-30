@@ -4,9 +4,9 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     h_flex,
-    select::{SearchableVec, Select, SelectEvent, SelectState},
+    select::{SearchableVec, SelectEvent, SelectState},
     table::{Column, ColumnSort, DataTable, TableDelegate, TableEvent, TableState},
     v_flex,
 };
@@ -189,7 +189,7 @@ impl DriversPage {
             });
         })
         .action(
-            Button::new("picks-max")
+            crate::ui::button("picks-max")
                 .small()
                 .outline()
                 .label(t!(cx, "picks-max"))
@@ -203,14 +203,14 @@ impl DriversPage {
         )
         .action(
             div().w(rems(13.)).child(
-                Select::new(&self.garages)
+                crate::ui::select(&self.garages)
                     .small()
                     .placeholder(t!(cx, "picks-move"))
                     .accessibility_label(t!(cx, "picks-move")),
             ),
         )
         .action(
-            Button::new("picks-remove")
+            crate::ui::button("picks-remove")
                 .small()
                 .outline()
                 .danger()
@@ -275,7 +275,7 @@ impl Render for DriversPage {
                     h_flex()
                         .gap_2()
                         .child(
-                            Button::new("add-driver")
+                            crate::ui::button("add-driver")
                                 .small()
                                 .ghost()
                                 .label(t!(cx, "hire-driver"))
@@ -286,7 +286,7 @@ impl Render for DriversPage {
                         )
                         .child(
                             // Off with the reason when there's no free slot or no driver left.
-                            Button::new("fill-garages")
+                            crate::ui::button("fill-garages")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "hire-fill"))
@@ -304,7 +304,7 @@ impl Render for DriversPage {
                                 })),
                         )
                         .child(
-                            Button::new("max-drivers")
+                            crate::ui::button("max-drivers")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "drivers-max-all"))
@@ -357,7 +357,7 @@ impl Render for DriversPage {
                             crate::ui::EmptyState::new(t!(cx, "drivers-none"))
                                 .description(t!(cx, "drivers-none-body"))
                                 .action(
-                                    Button::new("empty-add-driver")
+                                    crate::ui::button("empty-add-driver")
                                         .small()
                                         .outline()
                                         .label(t!(cx, "hire-driver"))
@@ -700,7 +700,7 @@ impl TableDelegate for DriverTable {
                 .items_center()
                 .justify_end()
                 .child(
-                    Button::new(("details", row_ix))
+                    crate::ui::button(("details", row_ix))
                         .xsmall()
                         .ghost()
                         // Quiet: every row has one, and rows also open by double-click and

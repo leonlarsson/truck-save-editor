@@ -59,8 +59,7 @@ pub fn actions_row(
         return v_flex().child(h_flex().child(action));
     };
     use gpui_kit::component::{
-        Disableable as _, Sizable as _, WindowExt as _,
-        button::{Button, ButtonVariants as _},
+        Disableable as _, Sizable as _, WindowExt as _, button::ButtonVariants as _,
     };
     use save::{Removal, RemoveProblem};
 
@@ -84,7 +83,7 @@ pub fn actions_row(
         .gap_2()
         .child(
             h_flex().gap_2().flex_wrap().child(action).child(
-                Button::new("remove")
+                crate::ui::button("remove")
                     .small()
                     .outline()
                     .danger()

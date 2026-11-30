@@ -15,10 +15,10 @@ use std::time::{Duration, Instant};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     checkbox::Checkbox,
     h_flex,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     menu::{DropdownMenu as _, PopupMenuItem},
     progress::Progress,
     spinner::Spinner,
@@ -76,18 +76,32 @@ const UNSEEN_AFTER: Duration = Duration::from_millis(400);
 const KM_PER_MILE: f64 = 1.609_344;
 const LITRES_PER_GALLON: f64 = 3.785_41;
 
-/// The accents a story can have: the name the settings keep, the name read out for the swatch,
-/// and the colour. All bright enough to point on the dark slides and to carry dark ink on the
-/// slides that are all accent. The first is the usual one.
-const ACCENTS: [(&str, &str, Colour); 7] = [
-    ("amber", "Amber", Colour(246, 182, 42)),
-    ("orange", "Orange", Colour(255, 122, 26)),
-    ("pink", "Pink", Colour(255, 111, 174)),
-    ("violet", "Violet", Colour(167, 139, 250)),
-    ("sky", "Sky blue", Colour(76, 184, 255)),
-    ("mint", "Mint", Colour(61, 220, 151)),
-    ("lime", "Lime", Colour(182, 226, 58)),
+/// The accents a story can have: the name the settings keep, and the colour. All bright enough
+/// to point on the dark slides and to carry dark ink on the slides that are all accent. The first
+/// is the usual one. Each is named in words too (`accent_name`), for whoever can't tell them
+/// apart by colour.
+const ACCENTS: [(&str, Colour); 7] = [
+    ("amber", Colour(246, 182, 42)),
+    ("orange", Colour(255, 122, 26)),
+    ("pink", Colour(255, 111, 174)),
+    ("violet", Colour(167, 139, 250)),
+    ("sky", Colour(76, 184, 255)),
+    ("mint", Colour(61, 220, 151)),
+    ("lime", Colour(182, 226, 58)),
 ];
+
+/// An accent's name, in the app's language, by its name in the settings.
+fn accent_name(code: &str, cx: &App) -> SharedString {
+    match code {
+        "orange" => t!(cx, "wrapped-accent-orange"),
+        "pink" => t!(cx, "wrapped-accent-pink"),
+        "violet" => t!(cx, "wrapped-accent-violet"),
+        "sky" => t!(cx, "wrapped-accent-sky"),
+        "mint" => t!(cx, "wrapped-accent-mint"),
+        "lime" => t!(cx, "wrapped-accent-lime"),
+        _ => t!(cx, "wrapped-accent-amber"),
+    }
+}
 
 /// Development builds only: `TSE_WRAPPED_PAUSED=1` opens the story paused on its cover as it
 /// ends, with the whole map drawn, so a picture of the page is the same every time it's taken
@@ -137,8 +151,8 @@ fn chosen_accent(cx: &App) -> (&'static str, Colour) {
     let name = crate::settings::get(cx).wrapped_accent;
     ACCENTS
         .iter()
-        .find(|(code, _, _)| *code == name)
-        .map_or((ACCENTS[0].0, ACCENTS[0].2), |(code, _, colour)| {
+        .find(|(code, _)| *code == name)
+        .map_or((ACCENTS[0].0, ACCENTS[0].1), |(code, colour)| {
             (*code, *colour)
         })
 }
@@ -921,7 +935,7 @@ impl WrappedPage {
                 h_flex()
                     .gap_2()
                     .child(
-                        Button::new("wrapped-previous")
+                        crate::ui::button("wrapped-previous")
                             .icon(Icon::new(IconName::ChevronLeft))
                             .tip(t!(cx, "wrapped-previous"))
                             .accessibility_label(t!(cx, "wrapped-previous"))
@@ -929,7 +943,7 @@ impl WrappedPage {
                             .on_click(cx.listener(|this, _, _, cx| this.show_previous(cx))),
                     )
                     .child(
-                        Button::new("wrapped-play")
+                        crate::ui::button("wrapped-play")
                             .icon(Icon::new(if is_playing {
                                 IconName::Pause
                             } else {
@@ -944,7 +958,7 @@ impl WrappedPage {
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_playing(cx))),
                     )
                     .child(
-                        Button::new("wrapped-next")
+                        crate::ui::button("wrapped-next")
                             .icon(Icon::new(IconName::ChevronRight))
                             .tip(t!(cx, "wrapped-next"))
                             .accessibility_label(t!(cx, "wrapped-next"))
@@ -954,7 +968,7 @@ impl WrappedPage {
                     .child(div().flex_1())
                     // What the cover's trips are, for whoever wonders: not worth the page's room.
                     .child(
-                        Button::new("wrapped-about-trips")
+                        crate::ui::button("wrapped-about-trips")
                             .ghost()
                             .icon(Icon::new(IconName::Info))
                             .tip(t!(cx, "wrapped-note"))
@@ -984,25 +998,28 @@ impl WrappedPage {
         let settings = crate::settings::get(cx);
         let chosen = chosen_accent(cx).0;
         let is_as_first = story_settings_are_as_first(&settings);
-        let swatches = ACCENTS.iter().map(|(code, name, colour)| {
+        let swatches = ACCENTS.iter().map(|(code, colour)| {
             let code = *code;
             // The swatch's colour is the data it shows, not a colour of the interface.
             let shown = gpui_kit::rgb(
                 (u32::from(colour.0) << 16) | (u32::from(colour.1) << 8) | u32::from(colour.2),
             );
-            Button::new(SharedString::from(format!("wrapped-accent-{code}")))
+            crate::ui::button(SharedString::from(format!("wrapped-accent-{code}")))
                 .small()
                 .outline()
                 .selected(code == chosen)
                 .disabled(!is_ready)
-                .accessibility_label(*name)
+                // Named on hover as well as to a screen reader: the colour alone doesn't say which
+                // one it is to everyone.
+                .tip(accent_name(code, cx))
+                .accessibility_label(accent_name(code, cx))
                 .child(div().size_3().rounded_full().bg(shown))
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_accent(code, cx)))
         });
 
         let language = Language::from_code(&settings.wrapped_language);
         let page = cx.entity().downgrade();
-        let language_menu = Button::new("wrapped-language")
+        let language_menu = crate::ui::dropdown_button("wrapped-language")
             .small()
             .outline()
             .label(match language {
@@ -1121,7 +1138,7 @@ impl WrappedPage {
             .child(
                 Self::row(t!(cx, "wrapped-title"), cx).child(
                     div().flex_1().min_w_0().child(
-                        Input::new(&self.title)
+                        crate::ui::input(&self.title)
                             .id("wrapped-title")
                             .small()
                             .cleanable(true)
@@ -1135,7 +1152,7 @@ impl WrappedPage {
             .child(
                 // Under the controls it resets, in their column.
                 Self::row(SharedString::default(), cx).child(
-                    Button::new("wrapped-reset")
+                    crate::ui::button("wrapped-reset")
                         .small()
                         .outline()
                         .label(t!(cx, "wrapped-reset"))
@@ -1151,7 +1168,7 @@ impl WrappedPage {
         let is_ready = self.slide_count() > 0 && self.export.is_none();
         let has_ffmpeg = self.ffmpeg.is_some();
         let page = cx.entity().downgrade();
-        let film = Button::new("wrapped-export-film")
+        let film = crate::ui::button("wrapped-export-film")
             .outline()
             .label(t!(cx, "wrapped-export-film"))
             .tip(t!(cx, "wrapped-export-film-hint"))
@@ -1177,7 +1194,7 @@ impl WrappedPage {
                     .flex_wrap()
                     .gap_2()
                     .child(
-                        Button::new("wrapped-export-picture")
+                        crate::ui::button("wrapped-export-picture")
                             .outline()
                             .label(t!(cx, "wrapped-export-picture"))
                             .tip(t!(cx, "wrapped-export-picture-hint"))
@@ -1185,7 +1202,7 @@ impl WrappedPage {
                             .on_click(cx.listener(|this, _, _, cx| this.export_picture(cx))),
                     )
                     .child(
-                        Button::new("wrapped-export-pictures")
+                        crate::ui::button("wrapped-export-pictures")
                             .outline()
                             .label(t!(cx, "wrapped-export-pictures"))
                             .tip(t!(cx, "wrapped-export-pictures-hint"))
@@ -1229,7 +1246,7 @@ impl WrappedPage {
                     )
                     .when(CAN_INSTALL_FFMPEG, |this| {
                         this.child(
-                            Button::new("wrapped-ffmpeg-install")
+                            crate::ui::button("wrapped-ffmpeg-install")
                                 .small()
                                 .label(t!(cx, "wrapped-ffmpeg-install"))
                                 .tip(t!(cx, "wrapped-ffmpeg-install-hint"))
@@ -1301,7 +1318,7 @@ impl WrappedPage {
                                     )),
                             )
                             .child(
-                                Button::new("wrapped-export-cancel")
+                                crate::ui::button("wrapped-export-cancel")
                                     .small()
                                     .ghost()
                                     .label(t!(cx, "cancel"))
@@ -1352,7 +1369,7 @@ impl WrappedPage {
                 Shown::File(_) => t!(cx, "backup-show"),
                 Shown::Folder(_) => t!(cx, "start-folder-show"),
             };
-            Button::new("wrapped-show-export")
+            crate::ui::button("wrapped-show-export")
                 .xsmall()
                 .ghost()
                 .icon(Icon::new(IconName::FolderOpen))

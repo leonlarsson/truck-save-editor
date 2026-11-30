@@ -8,7 +8,7 @@ use std::sync::Arc;
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
     color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
-    select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
+    select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     v_flex,
 };
 use gpui_kit::{
@@ -318,7 +318,7 @@ impl Render for PaintEditor {
             .child(fact(
                 t!(cx, "paint-job"),
                 div().w(rems(15.)).child(
-                    Select::new(&self.job)
+                    crate::ui::select(&self.job)
                         .small()
                         .placeholder(placeholder)
                         .disabled(!self.is_filled),

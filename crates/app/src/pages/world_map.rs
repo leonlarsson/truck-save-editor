@@ -4,10 +4,8 @@
 //! the sidebar's Map group, show a city or a viewpoint here (`workspace::show_on_world_map`).
 
 use gpui_kit::component::{
-    Disableable as _, Sizable as _, WindowExt as _,
-    button::Button,
-    h_flex,
-    select::{SearchableVec, Select, SelectEvent, SelectState},
+    Disableable as _, Sizable as _, WindowExt as _, h_flex,
+    select::{SearchableVec, SelectEvent, SelectState},
     v_flex,
 };
 use gpui_kit::{
@@ -158,7 +156,7 @@ impl Render for WorldMapPage {
                             .flex_shrink_0()
                             .gap_2()
                             .child(
-                                Button::new("forget-roads")
+                                crate::ui::button("forget-roads")
                                     .small()
                                     .outline()
                                     .label(t!(cx, "map-forget-roads"))
@@ -174,7 +172,7 @@ impl Render for WorldMapPage {
                                 let roads = game_data::road_ids(cx);
                                 let (_, after) = self.session.read(cx).discovered_roads();
                                 let is_all = roads.as_ref().is_some_and(|ids| after >= ids.len());
-                                Button::new("discover-roads")
+                                crate::ui::button("discover-roads")
                                     .small()
                                     .outline()
                                     .label(t!(cx, "map-discover-roads"))
@@ -199,7 +197,7 @@ impl Render for WorldMapPage {
             )
             .child(
                 div().w(gpui_kit::rems(14.)).child(
-                    Select::new(&self.finder)
+                    crate::ui::select(&self.finder)
                         .small()
                         .icon(gpui_kit::component::Icon::new(
                             gpui_kit::assets::IconName::Search,
@@ -229,10 +227,12 @@ fn confirm_discover_roads(
                 "map-discover-roads-confirm-body",
                 game = crate::labels::current_game_key(cx)
             ))
-            .confirm()
-            // The kit's own Cancel is English; ours follows the app's language.
-            .cancel_text(t!(cx, "cancel"))
-            .ok_text(t!(cx, "map-discover-roads"))
+            // Cancel and the action from the app's own kit, as every dialog's (`ui::confirm_footer`).
+            .footer(crate::ui::confirm_footer(
+                t!(cx, "map-discover-roads"),
+                crate::ui::Tone::Main,
+                cx,
+            ))
             .on_ok(move |_, _, cx| {
                 let ids = ids.clone();
                 session.update(cx, |session, cx| session.discover_roads(ids, cx));

@@ -8,39 +8,20 @@ use gpui_kit::{App, Global};
 
 use crate::APP_NAME;
 use crate::i18n::Language;
-
-/// Light, dark, or whatever the system uses.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Appearance {
-    #[default]
-    System,
-    Light,
-    Dark,
-}
-
-impl Appearance {
-    fn code(self) -> &'static str {
-        match self {
-            Appearance::System => "system",
-            Appearance::Light => "light",
-            Appearance::Dark => "dark",
-        }
-    }
-
-    fn from_code(code: &str) -> Option<Self> {
-        match code {
-            "system" => Some(Appearance::System),
-            "light" => Some(Appearance::Light),
-            "dark" => Some(Appearance::Dark),
-            _ => None,
-        }
-    }
-}
+use crate::themes::{BuiltIn, OwnTheme, ThemeId};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub language: Language,
-    pub appearance: Appearance,
+    /// Whether the theme follows the system's light or dark (`theme_for_light`,
+    /// `theme_for_dark`), or is always `theme`.
+    pub follow_system: bool,
+    pub theme: ThemeId,
+    /// The themes used when following the system: one light, one dark.
+    pub theme_for_light: ThemeId,
+    pub theme_for_dark: ThemeId,
+    /// The player's own themes (`own_theme` lines, and an `own_colour` line for each colour).
+    pub own_themes: Vec<OwnTheme>,
     /// Each game's folder, when the player picked it (otherwise it's found through Steam).
     pub ets2_game_dir: Option<PathBuf>,
     pub ats_game_dir: Option<PathBuf>,
@@ -84,7 +65,11 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language: Language::default(),
-            appearance: Appearance::default(),
+            follow_system: true,
+            theme: ThemeId::BuiltIn(BuiltIn::Light),
+            theme_for_light: ThemeId::BuiltIn(BuiltIn::Light),
+            theme_for_dark: ThemeId::BuiltIn(BuiltIn::Dark),
+            own_themes: Vec::new(),
             ets2_game_dir: None,
             ats_game_dir: None,
             profile_dirs: Vec::new(),
@@ -120,6 +105,9 @@ impl Settings {
     /// Reads `name = value` lines; anything unknown or unreadable keeps its default.
     fn parse(text: &str) -> Self {
         let mut settings = Settings::default();
+        // Own themes' colours, put with their themes once every line is read.
+        let mut own_colours: Vec<(u32, String, String)> = Vec::new();
+        let mut own_shapes: Vec<(u32, String, String)> = Vec::new();
         // Whether the file has the player's own list of what Live hides yet.
         let mut has_live_hidden = false;
         for line in text.lines() {
@@ -133,9 +121,68 @@ impl Settings {
                         settings.language = language;
                     }
                 }
-                "appearance" => {
-                    if let Some(appearance) = Appearance::from_code(value) {
-                        settings.appearance = appearance;
+                // `light` and `dark`: a theme of each, as written before a theme was one of
+                // many (0.7.0).
+                "appearance" => match value {
+                    "system" => settings.follow_system = true,
+                    "theme" => settings.follow_system = false,
+                    "light" | "dark" => {
+                        settings.follow_system = false;
+                        settings.theme = ThemeId::from_code(value).unwrap_or(settings.theme);
+                    }
+                    _ => {}
+                },
+                "theme" => settings.theme = ThemeId::from_code(value).unwrap_or(settings.theme),
+                "theme_for_light" => {
+                    settings.theme_for_light =
+                        ThemeId::from_code(value).unwrap_or(settings.theme_for_light)
+                }
+                "theme_for_dark" => {
+                    settings.theme_for_dark =
+                        ThemeId::from_code(value).unwrap_or(settings.theme_for_dark)
+                }
+                // `own_theme = 3 retro My retro`: its number, what it's made from, its name.
+                "own_theme" => {
+                    let mut parts = value.splitn(3, ' ');
+                    let id = parts.next().and_then(|id| id.parse().ok());
+                    // Acid and Acid light were built in for a while (unreleased): a theme made
+                    // from one is made from Dark or Light now, keeping its own colours.
+                    let based_on = parts.next().and_then(|code| match code {
+                        "acid" => Some(ThemeId::BuiltIn(BuiltIn::Dark)),
+                        "acid-light" => Some(ThemeId::BuiltIn(BuiltIn::Light)),
+                        code => ThemeId::from_code(code),
+                    });
+                    if let (Some(id), Some(ThemeId::BuiltIn(based_on))) = (id, based_on) {
+                        settings.own_themes.push(OwnTheme {
+                            id,
+                            name: parts.next().unwrap_or_default().to_string(),
+                            based_on,
+                            colours: Default::default(),
+                            shape: Default::default(),
+                        });
+                    }
+                }
+                // `own_shape = 3 radius 4`: one part of an own theme's shape.
+                "own_shape" => {
+                    let mut parts = value.splitn(3, ' ');
+                    let id: Option<u32> = parts.next().and_then(|id| id.parse().ok());
+                    if let (Some(id), Some(name), Some(part)) = (id, parts.next(), parts.next()) {
+                        own_shapes.push((id, name.to_string(), part.trim().to_string()));
+                    }
+                }
+                // `own_colour = 3 background #101010`: one colour of an own theme.
+                "own_colour" => {
+                    let mut parts = value.splitn(3, ' ');
+                    let id: Option<u32> = parts.next().and_then(|id| id.parse().ok());
+                    let name = parts.next().unwrap_or_default();
+                    // A colour, or a gradient (`linear-gradient(180deg, #A, #B)`, spaces and all).
+                    let colour = parts
+                        .next()
+                        .and_then(|colour| crate::themes::colour_value(name, colour));
+                    if let (Some(id), Some(colour)) = (id, colour)
+                        && crate::themes::is_known(name)
+                    {
+                        own_colours.push((id, name.to_string(), colour));
                     }
                 }
                 // `game_dir`: ETS2's, as written before ATS had a folder of its own (0.3.0).
@@ -186,7 +233,46 @@ impl Settings {
                 _ => {}
             }
         }
+        for (id, name, colour) in own_colours {
+            if let Some(theme) = settings.own_themes.iter_mut().find(|theme| theme.id == id) {
+                theme.colours.insert(name, colour);
+            }
+        }
+        for (id, name, part) in own_shapes {
+            if let Some(theme) = settings.own_themes.iter_mut().find(|theme| theme.id == id) {
+                theme.shape.read_part(&name, &part);
+            }
+        }
+        settings.drop_missing_themes();
         settings
+    }
+
+    /// The theme `id` points to, when it's there.
+    pub fn own_theme(&self, id: u32) -> Option<&OwnTheme> {
+        self.own_themes.iter().find(|theme| theme.id == id)
+    }
+
+    /// Whether a theme is dark (`None`: it isn't there).
+    pub fn is_dark(&self, theme: ThemeId) -> Option<bool> {
+        match theme {
+            ThemeId::BuiltIn(theme) => Some(theme.is_dark()),
+            ThemeId::Own(id) => self.own_theme(id).map(|theme| theme.based_on.is_dark()),
+        }
+    }
+
+    /// Points every choice of a theme that isn't there (deleted, or a file edited by hand), or
+    /// of the wrong mode for its place, back to the app's own.
+    pub fn drop_missing_themes(&mut self) {
+        let first = Settings::default();
+        if self.is_dark(self.theme).is_none() {
+            self.theme = first.theme;
+        }
+        if self.is_dark(self.theme_for_light) != Some(false) {
+            self.theme_for_light = first.theme_for_light;
+        }
+        if self.is_dark(self.theme_for_dark) != Some(true) {
+            self.theme_for_dark = first.theme_for_dark;
+        }
     }
 
     /// A game's folder, when the player picked it.
@@ -223,15 +309,48 @@ impl Settings {
             .iter()
             .map(|part| format!("live_hide = {part}\n"))
             .collect();
+        let own_themes: String = self
+            .own_themes
+            .iter()
+            .map(|theme| {
+                // One line: a name is one.
+                let name = theme.name.replace(['\n', '\r'], " ");
+                let mut lines = format!(
+                    "own_theme = {} {} {name}\n",
+                    theme.id,
+                    theme.based_on.code()
+                );
+                for (part, value) in theme.shape.parts() {
+                    lines.push_str(&format!("own_shape = {} {part} {value}\n", theme.id));
+                }
+                for (colour_name, colour) in &theme.colours {
+                    lines.push_str(&format!(
+                        "own_colour = {} {colour_name} {colour}\n",
+                        theme.id
+                    ));
+                }
+                lines
+            })
+            .collect();
+        let theme = format!(
+            "theme = {}\ntheme_for_light = {}\ntheme_for_dark = {}\n{own_themes}",
+            self.theme.code(),
+            self.theme_for_light.code(),
+            self.theme_for_dark.code()
+        );
         let wrapped_hidden: String = self
             .wrapped_hidden
             .iter()
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\nets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}",
+            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}",
             self.language.code(),
-            self.appearance.code(),
+            if self.follow_system {
+                "system"
+            } else {
+                "theme"
+            },
             self.check_for_updates,
             self.map_roads_as_dots,
             self.live_north_up,
@@ -276,13 +395,24 @@ pub fn get(cx: &App) -> Settings {
 /// Puts every setting back as on the first start (language, appearance, the game's folder,
 /// folders added on the start screen, the update check), and applies them. Saves and backups
 /// aren't settings and stay as they are.
-pub fn reset(window: &mut gpui_kit::Window, cx: &mut App) {
-    let defaults = Settings::default();
+///
+/// The player's own themes stay too, unless `with_themes`: they're things made, like a save, not
+/// choices, so only Reset settings and themes deletes them.
+pub fn reset(with_themes: bool, window: &mut gpui_kit::Window, cx: &mut App) {
+    let own_themes = if with_themes {
+        Vec::new()
+    } else {
+        get(cx).own_themes
+    };
+    let defaults = Settings {
+        own_themes,
+        ..Settings::default()
+    };
     update(cx, |settings| *settings = defaults.clone());
     // Each applied as if chosen: the words, the numbers' style, the game's data (its folder and
     // language), the theme.
     crate::i18n::set_language(defaults.language, cx);
-    crate::theme::set_appearance(defaults.appearance, window, cx);
+    crate::theme::show(Some(window), cx);
 }
 
 /// Changes the settings and writes them down. Not being able to write them isn't worth stopping
@@ -310,7 +440,25 @@ mod tests {
     fn reads_what_it_writes_and_ignores_the_unknown() {
         let settings = Settings {
             language: Language::Swedish,
-            appearance: Appearance::Dark,
+            follow_system: false,
+            theme: ThemeId::Own(4),
+            theme_for_light: ThemeId::BuiltIn(BuiltIn::RetroLight),
+            theme_for_dark: ThemeId::Own(4),
+            own_themes: vec![OwnTheme {
+                id: 4,
+                name: "Night shift, again".to_string(),
+                based_on: BuiltIn::Retro,
+                colours: [("sidebar.background", "#101820"), ("overlay", "#00000040")]
+                    .into_iter()
+                    .map(|(name, colour)| (name.to_string(), colour.to_string()))
+                    .collect(),
+                shape: crate::themes::Shape {
+                    radius: Some(0),
+                    has_shadows: Some(false),
+                    size: Some(17),
+                    ..Default::default()
+                },
+            }],
             ets2_game_dir: Some(PathBuf::from("/games/ets2")),
             ats_game_dir: Some(PathBuf::from("/games/ats")),
             profile_dirs: vec![
@@ -334,7 +482,18 @@ mod tests {
         assert_eq!(Settings::parse(&settings.to_text()), settings);
         let odd = Settings::parse("language = klingon\nwhatever\nappearance=light\n");
         assert_eq!(odd.language, Language::English);
-        assert_eq!(odd.appearance, Appearance::Light);
+        // `appearance = light`, as written before themes: the Light theme, always.
+        assert!(!odd.follow_system);
+        assert_eq!(odd.theme, ThemeId::BuiltIn(BuiltIn::Light));
+        // A theme made from Acid (built in for a while) is made from Dark now, its colours kept.
+        let from_acid = Settings::parse("own_theme = 2 acid Lime\nown_colour = 2 border #101010\n");
+        assert_eq!(from_acid.own_themes.len(), 1);
+        assert_eq!(from_acid.own_themes[0].based_on, BuiltIn::Dark);
+        assert_eq!(from_acid.own_themes[0].colours.len(), 1);
+        // A theme that isn't there, or of the wrong mode for its place, is the app's own.
+        let missing = Settings::parse("theme = own-9\ntheme_for_dark = light\n");
+        assert_eq!(missing.theme, ThemeId::BuiltIn(BuiltIn::Light));
+        assert_eq!(missing.theme_for_dark, ThemeId::BuiltIn(BuiltIn::Dark));
         // Checking for updates is on unless the file says otherwise.
         assert!(odd.check_for_updates);
         // Live: north up unless the file says otherwise, and wear and the saved position hidden

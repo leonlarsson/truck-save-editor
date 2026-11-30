@@ -13,7 +13,7 @@ use gpui_kit::component::{
     button::{Button, ButtonGroup, ButtonVariants as _},
     h_flex,
     list::ListItem,
-    select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
+    select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     spinner::Spinner,
     v_flex,
 };
@@ -416,7 +416,7 @@ impl OpenSavePage {
                 .w_full()
                 .max_w(rems(22.))
                 .child(
-                    Select::new(&select)
+                    crate::ui::select(&select)
                         .small()
                         .search_placeholder(t!(cx, "start-profile-search"))
                         .accessibility_label(t!(cx, "start-profile")),
@@ -426,7 +426,7 @@ impl OpenSavePage {
 
         let shown: Vec<usize> = options.iter().map(|option| option.index).collect();
         let buttons = options.into_iter().map(|option| {
-            Button::new(("profile", option.index))
+            crate::ui::button(("profile", option.index))
                 .label(option.label)
                 .selected(option.index == self.selected_profile)
         });
@@ -559,7 +559,7 @@ impl OpenSavePage {
             // The game's own logo, from its install (none when it isn't installed).
             let logo = crate::game_data::game_logo(cx, game)
                 .map(|logo| crate::ui::GameIconView::new(logo).size(2.5));
-            Button::new(("game", game as usize))
+            crate::ui::button(("game", game as usize))
                 .outline()
                 // Equal halves of the column, whatever each name's length.
                 .flex_1()
@@ -629,7 +629,7 @@ impl OpenSavePage {
                         .px_3()
                         .gap_2()
                         .child(
-                            Button::new("crash-report")
+                            crate::ui::button("crash-report")
                                 .small()
                                 .primary()
                                 .icon(Icon::new(IconName::ExternalLink))
@@ -642,7 +642,7 @@ impl OpenSavePage {
                                 })),
                         )
                         .child(
-                            Button::new("crash-dismiss")
+                            crate::ui::button("crash-dismiss")
                                 .small()
                                 .ghost()
                                 .label(t!(cx, "crash-dismiss"))
@@ -685,7 +685,7 @@ impl OpenSavePage {
             .child(div().text_sm().child(text))
             // The folder itself, named in full in the tooltip and in the list of places below.
             .child(
-                Button::new("show-profile-folder")
+                crate::ui::button("show-profile-folder")
                     .ghost()
                     .xsmall()
                     .icon(Icon::new(IconName::FolderOpen))
@@ -746,7 +746,7 @@ impl OpenSavePage {
             .when(added.contains(&folder.dir), |row| {
                 let dir = dir.clone();
                 row.child(
-                    Button::new(("remove-folder", index))
+                    crate::ui::button(("remove-folder", index))
                         .ghost()
                         .xsmall()
                         .icon(Icon::new(IconName::Close))
@@ -802,7 +802,7 @@ impl OpenSavePage {
                 h_flex()
                     .px_1()
                     .child(
-                        Button::new("missing-folders")
+                        crate::ui::button("missing-folders")
                             .ghost()
                             .xsmall()
                             .icon(Icon::new(if missing > 0 {
@@ -836,7 +836,7 @@ impl OpenSavePage {
                             .child(t!(cx, "start-folders")),
                     )
                     .child(
-                        Button::new("look-again")
+                        crate::ui::button("look-again")
                             .ghost()
                             .xsmall()
                             .icon(Icon::new(IconName::RefreshCw))
@@ -859,7 +859,7 @@ impl OpenSavePage {
                     .flex_wrap()
                     .items_center()
                     .child(
-                        Button::new("add-folder")
+                        crate::ui::button("add-folder")
                             .outline()
                             .small()
                             .icon(Icon::new(IconName::FolderOpen))
@@ -1109,7 +1109,7 @@ impl OpenSavePage {
                 };
                 this.child(
                     h_flex().px_1().mt(rems(-1.)).child(
-                        Button::new("more-game-saves")
+                        crate::ui::button("more-game-saves")
                             .ghost()
                             .small()
                             .icon(Icon::new(if hidden > 0 {
@@ -1158,7 +1158,7 @@ impl Render for OpenSavePage {
             // Both settings before a save is open too: the editor's (its language), and the
             // game's (its folder, if it wasn't found).
             .child(
-                Button::new("start-game-settings")
+                crate::ui::button("start-game-settings")
                     .ghost()
                     .small()
                     .icon(Icon::new(IconName::Gamepad2))
@@ -1166,7 +1166,7 @@ impl Render for OpenSavePage {
                     .on_click(|_, window, cx| crate::pages::game_settings::open_sheet(window, cx)),
             )
             .child(
-                Button::new("start-settings")
+                crate::ui::button("start-settings")
                     .ghost()
                     .small()
                     .icon(Icon::new(IconName::Settings))
@@ -1206,7 +1206,7 @@ impl Render for OpenSavePage {
                         // Still stuck: a way to say so.
                         .child(
                             h_flex().child(
-                                Button::new("start-report")
+                                crate::ui::button("start-report")
                                     .ghost()
                                     .small()
                                     .icon(Icon::new(IconName::ExternalLink))
@@ -1227,7 +1227,7 @@ impl Render for OpenSavePage {
                     .map(|(profile, _)| profile.clone())
                     .collect();
                 let start = cx.entity().downgrade();
-                let tools = Button::new("profile-tools")
+                let tools = crate::ui::button("profile-tools")
                     .ghost()
                     .small()
                     .icon(Icon::new(IconName::User))
@@ -1310,7 +1310,7 @@ impl Render for OpenSavePage {
                             .text_sm()
                             .child(t!(cx, "updates-available", version = version))
                             .child(
-                                Button::new("start-update")
+                                crate::ui::button("start-update")
                                     .small()
                                     .outline()
                                     .icon(Icon::new(IconName::ArrowDown))
@@ -1382,7 +1382,7 @@ fn duplicate_button(
     let on_done: crate::duplicate::OnDone = std::rc::Rc::new(move |_, cx| {
         let _ = page.update(cx, |page, cx| page.refresh(cx));
     });
-    Button::new(SharedString::from(format!("duplicate-{}", slot.folder)))
+    crate::ui::button(SharedString::from(format!("duplicate-{}", slot.folder)))
         .ghost()
         .xsmall()
         .icon(Icon::new(IconName::Copy))
@@ -1460,7 +1460,7 @@ fn show_folder_button(
     dir: PathBuf,
     cx: &Context<OpenSavePage>,
 ) -> Button {
-    Button::new(id)
+    crate::ui::button(id)
         .ghost()
         .xsmall()
         .icon(Icon::new(IconName::FolderOpen))

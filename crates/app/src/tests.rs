@@ -679,7 +679,7 @@ fn a_save_is_duplicated_from_the_start_screen(cx: &mut TestAppContext) {
 
     // Duplicate on the save's row, then Duplicate in the dialog.
     act(cx, handle, |window, cx| window.click("duplicate-1", cx));
-    act(cx, handle, |window, cx| window.click("ok", cx));
+    act(cx, handle, |window, cx| window.click("dialog-confirm", cx));
     cx.run_until_parked();
 
     // A new slot, named as a copy, holding the same save; the original as it was.
@@ -722,4 +722,339 @@ fn live_shows_the_way_there_until_the_game_is_heard(cx: &mut TestAppContext) {
     act(cx, handle, |window, _| {
         assert!(window.try_find("add-plugin").is_some());
     });
+}
+
+#[gpui_kit::test]
+fn a_change_to_a_built_in_theme_makes_a_theme_of_your_own(cx: &mut TestAppContext) {
+    use gpui_kit::component::{Theme, try_parse_color};
+
+    use crate::themes::{BuiltIn, ThemeId};
+
+    let slot = TempSlot::new("theme");
+    let (handle, _workspace) = open(cx, &slot);
+    let primary = |cx: &mut TestAppContext| cx.update(|cx| Theme::global(cx).primary);
+    let button_primary = |cx: &mut TestAppContext| cx.update(|cx| Theme::global(cx).button_primary);
+    let shown = |cx: &mut TestAppContext| cx.update(|cx| crate::theme::shown(cx));
+    let colour = |hex: &str| try_parse_color(hex).expect("a colour");
+
+    run_command(cx, handle, "edit theme");
+    let has_sheet = cx
+        .update_window(handle, |_, window, cx| window.has_active_sheet(cx))
+        .expect("the window is open");
+    // Edit theme opened its panel.
+    assert!(has_sheet);
+
+    let retro = ThemeId::BuiltIn(BuiltIn::Retro);
+    act(cx, handle, |window, cx| {
+        crate::theme::choose(retro, window, cx)
+    });
+    assert_eq!(shown(cx), retro);
+    assert_eq!(primary(cx), colour("#F3B33D"));
+    assert!(cx.update(|cx| Theme::global(cx).is_dark()), "Retro is dark");
+
+    // A colour of a built-in theme changed: a copy of it, the player's own, is shown instead.
+    act(cx, handle, |window, cx| {
+        crate::theme::set_colour("primary.background", Some("#22C55E".into()), window, cx)
+    });
+    let ThemeId::Own(own) = shown(cx) else {
+        panic!("a theme of the player's own is shown");
+    };
+    assert_eq!(primary(cx), colour("#22C55E"), "the colour shows at once");
+    assert_eq!(
+        button_primary(cx),
+        colour("#22C55E"),
+        "buttons follow Primary"
+    );
+    let name = cx.update(|cx| crate::theme::name(ThemeId::Own(own), cx));
+    assert_eq!(name.as_ref(), "Retro (custom)");
+    assert_eq!(
+        BuiltIn::Retro
+            .colours()
+            .get("primary.background")
+            .map(String::as_str),
+        Some("#F3B33D"),
+        "Retro itself is as it was"
+    );
+
+    // Reset goes back to the built-in theme's colour, not the app's.
+    act(cx, handle, |window, cx| {
+        crate::theme::set_colour("primary.background", None, window, cx)
+    });
+    assert_eq!(primary(cx), colour("#F3B33D"));
+
+    // Shared as text and pasted: another theme of the player's own, named apart, and shown.
+    act(cx, handle, |window, cx| {
+        crate::theme::set_colour("background", Some("#101010".into()), window, cx)
+    });
+    let text = cx.update(|cx| crate::theme::shared(ThemeId::Own(own), cx).to_text());
+    let pasted = crate::themes::SharedTheme::from_text(&text).expect("a theme");
+    act(cx, handle, |window, cx| {
+        crate::theme::add_shared(pasted, window, cx);
+    });
+    let ThemeId::Own(second) = shown(cx) else {
+        panic!("the pasted theme is shown");
+    };
+    assert_ne!(second, own);
+    let second_name = cx.update(|cx| crate::theme::name(ThemeId::Own(second), cx));
+    assert_eq!(second_name.as_ref(), "Retro (custom) 2");
+    assert_eq!(primary(cx), colour("#F3B33D"));
+    assert_eq!(
+        cx.update(|cx| Theme::global(cx).background),
+        colour("#101010")
+    );
+
+    // Deleted: where it was chosen, the theme it was made from (Dark, for a pasted dark theme).
+    act(cx, handle, |window, cx| {
+        crate::theme::delete(second, window, cx)
+    });
+    assert_eq!(shown(cx), ThemeId::BuiltIn(BuiltIn::Dark));
+
+    // Following the system: its light and dark each have a theme.
+    act(cx, handle, |window, cx| {
+        crate::theme::choose_for_system(true, ThemeId::BuiltIn(BuiltIn::Retro), window, cx);
+        crate::theme::follow_system(window, cx);
+        crate::theme::show_mode(true, window, cx);
+    });
+    assert_eq!(shown(cx), ThemeId::BuiltIn(BuiltIn::Retro));
+    assert_eq!(primary(cx), colour("#F3B33D"));
+    // A light theme can't be the system's dark one.
+    act(cx, handle, |window, cx| {
+        crate::theme::choose_for_system(true, ThemeId::BuiltIn(BuiltIn::Light), window, cx)
+    });
+    assert_eq!(
+        cx.update(|cx| crate::settings::get(cx).theme_for_dark),
+        ThemeId::BuiltIn(BuiltIn::Dark)
+    );
+}
+
+#[gpui_kit::test]
+fn the_theme_panel_changes_a_colour_and_shows_the_ones_that_follow(cx: &mut TestAppContext) {
+    use gpui_kit::component::{Theme, try_parse_color};
+
+    use crate::pages::theme_editor::ThemeEditor;
+    use crate::themes::ThemeId;
+
+    let slot = TempSlot::new("theme-panel");
+    let (handle, _workspace) = open(cx, &slot);
+    let editor = cx
+        .update_window(handle, |_, window, cx| {
+            cx.new(|cx| ThemeEditor::new(window, cx))
+        })
+        .expect("the window is open");
+    let picker = |name: &str, cx: &mut TestAppContext| {
+        cx.update(|cx| editor.read(cx).picker(name))
+            .expect("the colour is in the panel")
+    };
+    let primary = picker("primary.background", cx);
+    let button = picker("button.primary.background", cx);
+
+    let green = try_parse_color("#22C55E").expect("a colour");
+    act(cx, handle, |window, cx| {
+        primary.update(cx, |picker, cx| picker.select_color(green, window, cx))
+    });
+    assert_eq!(cx.update(|cx| Theme::global(cx).primary), green);
+    let ThemeId::Own(id) = cx.update(|cx| crate::theme::shown(cx)) else {
+        panic!("the change made a theme of the player's own");
+    };
+    let kept = cx.update(|cx| crate::settings::get(cx).own_theme(id).cloned());
+    assert_eq!(
+        kept.and_then(|theme| theme.colours.get("primary.background").cloned()),
+        Some("#22C55E".to_string()),
+        "kept in the settings"
+    );
+
+    // The panel draws again, and the button's picker shows the colour it now follows.
+    act(cx, handle, |window, cx| {
+        editor.update(cx, |editor, cx| {
+            gpui_kit::Render::render(editor, window, cx);
+        })
+    });
+    let shown = cx.update(|cx| button.read(cx).value());
+    assert_eq!(
+        shown.map(crate::themes::to_hex),
+        Some("#22C55E".to_string())
+    );
+}
+
+#[gpui_kit::test]
+fn a_themes_shape_shows_and_leaves_with_it(cx: &mut TestAppContext) {
+    use gpui_kit::component::Theme;
+    use gpui_kit::px;
+
+    use crate::themes::{BuiltIn, ThemeId};
+
+    let slot = TempSlot::new("theme-shape");
+    let (handle, _workspace) = open(cx, &slot);
+    let radius = |cx: &mut TestAppContext| cx.update(|cx| Theme::global(cx).radius);
+    let shown = |cx: &mut TestAppContext| cx.update(|cx| crate::theme::shown(cx));
+
+    // Old Steam is square and flat; Light, after it, has the app's own corners again.
+    act(cx, handle, |window, cx| {
+        crate::theme::choose(ThemeId::BuiltIn(BuiltIn::OldSteam), window, cx)
+    });
+    assert_eq!(radius(cx), px(0.));
+    assert!(!cx.update(|cx| Theme::global(cx).shadow));
+    act(cx, handle, |window, cx| {
+        crate::theme::choose(ThemeId::BuiltIn(BuiltIn::Light), window, cx)
+    });
+    assert_eq!(
+        radius(cx),
+        px(6.),
+        "the square corners left with their theme"
+    );
+    assert!(cx.update(|cx| Theme::global(cx).shadow));
+
+    // A shape changed on a built-in theme makes a theme of the player's own, as a colour does.
+    act(cx, handle, |window, cx| {
+        crate::theme::set_shape(|shape| shape.size = Some(18), window, cx)
+    });
+    assert!(matches!(shown(cx), ThemeId::Own(_)));
+    assert_eq!(cx.update(|cx| Theme::global(cx).font_size), px(18.));
+
+    // The light and dark switch stays in a theme's family.
+    act(cx, handle, |window, cx| {
+        crate::theme::choose(ThemeId::BuiltIn(BuiltIn::Retro), window, cx);
+        crate::theme::toggle_mode(window, cx);
+    });
+    assert_eq!(shown(cx), ThemeId::BuiltIn(BuiltIn::RetroLight));
+    assert_eq!(radius(cx), px(10.));
+}
+
+#[gpui_kit::test]
+fn bevels_and_gradients_come_and_go_with_their_theme(cx: &mut TestAppContext) {
+    use crate::themes::{BuiltIn, SharedTheme, ThemeId};
+
+    let slot = TempSlot::new("theme-bevels");
+    let (handle, _workspace) = open(cx, &slot);
+
+    act(cx, handle, |window, cx| {
+        crate::theme::choose(ThemeId::BuiltIn(BuiltIn::OldSteam), window, cx)
+    });
+    assert!(crate::theme::has_bevels(), "Old Steam's buttons are raised");
+    act(cx, handle, |window, cx| {
+        crate::theme::choose(ThemeId::BuiltIn(BuiltIn::Xp), window, cx)
+    });
+    assert!(!crate::theme::has_bevels(), "and the bevels left with it");
+
+    // XP's gradients are in its shared text, and come back from it.
+    let text = cx.update(|cx| crate::theme::shared(ThemeId::BuiltIn(BuiltIn::Xp), cx).to_text());
+    assert!(text.contains("linear-gradient(180deg, #3570E8, #1A47B8)"));
+    let pasted = SharedTheme::from_text(&text).expect("a theme");
+    assert_eq!(
+        pasted
+            .colours
+            .get("table.head.background")
+            .map(String::as_str),
+        Some("linear-gradient(180deg, #FFFFFF, #E3E1D1)")
+    );
+}
+
+#[gpui_kit::test]
+fn reset_settings_keeps_your_themes_unless_asked_to_delete_them(cx: &mut TestAppContext) {
+    use crate::themes::{BuiltIn, ThemeId};
+
+    let slot = TempSlot::new("reset-themes");
+    let (handle, _workspace) = open(cx, &slot);
+    let own_count =
+        |cx: &mut TestAppContext| cx.update(|cx| crate::settings::get(cx).own_themes.len());
+
+    // A theme of the player's own, shown.
+    act(cx, handle, |window, cx| {
+        crate::theme::choose(ThemeId::BuiltIn(BuiltIn::Retro), window, cx);
+        crate::theme::set_colour("background", Some("#101010".into()), window, cx);
+    });
+    assert_eq!(own_count(cx), 1);
+
+    // Reset settings: the choice goes back to the first start's, the theme stays.
+    act(cx, handle, |window, cx| {
+        crate::settings::reset(false, window, cx)
+    });
+    assert_eq!(own_count(cx), 1);
+    assert!(cx.update(|cx| crate::settings::get(cx).follow_system));
+
+    // Reset settings and themes: the theme is gone too.
+    act(cx, handle, |window, cx| {
+        crate::settings::reset(true, window, cx)
+    });
+    assert_eq!(own_count(cx), 0);
+}
+
+#[gpui_kit::test]
+fn the_theme_panel_makes_and_changes_gradients_and_bevel_colours(cx: &mut TestAppContext) {
+    use gpui_kit::component::try_parse_color;
+
+    use crate::pages::theme_editor::ThemeEditor;
+    use crate::themes::{BuiltIn, ThemeId};
+
+    let slot = TempSlot::new("theme-gradients");
+    let (handle, _workspace) = open(cx, &slot);
+    act(cx, handle, |window, cx| {
+        crate::theme::choose(ThemeId::BuiltIn(BuiltIn::Xp), window, cx)
+    });
+    let editor = cx
+        .update_window(handle, |_, window, cx| {
+            cx.new(|cx| ThemeEditor::new(window, cx))
+        })
+        .expect("the window is open");
+    let value = |name: &str, cx: &mut TestAppContext| {
+        cx.update(|cx| {
+            crate::theme::colours(crate::theme::shown(cx), &crate::settings::get(cx))
+                .get(name)
+                .cloned()
+        })
+    };
+    let colour = |hex: &str| try_parse_color(hex).expect("a colour");
+    let head = "table.head.background";
+    let first = cx
+        .update(|cx| editor.read(cx).picker(head))
+        .expect("the row");
+    let second = cx
+        .update(|cx| editor.read(cx).second_picker(head))
+        .expect("a gradient's second colour");
+
+    // XP's header is a gradient; picking its first colour keeps it one.
+    act(cx, handle, |window, cx| {
+        first.update(cx, |picker, cx| {
+            picker.select_color(colour("#FF0000"), window, cx)
+        })
+    });
+    assert_eq!(
+        value(head, cx).as_deref(),
+        Some("linear-gradient(180deg, #FF0000, #E3E1D1)")
+    );
+    // And its second colour changes only that one.
+    act(cx, handle, |window, cx| {
+        second.update(cx, |picker, cx| {
+            picker.select_color(colour("#0000FF"), window, cx)
+        })
+    });
+    assert_eq!(
+        value(head, cx).as_deref(),
+        Some("linear-gradient(180deg, #FF0000, #0000FF)")
+    );
+
+    // The toggle: a plain colour becomes a gradient from it, and back to it.
+    let background = "background";
+    act(cx, handle, |window, cx| {
+        crate::pages::theme_editor::set_gradient(background, true, colour("#808080"), window, cx)
+    });
+    assert!(
+        value(background, cx)
+            .is_some_and(|value| value.starts_with("linear-gradient(180deg, #808080,"))
+    );
+    act(cx, handle, |window, cx| {
+        crate::pages::theme_editor::set_gradient(background, false, colour("#808080"), window, cx)
+    });
+    assert_eq!(value(background, cx).as_deref(), Some("#808080"));
+
+    // The bevel's pickers under Bevels change its colours.
+    let light = cx
+        .update(|cx| editor.read(cx).second_picker("bevel.light"))
+        .expect("the bevel's light edge");
+    act(cx, handle, |window, cx| {
+        light.update(cx, |picker, cx| {
+            picker.select_color(colour("#FFFF00"), window, cx)
+        })
+    });
+    assert_eq!(value("bevel.light", cx).as_deref(), Some("#FFFF00"));
 }

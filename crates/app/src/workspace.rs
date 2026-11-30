@@ -8,7 +8,7 @@ use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _, StyledExt as _,
     WindowExt as _,
     alert::Alert,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     command::CommandState,
     h_flex,
     menu::{DropdownMenu as _, PopupMenuItem},
@@ -689,6 +689,7 @@ impl Workspace {
             PaletteCommand::Backups => self.open_backups(window, cx),
             PaletteCommand::SwitchSave => self.close(window, cx),
             PaletteCommand::ToggleTheme => theme::toggle_mode(window, cx),
+            PaletteCommand::EditTheme => crate::pages::theme_editor::open(window, cx),
             PaletteCommand::LiveSettings => {
                 self.page = Page::Live;
                 if let Some(opened) = &self.opened {
@@ -746,7 +747,7 @@ impl Workspace {
                         h_flex()
                             .gap_1()
                             .child(
-                                Button::new(("reveal-backup", index))
+                                crate::ui::button(("reveal-backup", index))
                                     .ghost()
                                     .small()
                                     .icon(Icon::new(IconName::FolderOpen))
@@ -755,7 +756,7 @@ impl Workspace {
                                     .on_click(move |_, _, cx| cx.reveal_path(&reveal)),
                             )
                             .child(
-                                Button::new(("restore-backup", index))
+                                crate::ui::button(("restore-backup", index))
                                     .outline()
                                     .small()
                                     .label(t!(cx, "backup-restore"))
@@ -830,11 +831,12 @@ impl Workspace {
             alert
                 .title(t!(cx, "close-unsaved-title", name = &name))
                 .description(t!(cx, "close-unsaved-body", count = changes))
-                .confirm()
-                // The kit's own Cancel is English; ours follows the app's language.
-                .cancel_text(t!(cx, "cancel"))
-                .ok_text(t!(cx, "close-unsaved-confirm"))
-                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
+                // Cancel and the action from the app's own kit, as every dialog's (`ui::confirm_footer`).
+                .footer(crate::ui::confirm_footer(
+                    t!(cx, "close-unsaved-confirm"),
+                    crate::ui::Tone::Danger,
+                    cx,
+                ))
                 .on_ok(move |_, _, cx| {
                     let _ = this.update(cx, |this, cx| {
                         this.opened = None;
@@ -863,11 +865,12 @@ impl Workspace {
             alert
                 .title(t!(cx, "quit-unsaved-title", name = &name))
                 .description(t!(cx, "close-unsaved-body", count = changes))
-                .confirm()
-                // The kit's own Cancel is English; ours follows the app's language.
-                .cancel_text(t!(cx, "cancel"))
-                .ok_text(t!(cx, "quit-unsaved-confirm"))
-                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
+                // Cancel and the action from the app's own kit, as every dialog's (`ui::confirm_footer`).
+                .footer(crate::ui::confirm_footer(
+                    t!(cx, "quit-unsaved-confirm"),
+                    crate::ui::Tone::Danger,
+                    cx,
+                ))
                 .on_ok(|_, window, _| {
                     window.remove_window();
                     true
@@ -995,21 +998,13 @@ impl Workspace {
                     let as_new = session.clone();
                     let over = session.clone();
                     let over_other = session.clone();
-                    h_flex()
-                        .w_full()
-                        .justify_end()
-                        .gap_2()
-                        .child(
-                            Button::new("cancel-save")
-                                .outline()
-                                .label(t!(cx, "cancel"))
-                                .on_click(|_, window, cx| window.close_dialog(cx)),
-                        )
+                    crate::ui::dialog_footer()
+                        .child(crate::ui::dialog_cancel(cx))
                         .child(
                             // Off for Steam Cloud: the game lists only saves Steam knows, and
                             // Steam only knows the ones the game made (the dialog says so). Off
                             // for a save on its own: there's no profile to add a slot to.
-                            Button::new("save-as-new")
+                            crate::ui::button("save-as-new")
                                 .outline()
                                 .label(t!(cx, "save-as-new-slot"))
                                 .disabled(is_cloud || is_loose)
@@ -1025,7 +1020,7 @@ impl Workspace {
                         )
                         .child(
                             // Works for Steam Cloud too: the game already knows the other slot.
-                            Button::new("save-over-other")
+                            crate::ui::button("save-over-other")
                                 .outline()
                                 .label(t!(cx, "save-over-other"))
                                 .disabled(!has_other_slots)
@@ -1036,7 +1031,7 @@ impl Workspace {
                                 }),
                         )
                         .child(
-                            Button::new("save-over")
+                            crate::ui::button("save-over")
                                 .primary()
                                 .label(t!(cx, "save"))
                                 .on_click(move |_, window, cx| {
@@ -1081,7 +1076,6 @@ impl Workspace {
         session: &Entity<Session>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let is_dark = cx.theme().is_dark();
         let (slot_name, profile_name) = {
             let session = session.read(cx);
             // Under the save's name, its profile's; a save on its own has none, so it says that
@@ -1153,7 +1147,7 @@ impl Workspace {
             .w(px(SIDEBAR_WIDTH))
             .header(
                 v_flex().w_full().gap_2().child(save_menu).child(
-                    Button::new("open-palette")
+                    crate::ui::button("open-palette")
                         .outline()
                         .small()
                         .w_full()
@@ -1187,7 +1181,7 @@ impl Workspace {
                         .w_full()
                         .justify_between()
                         .child(
-                            Button::new("settings")
+                            crate::ui::button("settings")
                                 .ghost()
                                 .small()
                                 .icon(Icon::new(Page::Settings.icon()))
@@ -1201,25 +1195,42 @@ impl Workspace {
                                 })),
                         )
                         .child(
-                            Button::new("toggle-theme")
+                            // The theme, chosen as on Settings: the menu says which is shown,
+                            // where a light and dark switch could only guess which theme it led to.
+                            crate::ui::button("theme-menu-sidebar")
                                 .ghost()
                                 .small()
-                                .icon(Icon::new(if is_dark {
-                                    IconName::Sun
-                                } else {
-                                    IconName::Moon
-                                }))
-                                .tip(if is_dark {
-                                    t!(cx, "theme-light")
-                                } else {
-                                    t!(cx, "theme-dark")
-                                })
-                                .accessibility_label(if is_dark {
-                                    t!(cx, "theme-light")
-                                } else {
-                                    t!(cx, "theme-dark")
-                                })
-                                .on_click(|_, window, cx| theme::toggle_mode(window, cx)),
+                                .icon(Icon::new(IconName::Palette))
+                                .tip(t!(cx, "theme"))
+                                .accessibility_label(t!(cx, "theme"))
+                                .dropdown_menu_with_anchor(
+                                    // Upward: the button sits at the window's foot.
+                                    gpui_kit::Anchor::BottomLeft,
+                                    // The themes, then where to change them: the theme's
+                                    // panel, and Settings (Appearance), with the rest of the
+                                    // editor's own.
+                                    |menu, _, cx| {
+                                        crate::pages::theme_editor::chooser_items(menu, cx)
+                                            .separator()
+                                            .item(
+                                                PopupMenuItem::new(t!(cx, "theme-edit"))
+                                                    .icon(Icon::new(IconName::Palette))
+                                                    .on_click(|_, window, cx| {
+                                                        crate::pages::theme_editor::open(window, cx)
+                                                    }),
+                                            )
+                                            .item(
+                                                PopupMenuItem::new(t!(cx, "settings-open"))
+                                                    .icon(Icon::new(IconName::Settings))
+                                                    .on_click(|_, window, cx| {
+                                                        window.dispatch_action(
+                                                            Box::new(OpenSettings),
+                                                            cx,
+                                                        )
+                                                    }),
+                                            )
+                                    },
+                                ),
                         ),
                 ),
             )
@@ -1320,7 +1331,7 @@ impl Workspace {
                 // own, and Undo and Redo are each available on their own.
                 h_flex()
                     .child(
-                        Button::new("undo")
+                        crate::ui::button("undo")
                             .ghost()
                             .icon(Icon::new(IconName::Undo2))
                             .tip(t!(cx, "undo-tooltip"))
@@ -1331,7 +1342,7 @@ impl Workspace {
                             })),
                     )
                     .child(
-                        Button::new("redo")
+                        crate::ui::button("redo")
                             .ghost()
                             .icon(Icon::new(IconName::Redo2))
                             .tip(t!(cx, "redo-tooltip"))
@@ -1343,7 +1354,7 @@ impl Workspace {
                     ),
             )
             .action(
-                Button::new("discard")
+                crate::ui::button("discard")
                     .ghost()
                     .label(t!(cx, "discard"))
                     .disabled(changes == 0 || is_saving)
@@ -1354,7 +1365,7 @@ impl Workspace {
                     })),
             )
             .action(
-                Button::new("save")
+                crate::ui::button("save")
                     .primary()
                     .icon(Icon::new(IconName::Save))
                     .label(if is_saving {
@@ -1753,10 +1764,12 @@ fn confirm_save_over(
                 name = &target_name,
                 original = &original
             ))
-            .confirm()
-            // The kit's own Cancel is English; ours follows the app's language.
-            .cancel_text(t!(cx, "cancel"))
-            .ok_text(t!(cx, "save-over-confirm"))
+            // Cancel and the action from the app's own kit, as every dialog's (`ui::confirm_footer`).
+            .footer(crate::ui::confirm_footer(
+                t!(cx, "save-over-confirm"),
+                crate::ui::Tone::Main,
+                cx,
+            ))
             .on_ok(move |_, window, cx| {
                 start_save_over(
                     session.clone(),
@@ -1880,10 +1893,12 @@ fn confirm_restore(
         alert
             .title(t!(cx, "restore-title", name = &name))
             .description(t!(cx, "restore-body", changes = changes))
-            .confirm()
-            // The kit's own Cancel is English; ours follows the app's language.
-            .cancel_text(t!(cx, "cancel"))
-            .ok_text(t!(cx, "backup-restore"))
+            // Cancel and the action from the app's own kit, as every dialog's (`ui::confirm_footer`).
+            .footer(crate::ui::confirm_footer(
+                t!(cx, "backup-restore"),
+                crate::ui::Tone::Main,
+                cx,
+            ))
             .on_ok(move |_, window, cx| {
                 start_restore(
                     workspace.clone(),
@@ -2018,7 +2033,7 @@ fn update_notice(cx: &App) -> Option<impl IntoElement> {
     let (version, url) = crate::updates::available(cx)?;
     Some(
         h_flex().px_2().child(
-            Button::new("update-available")
+            crate::ui::button("update-available")
                 .ghost()
                 .small()
                 .icon(Icon::new(IconName::ArrowDown))

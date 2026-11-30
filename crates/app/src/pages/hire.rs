@@ -5,10 +5,10 @@
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     h_flex,
     notification::{Notification, NotificationType},
-    select::{SearchableVec, Select, SelectEvent, SelectState},
+    select::{SearchableVec, SelectEvent, SelectState},
     v_flex,
 };
 use gpui_kit::{
@@ -228,7 +228,7 @@ impl Render for HireForm {
             )
             .child(field(
                 t!(cx, "column-garage"),
-                Select::new(&self.garage)
+                crate::ui::select(&self.garage)
                     .small()
                     .placeholder(placeholder.clone())
                     .into_any_element(),
@@ -251,10 +251,11 @@ impl Render for HireForm {
                             })),
                     )
                     .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(Select::new(&self.driver).small().placeholder(placeholder)),
+                        div().flex_1().min_w_0().child(
+                            crate::ui::select(&self.driver)
+                                .small()
+                                .placeholder(placeholder),
+                        ),
                     )
                     .into_any_element(),
             ))
@@ -263,7 +264,7 @@ impl Render for HireForm {
                     .gap_2()
                     .items_start()
                     .child(
-                        Button::new("hire")
+                        crate::ui::button("hire")
                             .small()
                             .primary()
                             .label(t!(cx, "buy-button"))

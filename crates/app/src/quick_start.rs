@@ -6,9 +6,9 @@ use std::collections::BTreeSet;
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonGroup, ButtonVariants as _},
+    button::{ButtonGroup, ButtonVariants as _},
     checkbox::Checkbox,
-    h_flex, v_flex,
+    v_flex,
 };
 use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
@@ -184,12 +184,12 @@ impl Render for QuickStart {
             .outline()
             .small()
             .child(
-                Button::new("rich-start")
+                crate::ui::button("rich-start")
                     .label(t!(cx, "quick-start-rich"))
                     .selected(is_rich),
             )
             .child(
-                Button::new("everything")
+                crate::ui::button("everything")
                     .label(t!(cx, "quick-start-everything"))
                     .selected(is_everything),
             )
@@ -259,18 +259,10 @@ pub fn open(session: Entity<Session>, window: &mut Window, cx: &mut gpui_kit::Ap
                 move |content, _, _| content.child(view.clone())
             })
             .footer(
-                h_flex()
-                    .w_full()
-                    .justify_end()
-                    .gap_2()
+                crate::ui::dialog_footer()
+                    .child(crate::ui::dialog_cancel(cx))
                     .child(
-                        Button::new("quick-start-cancel")
-                            .outline()
-                            .label(t!(cx, "cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("quick-start-apply")
+                        crate::ui::button("quick-start-apply")
                             .primary()
                             .label(t!(cx, "quick-start-apply"))
                             .on_click(move |_, window, cx| {

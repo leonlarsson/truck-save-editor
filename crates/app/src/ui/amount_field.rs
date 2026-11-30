@@ -7,7 +7,7 @@
 
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
-    input::{self, Input, InputEvent, InputState},
+    input::{self, InputEvent, InputState},
     v_flex,
 };
 use gpui_kit::{
@@ -205,7 +205,7 @@ impl Render for AmountField {
                 this.leave(window, cx);
             }))
             .child(
-                Input::new(&self.input)
+                crate::ui::input(&self.input)
                     .id(self.element_id.clone())
                     .when(self.is_compact, |input| input.small())
                     .when(!self.is_compact, |input| input.large())

@@ -25,14 +25,15 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, Window};
 
 use crate::pages::Page;
-use crate::settings::Appearance;
 use crate::workspace::Workspace;
 
 /// One step of a script.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
     Page(Page),
-    Theme(Appearance),
+    /// Shows the theme chosen for the system's light (`false`) or dark (`true`), without keeping
+    /// it.
+    Theme(bool),
     Run(String),
     Open(save::VehicleKind),
     /// Opens the panel of the first truck in a garage with a hired driver (`true`) or with no
@@ -70,8 +71,8 @@ pub fn parse(text: &str) -> Vec<Step> {
                 .find(|page| page.slug() == rest)
                 .map(Step::Page),
             "theme" => match rest {
-                "light" => Some(Step::Theme(Appearance::Light)),
-                "dark" => Some(Step::Theme(Appearance::Dark)),
+                "light" => Some(Step::Theme(false)),
+                "dark" => Some(Step::Theme(true)),
                 _ => None,
             },
             "run" if !rest.is_empty() => Some(Step::Run(rest.to_string())),
@@ -192,8 +193,8 @@ pub fn act(
     let step_fills = step == Step::OpenTruckFill;
     match step {
         Step::Page(page) => workspace.go_to(page, cx),
-        Step::Theme(appearance) => {
-            crate::theme::apply(appearance, Some(window), cx);
+        Step::Theme(is_dark) => {
+            crate::theme::show_mode(is_dark, window, cx);
             window.refresh();
         }
         Step::Run(name) => match crate::palette::command_named(&name, has_coaches, cx) {
@@ -287,7 +288,7 @@ mod tests {
             steps,
             [
                 Step::Page(Page::Gallery),
-                Step::Theme(Appearance::Dark),
+                Step::Theme(true),
                 Step::Run("Visit every city".to_string()),
                 Step::Open(save::VehicleKind::Trailer),
                 Step::Close,

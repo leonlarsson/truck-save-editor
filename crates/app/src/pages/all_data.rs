@@ -8,9 +8,9 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     h_flex,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     table::{DataTable, TableEvent, TableState},
     v_flex,
 };
@@ -583,7 +583,7 @@ impl Render for AllDataPage {
                     .items_center()
                     .child(
                         div().w(rems(22.)).flex_shrink_0().child(
-                            Input::new(&self.search)
+                            crate::ui::input(&self.search)
                                 .small()
                                 .cleanable(true)
                                 .prefix(Icon::new(IconName::Search).small()),
@@ -637,7 +637,7 @@ impl Render for AllDataPage {
                             v_flex()
                                 .size_full()
                                 .gap_2()
-                                .child(Input::new(&self.filter).small())
+                                .child(crate::ui::input(&self.filter).small())
                                 .child(
                                     div().flex_1().min_h_0().child(
                                         DataTable::new(&self.kinds).stripe(true).bordered(true),
@@ -687,10 +687,10 @@ impl Render for AllDataPage {
                             .child(
                                 div()
                                     .flex_1()
-                                    .child(Input::new(&self.editor).disabled(!has_selection)),
+                                    .child(crate::ui::input(&self.editor).disabled(!has_selection)),
                             )
                             .child(
-                                Button::new("revert-value")
+                                crate::ui::button("revert-value")
                                     .ghost()
                                     .label(t!(cx, "all-data-revert"))
                                     .disabled(!has_selection)
@@ -699,7 +699,7 @@ impl Render for AllDataPage {
                                     ),
                             )
                             .child(
-                                Button::new("apply-value")
+                                crate::ui::button("apply-value")
                                     .primary()
                                     .label(t!(cx, "all-data-apply"))
                                     .disabled(!has_selection)

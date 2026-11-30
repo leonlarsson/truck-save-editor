@@ -8,10 +8,10 @@ use std::collections::{BTreeSet, HashMap};
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonGroup, ButtonVariants as _},
+    button::{ButtonGroup, ButtonVariants as _},
     h_flex,
     notification::{Notification, NotificationType},
-    select::{SearchableVec, Select, SelectEvent, SelectState},
+    select::{SearchableVec, SelectEvent, SelectState},
     v_flex,
 };
 use gpui_kit::{
@@ -417,7 +417,7 @@ impl Render for NewJobForm {
             v_flex()
                 .gap_1p5()
                 .child(div().text_sm().child(label))
-                .child(Select::new(select).small().placeholder(placeholder))
+                .child(crate::ui::select(select).small().placeholder(placeholder))
         };
         let loading = !self.is_filled;
         let urgency = self.urgency;
@@ -464,17 +464,17 @@ impl Render for NewJobForm {
                                 .outline()
                                 .small()
                                 .child(
-                                    Button::new("standard")
+                                    crate::ui::button("standard")
                                         .label(t!(cx, "job-urgency-standard"))
                                         .selected(urgency == 0),
                                 )
                                 .child(
-                                    Button::new("important")
+                                    crate::ui::button("important")
                                         .label(t!(cx, "job-urgency-important"))
                                         .selected(urgency == 1),
                                 )
                                 .child(
-                                    Button::new("urgent")
+                                    crate::ui::button("urgent")
                                         .label(t!(cx, "job-urgency-urgent"))
                                         .selected(urgency == 2),
                                 )
@@ -492,7 +492,7 @@ impl Render for NewJobForm {
                     .gap_2()
                     .items_start()
                     .child(
-                        Button::new("add-job")
+                        crate::ui::button("add-job")
                             .small()
                             .primary()
                             .label(t!(cx, "new-job-add"))

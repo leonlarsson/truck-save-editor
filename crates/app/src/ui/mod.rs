@@ -2,8 +2,10 @@
 //! whole app shares one look. A component a screen is missing goes here, not into the screen.
 
 mod amount_field;
+mod button;
 mod change_list;
 mod colour;
+mod dialog;
 mod divided;
 mod empty_state;
 mod fill_table;
@@ -22,8 +24,10 @@ mod text_table;
 mod tooltip;
 
 pub use amount_field::{AmountChanged, AmountField};
+pub use button::{button, dropdown_button, input, select};
 pub use change_list::ChangeList;
 pub use colour::{to_hsla, to_rgb8};
+pub use dialog::{Tone, confirm_footer, dialog_cancel, dialog_footer};
 pub use divided::Divided;
 pub use empty_state::EmptyState;
 pub use fill_table::{FillsWidth, fill_table, fill_widths};
@@ -62,4 +66,59 @@ pub fn next_sort(
 pub fn cell_text(text: impl Into<gpui_kit::SharedString>) -> gpui_kit::Div {
     use gpui_kit::{ParentElement as _, Styled as _};
     gpui_kit::div().min_w_0().truncate().child(text.into())
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every button, text field, dropdown and dialog footer comes from this kit, so each takes
+    /// the theme's look (its bevel above all): none is built from the GPUI Kit's own outside it.
+    #[test]
+    fn controls_come_from_the_kit() {
+        // What's built from the GPUI Kit directly, and the kit's way to it.
+        let raw = [
+            ("Button::new(", "ui::button"),
+            ("Input::new(", "ui::input"),
+            ("Select::new(", "ui::select"),
+            (".ok_text(", "ui::confirm_footer"),
+            (".cancel_text(", "ui::confirm_footer"),
+        ];
+        let mut sources = Vec::new();
+        collect(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src")
+                .as_path(),
+            &mut sources,
+        );
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
+        let mut found = Vec::new();
+        for path in sources.iter().filter(|path| !path.starts_with(&ui)) {
+            let code = std::fs::read_to_string(path).unwrap_or_default();
+            for (line_number, line) in code.lines().enumerate() {
+                for (pattern, instead) in raw {
+                    if line.contains(pattern) && !line.trim_start().starts_with("//") {
+                        found.push(format!(
+                            "{}:{}: {pattern} (use {instead})",
+                            path.display(),
+                            line_number + 1
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(found.is_empty(), "{found:#?}");
+    }
+
+    fn collect(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect(&path, found);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                found.push(path);
+            }
+        }
+    }
 }

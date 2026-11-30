@@ -3,11 +3,11 @@
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     h_flex,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     menu::{DropdownMenu as _, PopupMenuItem},
-    select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
+    select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     slider::{Slider, SliderEvent, SliderState},
     v_flex,
 };
@@ -574,7 +574,7 @@ impl Render for VehicleDetail {
                             amount = percent
                         )))
                         .child(
-                            Button::new(("repair-part", index))
+                            crate::ui::button(("repair-part", index))
                                 .xsmall()
                                 .ghost()
                                 .label(t!(cx, "repair"))
@@ -624,7 +624,7 @@ impl Render for VehicleDetail {
                     .child(fact(
                         t!(cx, "column-plate"),
                         div().w(rems(11.)).child(
-                            Input::new(&self.plate)
+                            crate::ui::input(&self.plate)
                                 .small()
                                 .disabled(has_world_of_trucks_plate),
                         ),
@@ -633,7 +633,7 @@ impl Render for VehicleDetail {
                     .child(fact(
                         t!(cx, "plate-colours"),
                         div().w(rems(11.)).child(
-                            Select::new(&self.plate_colours)
+                            crate::ui::select(&self.plate_colours)
                                 .small()
                                 .disabled(has_world_of_trucks_plate)
                                 .placeholder(t!(cx, "plate-colours-pick")),
@@ -671,7 +671,7 @@ impl Render for VehicleDetail {
                         fact(
                             label,
                             div().w(rems(15.)).child(
-                                Select::new(&picker.select)
+                                crate::ui::select(&picker.select)
                                     .small()
                                     .placeholder(placeholder)
                                     .disabled(!picker.is_filled),
@@ -688,7 +688,7 @@ impl Render for VehicleDetail {
                                 .items_center()
                                 .child(div().w(rems(7.)).child(field))
                                 .child(
-                                    Button::new("fill-tank")
+                                    crate::ui::button("fill-tank")
                                         .xsmall()
                                         .ghost()
                                         .label(t!(cx, "fill-tank"))
@@ -721,7 +721,7 @@ impl Render for VehicleDetail {
                                 .items_end()
                                 .gap_1()
                                 .child(
-                                    Button::new("drive-truck")
+                                    crate::ui::button("drive-truck")
                                         .xsmall()
                                         .outline()
                                         .label(t!(cx, "player-drive"))
@@ -764,7 +764,7 @@ impl Render for VehicleDetail {
                                 .items_end()
                                 .gap_1()
                                 .child(
-                                    Button::new("pull-trailer")
+                                    crate::ui::button("pull-trailer")
                                         .xsmall()
                                         .outline()
                                         .label(t!(cx, "player-pull"))
@@ -793,7 +793,7 @@ impl Render for VehicleDetail {
                         let id = self.id.clone();
                         fact(
                             t!(cx, "truck-badge"),
-                            Button::new("remove-badge")
+                            crate::ui::button("remove-badge")
                                 .xsmall()
                                 .ghost()
                                 .label(t!(cx, "truck-remove-badge"))
@@ -844,7 +844,7 @@ impl Render for VehicleDetail {
                                         "trailer-countries",
                                         game = crate::labels::current_game_key(cx)
                                     ),
-                                    Button::new("unrestrict")
+                                    crate::ui::button("unrestrict")
                                         .xsmall()
                                         .ghost()
                                         .label(t!(cx, "trailer-allow-everywhere"))
@@ -878,7 +878,7 @@ impl Render for VehicleDetail {
                 h_flex()
                     .gap_2()
                     .child(
-                        Button::new("repair-vehicle")
+                        crate::ui::button("repair-vehicle")
                             .small()
                             .outline()
                             .label(t!(cx, "repair-all-parts"))
@@ -933,7 +933,7 @@ impl VehicleDetail {
                 // Loading the face needs `cx` mutably, so the session isn't borrowed past here.
                 let face = game_data::driver_face(cx, &driver.id);
                 let session = self.session.clone();
-                Button::new("truck-driver")
+                crate::ui::button("truck-driver")
                     .small()
                     .ghost()
                     .tip(t!(cx, "garage-driver-open"))
@@ -981,7 +981,7 @@ impl VehicleDetail {
                                     .child(t!(cx, "truck-driver-none")),
                             )
                             .child(
-                                Button::new("add-truck-driver")
+                                crate::ui::button("add-truck-driver")
                                     .xsmall()
                                     .outline()
                                     .label(t!(cx, "hire-driver-quick"))
@@ -1013,7 +1013,7 @@ impl VehicleDetail {
     fn copy_coach_button(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
         let session = self.session.clone();
         let id = self.id.clone();
-        Button::new("copy-coach")
+        crate::ui::button("copy-coach")
             .small()
             .outline()
             .label(t!(cx, "copy-coach"))
@@ -1034,7 +1034,7 @@ impl VehicleDetail {
             .read(cx)
             .copy_targets(&self.id)
             .unwrap_or_default();
-        let button = Button::new("copy-vehicle")
+        let button = crate::ui::button("copy-vehicle")
             .small()
             .outline()
             .label(t!(cx, "copy-to-garage"));

@@ -2,8 +2,7 @@
 //! its own panel.
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonVariants as _},
+    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, button::ButtonVariants as _,
     h_flex, v_flex,
 };
 use gpui_kit::{
@@ -48,7 +47,7 @@ fn open_row(
     div()
         .mx(px(-8.))
         .child(
-            Button::new(id)
+            crate::ui::button(id)
                 .ghost()
                 .small()
                 .w_full()
@@ -196,7 +195,7 @@ impl Render for GarageDetail {
         };
         let add_driver = garage.is_owned.then(|| {
             let garage_id = self.id.clone();
-            Button::new("add-driver")
+            crate::ui::button("add-driver")
                 .small()
                 .outline()
                 .label(t!(cx, "hire-driver-quick"))
@@ -217,7 +216,7 @@ impl Render for GarageDetail {
         // Fill with drivers: every free driver slot here, in one click.
         let fill_drivers = garage.is_owned.then(|| {
             let only = only.clone();
-            Button::new("fill-drivers")
+            crate::ui::button("fill-drivers")
                 .small()
                 .outline()
                 .label(t!(cx, "hire-fill-these"))
@@ -236,7 +235,7 @@ impl Render for GarageDetail {
         let is_full_of_trucks = garage.trucks >= garage.slots;
         let fill_trucks = garage.is_owned.then(|| {
             let only = only.to_vec();
-            Button::new("fill-trucks")
+            crate::ui::button("fill-trucks")
                 .small()
                 .outline()
                 .label(t!(cx, "buy-fill"))
@@ -324,7 +323,7 @@ impl Render for GarageDetail {
                     ),
             ))
             .child(super::actions_row(
-                Button::new("upgrade-garage")
+                crate::ui::button("upgrade-garage")
                     .small()
                     .outline()
                     .label(label)

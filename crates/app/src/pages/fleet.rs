@@ -3,9 +3,9 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
-    button::{Button, ButtonGroup, ButtonVariants as _},
+    button::{ButtonGroup, ButtonVariants as _},
     h_flex,
-    select::{SearchableVec, Select, SelectEvent, SelectState},
+    select::{SearchableVec, SelectEvent, SelectState},
     table::{Column, ColumnSort, DataTable, TableDelegate, TableEvent, TableState},
     tag::Tag,
     v_flex,
@@ -247,8 +247,9 @@ impl FleetPage {
                 cx.notify();
             });
         });
-        let action =
-            |id: &'static str, label: SharedString| Button::new(id).small().outline().label(label);
+        let action = |id: &'static str, label: SharedString| {
+            crate::ui::button(id).small().outline().label(label)
+        };
         let repair_ids = ids.clone();
         bar = bar.action(
             action("picks-repair", t!(cx, "repair")).on_click(cx.listener(
@@ -278,7 +279,7 @@ impl FleetPage {
         if self.kind == VehicleKind::Truck {
             bar = bar.action(
                 div().w(rems(13.)).child(
-                    Select::new(&self.garages)
+                    crate::ui::select(&self.garages)
                         .small()
                         .placeholder(t!(cx, "picks-move"))
                         .accessibility_label(t!(cx, "picks-move")),
@@ -394,7 +395,7 @@ impl Render for FleetPage {
             };
             let session = self.session.clone();
             crate::ui::EmptyState::new(title).description(body).action(
-                Button::new("empty-add-vehicle")
+                crate::ui::button("empty-add-vehicle")
                     .small()
                     .outline()
                     .label(label)
@@ -429,7 +430,7 @@ impl Render for FleetPage {
                     VehicleKind::Coach => t!(cx, "fleet-tab-coaches", count = count),
                     VehicleKind::Trailer => t!(cx, "fleet-tab-trailers", count = count),
                 };
-                Button::new(("vehicle-kind", *kind as usize))
+                crate::ui::button(("vehicle-kind", *kind as usize))
                     .label(label)
                     .selected(self.kind == *kind)
             });
@@ -474,7 +475,7 @@ impl Render for FleetPage {
                         .gap_2()
                         // Buy a truck, or a trailer, by the list shown; coaches aren't sold here.
                         .children(buying.map(|(buying, label, tip)| {
-                            Button::new("buy-vehicle")
+                            crate::ui::button("buy-vehicle")
                                 .small()
                                 .ghost()
                                 .label(label)
@@ -489,7 +490,7 @@ impl Render for FleetPage {
                                 }))
                         }))
                         .child(
-                            Button::new("saved-colours")
+                            crate::ui::button("saved-colours")
                                 .small()
                                 .ghost()
                                 .label(t!(cx, "saved-colours-open"))
@@ -503,7 +504,7 @@ impl Render for FleetPage {
                                 })),
                         )
                         .children(has_fuel.then(|| {
-                            Button::new("refuel-all")
+                            crate::ui::button("refuel-all")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "refuel-all"))
@@ -516,7 +517,7 @@ impl Render for FleetPage {
                                 }))
                         }))
                         .child(
-                            Button::new("repair-all")
+                            crate::ui::button("repair-all")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "repair-all"))
@@ -943,7 +944,7 @@ impl TableDelegate for TruckTable {
                 let repair = truck.filter(|truck| truck.wear.worst() > 0.0).map(|truck| {
                     let id = truck.id.clone();
                     let session = self.session.clone();
-                    Button::new(("repair", row_ix))
+                    crate::ui::button(("repair", row_ix))
                         .xsmall()
                         .ghost()
                         .label(t!(cx, "repair"))
@@ -961,7 +962,7 @@ impl TableDelegate for TruckTable {
                 Some(vehicle) => {
                     let session = self.session.clone();
                     cell.justify_end().child(
-                        Button::new(("details", row_ix))
+                        crate::ui::button(("details", row_ix))
                             .xsmall()
                             .ghost()
                             // Quiet: every row has one, and rows also open by double-click

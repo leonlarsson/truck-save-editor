@@ -1,10 +1,8 @@
 //! One hired driver: face, where they're from and are now, experience, skills and ADR classes.
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonVariants as _},
-    checkbox::Checkbox,
-    h_flex, v_flex,
+    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, button::ButtonVariants as _,
+    checkbox::Checkbox, h_flex, v_flex,
 };
 use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
@@ -114,7 +112,7 @@ impl DriverDetail {
             plate = vehicle.plate.clone()
         );
         let session = self.session.clone();
-        Button::new("driver-truck")
+        crate::ui::button("driver-truck")
             .small()
             .ghost()
             .label(label)
@@ -229,7 +227,7 @@ impl Render for DriverDetail {
                 v_flex().gap_2().children(adr),
             ))
             .child(super::actions_row(
-                Button::new("max-driver")
+                crate::ui::button("max-driver")
                     .small()
                     .outline()
                     .label(t!(cx, "driver-max"))

@@ -10,9 +10,9 @@ use std::collections::BTreeSet;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Selectable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     h_flex,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, IntoElement, ParentElement as _, Render,
@@ -118,7 +118,7 @@ impl Render for FilterBar {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let toggles = self.toggles.iter().enumerate().map(|(index, label)| {
             let is_on = self.is_on(index);
-            let button = Button::new(("filter-toggle", index))
+            let button = crate::ui::button(("filter-toggle", index))
                 .small()
                 .outline()
                 .label(label.clone())
@@ -149,7 +149,7 @@ impl Render for FilterBar {
             .items_center()
             .child(
                 div().w(rems(20.)).child(
-                    Input::new(&self.search)
+                    crate::ui::input(&self.search)
                         .id("filter-search")
                         .small()
                         .cleanable(true)
@@ -165,7 +165,7 @@ impl Render for FilterBar {
                     .child(count)
             }))
             .children(is_filtering.then(|| {
-                Button::new("clear-filters")
+                crate::ui::button("clear-filters")
                     .small()
                     .ghost()
                     .label(t!(cx, "filter-clear"))
@@ -215,7 +215,7 @@ pub fn table_or_empty(
         return crate::ui::EmptyState::new(t!(cx, "filter-no-matches"))
             .description(t!(cx, "filter-no-matches-body"))
             .action(
-                Button::new("empty-clear-filters")
+                crate::ui::button("empty-clear-filters")
                     .small()
                     .outline()
                     .label(t!(cx, "filter-clear"))

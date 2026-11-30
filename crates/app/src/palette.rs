@@ -52,6 +52,8 @@ pub enum PaletteCommand {
     Backups,
     SwitchSave,
     ToggleTheme,
+    /// Opens the theme's colours in a side panel (`pages::theme_editor`).
+    EditTheme,
     /// Goes to Live and opens its settings (the tilted map, what it shows).
     LiveSettings,
     /// Opens a new GitHub issue in the browser (`report.rs`).
@@ -104,6 +106,7 @@ fn groups(has_coaches: bool) -> Vec<Vec<PaletteCommand>> {
         PaletteCommand::Backups,
         PaletteCommand::SwitchSave,
         PaletteCommand::ToggleTheme,
+        PaletteCommand::EditTheme,
         PaletteCommand::LiveSettings,
         PaletteCommand::ReportProblem,
     ];
@@ -303,6 +306,13 @@ fn parts(
             t!(cx, "palette-theme"),
             IconName::Moon,
             &["dark", "light", "theme"],
+        ),
+        PaletteCommand::EditTheme => (
+            t!(cx, "theme-edit-palette"),
+            IconName::Palette,
+            &[
+                "theme", "colours", "colors", "dark", "light", "custom", "share",
+            ],
         ),
         PaletteCommand::ReportProblem => (
             t!(cx, "palette-report"),

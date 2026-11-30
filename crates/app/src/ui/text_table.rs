@@ -10,7 +10,7 @@ use crate::ui::Tip as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _, StyledExt as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     h_flex,
     table::{Column, ColumnSort, TableDelegate, TableState},
 };
@@ -179,7 +179,7 @@ impl TextTable {
             .items_center()
             .justify_end()
             .child(
-                Button::new(("details", row_ix))
+                crate::ui::button(("details", row_ix))
                     .xsmall()
                     .ghost()
                     // Quiet: every row has one, and rows also open by double-click and Enter.

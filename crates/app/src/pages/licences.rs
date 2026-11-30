@@ -7,8 +7,7 @@
 //! a time: laying out all of them at once would be a third of a megabyte of text).
 
 use gpui_kit::component::{
-    ActiveTheme as _, Icon, IconName, Sizable as _, WindowExt as _,
-    button::{Button, ButtonVariants as _},
+    ActiveTheme as _, Icon, IconName, Sizable as _, WindowExt as _, button::ButtonVariants as _,
     h_flex, v_flex,
 };
 use gpui_kit::{
@@ -111,7 +110,7 @@ impl Render for Licences {
                     .border_color(theme.border)
                     .child(
                         // As tall as its two lines (a button is one line tall otherwise).
-                        Button::new(("licence", index))
+                        crate::ui::button(("licence", index))
                             .ghost()
                             .small()
                             .w_full()

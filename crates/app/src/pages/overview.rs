@@ -7,7 +7,7 @@ use gpui_kit::component::{
     button::Button,
     checkbox::Checkbox,
     h_flex,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     progress::Progress,
     v_flex,
 };
@@ -141,7 +141,7 @@ impl OverviewPage {
     }
 
     fn quick_start_button(&self, cx: &mut Context<Self>) -> Button {
-        Button::new("quick-start")
+        crate::ui::button("quick-start")
             .small()
             .outline()
             .icon(Icon::new(IconName::Rocket))
@@ -218,7 +218,7 @@ impl OverviewPage {
         Section::new(t!(cx, "skills"))
             .description(t!(cx, "skills-description"))
             .action(
-                Button::new("max-skills")
+                crate::ui::button("max-skills")
                     .small()
                     .outline()
                     .label(t!(cx, "skills-max"))
@@ -398,7 +398,7 @@ impl OverviewPage {
                 row(
                     t!(cx, "day-since-break"),
                     crate::labels::duration(cx, minutes),
-                    Button::new("rest")
+                    crate::ui::button("rest")
                         .small()
                         .outline()
                         .label(t!(cx, "day-rest"))
@@ -429,7 +429,7 @@ impl OverviewPage {
                         crate::format::thousands(fines)
                     )
                 ),
-                Button::new("clear-record")
+                crate::ui::button("clear-record")
                     .small()
                     .outline()
                     .label(t!(cx, "day-record-clear-button"))
@@ -448,7 +448,7 @@ impl OverviewPage {
         if let Some((day, minutes)) = clock {
             let skip =
                 |id: &'static str, hour: i64, label: SharedString, cx: &mut Context<Self>| {
-                    Button::new(id)
+                    crate::ui::button(id)
                         .small()
                         .outline()
                         .label(label)
@@ -534,7 +534,7 @@ impl OverviewPage {
         Section::new(t!(cx, "adr", game = crate::labels::current_game_key(cx)))
             .description(t!(cx, "adr-description"))
             .action(
-                Button::new("all-adr")
+                crate::ui::button("all-adr")
                     .small()
                     .outline()
                     .label(t!(cx, "adr-all"))
@@ -628,14 +628,14 @@ impl Render for OverviewPage {
                                         .gap_1p5()
                                         .w(rems(20.))
                                         .child(div().text_sm().child(t!(cx, "company-name")))
-                                        .child(Input::new(&input)),
+                                        .child(crate::ui::input(&input)),
                                 )
                                 .children(self.profile.clone().map(|profile| {
                                     v_flex()
                                         .gap_1p5()
                                         .w(rems(20.))
                                         .child(div().text_sm().child(t!(cx, "profile-name")))
-                                        .child(Input::new(&profile))
+                                        .child(crate::ui::input(&profile))
                                 })),
                         )
                 }))

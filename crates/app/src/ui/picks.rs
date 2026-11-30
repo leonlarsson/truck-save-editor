@@ -8,12 +8,8 @@
 use std::collections::BTreeSet;
 
 use gpui_kit::component::{
-    ActiveTheme as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    checkbox::Checkbox,
-    h_flex,
-    select::SelectItem,
-    v_flex,
+    ActiveTheme as _, Sizable as _, button::ButtonVariants as _, checkbox::Checkbox, h_flex,
+    select::SelectItem, v_flex,
 };
 use gpui_kit::{
     AnyElement, App, ElementId, IntoElement, ParentElement as _, RenderOnce, SharedString,
@@ -138,7 +134,7 @@ impl RenderOnce for PickBar {
             .children(self.actions)
             .child(div().flex_1())
             .child(
-                Button::new("clear-picks")
+                crate::ui::button("clear-picks")
                     .small()
                     .ghost()
                     .label(t!(cx, "picks-clear"))

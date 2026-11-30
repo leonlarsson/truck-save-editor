@@ -54,10 +54,12 @@ pub fn open(
         alert
             .title(t!(cx, "duplicate-title", name = &name))
             .description(t!(cx, "duplicate-body", name = &name, copy = &copy_name))
-            .confirm()
-            // The kit's own Cancel is English; ours follows the app's language.
-            .cancel_text(t!(cx, "cancel"))
-            .ok_text(t!(cx, "duplicate-confirm"))
+            // Cancel and the action from the app's own kit, as every dialog's (`ui::confirm_footer`).
+            .footer(crate::ui::confirm_footer(
+                t!(cx, "duplicate-confirm"),
+                crate::ui::Tone::Main,
+                cx,
+            ))
             .on_ok(move |_, window, cx| {
                 write(
                     game,

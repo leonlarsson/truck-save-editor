@@ -9,7 +9,6 @@
 
 use gpui_kit::component::{
     Sizable as _,
-    button::Button,
     notification::{Notification, NotificationType},
 };
 use gpui_kit::{App, SharedString};
@@ -81,7 +80,7 @@ pub fn error_notification(
     }
     notification.action(move |_, _, cx| {
         let details = details.clone();
-        Button::new("report-problem")
+        crate::ui::button("report-problem")
             .small()
             .outline()
             .label(t!(cx, "report-this"))

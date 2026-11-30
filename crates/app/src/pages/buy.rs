@@ -5,9 +5,9 @@
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     notification::{Notification, NotificationType},
-    select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
+    select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     v_flex,
 };
 use gpui_kit::{
@@ -410,7 +410,7 @@ impl Render for BuyForm {
                     .gap_2()
                     .items_start()
                     .child(
-                        Button::new("buy")
+                        crate::ui::button("buy")
                             .small()
                             .primary()
                             .label(t!(cx, "buy-button"))
@@ -451,7 +451,7 @@ where
     v_flex()
         .gap_1p5()
         .child(div().text_sm().child(label))
-        .child(Select::new(select).small().placeholder(placeholder))
+        .child(crate::ui::select(select).small().placeholder(placeholder))
 }
 
 /// Opens Buy a truck (or a trailer) in a side panel.

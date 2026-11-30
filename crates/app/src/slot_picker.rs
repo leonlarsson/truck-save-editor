@@ -5,9 +5,7 @@
 use std::rc::Rc;
 
 use gpui_kit::component::{
-    ActiveTheme as _, WindowExt as _,
-    button::{Button, ButtonVariants as _},
-    h_flex, v_flex,
+    ActiveTheme as _, WindowExt as _, button::ButtonVariants as _, h_flex, v_flex,
 };
 use gpui_kit::{
     App, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -57,7 +55,7 @@ pub fn pick(
             };
             let slot = slot.clone();
             let on_pick = on_pick.clone();
-            Button::new(("pick-slot", index))
+            crate::ui::button(("pick-slot", index))
                 .ghost()
                 .w_full()
                 .child(
@@ -131,14 +129,7 @@ pub fn pick(
                     ),
             )
             .width(px(560.))
-            .footer(
-                h_flex().w_full().justify_end().child(
-                    Button::new("cancel-pick-slot")
-                        .outline()
-                        .label(t!(cx, "cancel"))
-                        .on_click(|_, window, cx| window.close_dialog(cx)),
-                ),
-            )
+            .footer(crate::ui::dialog_footer().child(crate::ui::dialog_cancel(cx)))
     });
 }
 

@@ -10,9 +10,7 @@
 use std::collections::HashMap;
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
-    button::Button,
-    h_flex,
+    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, h_flex,
     table::{ColumnSort, DataTable, TableEvent, TableState},
     v_flex,
 };
@@ -378,7 +376,7 @@ impl GalleryView {
             });
         })
         .action(
-            Button::new("picks-visit")
+            crate::ui::button("picks-visit")
                 .small()
                 .outline()
                 .label(t!(cx, "gallery-visit"))
@@ -391,7 +389,7 @@ impl GalleryView {
                 })),
         )
         .action(
-            Button::new("picks-forget")
+            crate::ui::button("picks-forget")
                 .small()
                 .outline()
                 .label(t!(cx, "gallery-forget"))
@@ -461,7 +459,7 @@ impl Render for GalleryView {
                             )),
                     )
                     .child(
-                        Button::new("visit-every-viewpoint")
+                        crate::ui::button("visit-every-viewpoint")
                             .small()
                             .outline()
                             .label(t!(cx, "gallery-visit-all"))
@@ -553,7 +551,7 @@ impl Render for GalleryItemPanel {
         let viewpoint = entry.viewpoint_item();
         let action = viewpoint.map(|id| {
             if entry.progress == Progress::Visited || entry.progress == Progress::Found {
-                Button::new("forget-viewpoint")
+                crate::ui::button("forget-viewpoint")
                     .small()
                     .outline()
                     .label(t!(cx, "gallery-forget"))
@@ -563,7 +561,7 @@ impl Render for GalleryItemPanel {
                             .update(cx, |session, cx| session.forget_viewpoint(id, cx));
                     }))
             } else {
-                Button::new("visit-viewpoint")
+                crate::ui::button("visit-viewpoint")
                     .small()
                     .outline()
                     .label(t!(cx, "gallery-visit"))
@@ -577,7 +575,7 @@ impl Render for GalleryItemPanel {
         // A found viewpoint can also be marked watched.
         let watch = (viewpoint.is_some() && entry.progress == Progress::Found).then(|| {
             let id = viewpoint.unwrap_or_default();
-            Button::new("watch-viewpoint")
+            crate::ui::button("watch-viewpoint")
                 .small()
                 .outline()
                 .label(t!(cx, "gallery-visit"))
@@ -588,7 +586,7 @@ impl Render for GalleryItemPanel {
                 }))
         });
         let show = match entry.position {
-            Some((x, z)) => Button::new("show-on-map")
+            Some((x, z)) => crate::ui::button("show-on-map")
                 .small()
                 .outline()
                 .label(t!(cx, "city-show-on-map"))
@@ -600,7 +598,7 @@ impl Render for GalleryItemPanel {
                     );
                 }),
             // Not hidden while the map is read (a few seconds after startup): say why.
-            None => Button::new("show-on-map")
+            None => crate::ui::button("show-on-map")
                 .small()
                 .outline()
                 .label(t!(cx, "city-show-on-map"))

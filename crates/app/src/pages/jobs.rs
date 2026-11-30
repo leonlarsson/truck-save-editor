@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     h_flex,
     table::{Column, ColumnSort, DataTable, TableDelegate, TableEvent, TableState},
     v_flex,
@@ -274,7 +274,7 @@ impl JobsPage {
                     h_flex()
                         .gap_2()
                         .child(
-                            Button::new("remove-deadline")
+                            crate::ui::button("remove-deadline")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "current-job-remove-deadline"))
@@ -285,7 +285,7 @@ impl JobsPage {
                                 })),
                         )
                         .child(
-                            Button::new("cancel-job")
+                            crate::ui::button("cancel-job")
                                 .small()
                                 .outline()
                                 .danger()
@@ -330,7 +330,7 @@ impl JobsPage {
                                 cx,
                             ))
                             .child(
-                                Button::new("repair-cargo")
+                                crate::ui::button("repair-cargo")
                                     .xsmall()
                                     .ghost()
                                     .label(t!(cx, "day-repair-cargo"))
@@ -394,7 +394,7 @@ impl Render for JobsPage {
                         h_flex()
                             .gap_2()
                             .child(
-                                Button::new("new-job")
+                                crate::ui::button("new-job")
                                     .small()
                                     .outline()
                                     .label(t!(cx, "new-job-open"))
@@ -408,7 +408,7 @@ impl Render for JobsPage {
                                     })),
                             )
                             .child(
-                                Button::new("keep-offers")
+                                crate::ui::button("keep-offers")
                                     .small()
                                     .outline()
                                     .label(t!(cx, "jobs-keep"))

@@ -23,6 +23,7 @@ pub mod profile_tools;
 pub mod saved_colours;
 pub mod settings;
 pub mod statistics;
+pub mod theme_editor;
 pub mod world_map;
 pub mod wrapped;
 

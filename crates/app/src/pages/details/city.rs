@@ -106,7 +106,7 @@ impl Render for CityDetail {
         // Visited or not, the button turns it the other way.
         let is_visited = city.visits > 0;
         let token = self.token.clone();
-        let visit = Button::new("visit-city")
+        let visit = crate::ui::button("visit-city")
             .xsmall()
             .outline()
             .label(if is_visited {
@@ -148,7 +148,7 @@ impl Render for CityDetail {
                 PlaceState::Locked => false,
                 PlaceState::Missing | PlaceState::Unknown => return value_with_action(value, None),
             };
-            let action = Button::new(id)
+            let action = crate::ui::button(id)
                 .xsmall()
                 .outline()
                 .label(if is_unlocked {
@@ -184,7 +184,7 @@ impl Render for CityDetail {
                 t!(cx, "garage-slots", count = garage.slots)
             };
             // The garage's own panel buys or upgrades it, and lists what's in it.
-            let open = Button::new("open-garage")
+            let open = crate::ui::button("open-garage")
                 .xsmall()
                 .outline()
                 .label(t!(cx, "city-open-garage"))
@@ -209,7 +209,7 @@ impl Render for CityDetail {
             .children(self.show_on_map.clone().map(|show_on_map| {
                 let token = self.token.clone();
                 h_flex().child(
-                    Button::new("show-on-map")
+                    crate::ui::button("show-on-map")
                         .small()
                         .outline()
                         .icon(Icon::new(IconName::Map))

@@ -1,10 +1,10 @@
-//! Settings: the editor's own. Its language, light or dark, where backups go, whether a new version
+//! Settings: the editor's own. Its language, light or dark, its theme's colours, where backups go, whether a new version
 //! is out, and what this app is. Changes apply at once and are kept for next time. The game's
 //! folder and its own settings are on Game settings (`game_settings.rs`).
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonGroup, ButtonVariants as _},
+    button::{ButtonGroup, ButtonVariants as _},
     checkbox::Checkbox,
     h_flex,
     spinner::Spinner,
@@ -16,9 +16,8 @@ use gpui_kit::{
 };
 
 use crate::i18n::{Language, set_language, t};
-use crate::settings::{self, Appearance};
-use crate::theme;
-use crate::ui::{Divided, Section, page_body, path_text};
+use crate::settings;
+use crate::ui::{Divided, Section, Tip as _, page_body, path_text};
 use crate::updates::{self, UpdateState};
 use crate::workspace::backups_root;
 
@@ -39,7 +38,7 @@ impl Render for SettingsPage {
             .outline()
             .small()
             .children(Language::ALL.iter().map(|language| {
-                Button::new(language.code())
+                crate::ui::button(language.code())
                     .label(language.native_name())
                     .selected(current.language == *language)
             }))
@@ -47,32 +46,6 @@ impl Render for SettingsPage {
                 if let Some(language) = clicked.first().and_then(|index| Language::ALL.get(*index))
                 {
                     set_language(*language, cx);
-                }
-            }));
-
-        let appearances = [Appearance::System, Appearance::Light, Appearance::Dark];
-        let appearance = ButtonGroup::new("appearance")
-            .outline()
-            .small()
-            .child(
-                Button::new("system")
-                    .label(t!(cx, "settings-appearance-system"))
-                    .selected(current.appearance == Appearance::System),
-            )
-            .child(
-                Button::new("light")
-                    .label(t!(cx, "settings-appearance-light"))
-                    .selected(current.appearance == Appearance::Light),
-            )
-            .child(
-                Button::new("dark")
-                    .label(t!(cx, "settings-appearance-dark"))
-                    .selected(current.appearance == Appearance::Dark),
-            )
-            .on_click(cx.listener(move |_, clicked: &Vec<usize>, window, cx| {
-                if let Some(appearance) = clicked.first().and_then(|index| appearances.get(*index))
-                {
-                    theme::set_appearance(*appearance, window, cx);
                 }
             }));
 
@@ -89,7 +62,8 @@ impl Render for SettingsPage {
                 .child(
                     Section::new(t!(cx, "settings-appearance"))
                         .aside()
-                        .child(h_flex().child(appearance)),
+                        .description(t!(cx, "settings-appearance-description"))
+                        .child(self.render_appearance(cx)),
                 )
                 .child(
                     Section::new(t!(cx, "settings-backups"))
@@ -101,7 +75,7 @@ impl Render for SettingsPage {
                                 .child(path_text(backups.as_deref(), cx))
                                 .child(
                                     h_flex().child(
-                                        Button::new("open-backups")
+                                        crate::ui::button("open-backups")
                                             .small()
                                             .outline()
                                             .label(t!(cx, "settings-backups-open"))
@@ -122,15 +96,33 @@ impl Render for SettingsPage {
                     Section::new(t!(cx, "settings-reset"))
                         .aside()
                         .description(t!(cx, "settings-reset-description"))
-                        .child(
-                            h_flex().child(
-                                Button::new("reset-settings")
-                                    .small()
-                                    .outline()
-                                    .label(t!(cx, "settings-reset-button"))
-                                    .on_click(|_, window, cx| confirm_reset(window, cx)),
-                            ),
-                        ),
+                        .child({
+                            // Deleting the player's themes too: off, saying why, when there are
+                            // none to delete.
+                            let has_own_themes = !current.own_themes.is_empty();
+                            let with_themes = crate::ui::button("reset-settings-themes")
+                                .small()
+                                .outline()
+                                .label(t!(cx, "settings-reset-themes-button"))
+                                .disabled(!has_own_themes)
+                                .on_click(|_, window, cx| confirm_reset(true, window, cx));
+                            let with_themes = if has_own_themes {
+                                with_themes
+                            } else {
+                                with_themes.tip(t!(cx, "settings-reset-themes-none"))
+                            };
+                            h_flex()
+                                .gap_2()
+                                .flex_wrap()
+                                .child(
+                                    crate::ui::button("reset-settings")
+                                        .small()
+                                        .outline()
+                                        .label(t!(cx, "settings-reset-button"))
+                                        .on_click(|_, window, cx| confirm_reset(false, window, cx)),
+                                )
+                                .child(with_themes)
+                        }),
                 )
                 .child(
                     Section::new(t!(cx, "settings-about")).aside().child(
@@ -152,14 +144,14 @@ impl Render for SettingsPage {
                                     .gap_2()
                                     .flex_wrap()
                                     .child(
-                                        Button::new("report")
+                                        crate::ui::button("report")
                                             .small()
                                             .outline()
                                             .label(t!(cx, "report-problem"))
                                             .on_click(|_, _, cx| crate::report::open(cx, None)),
                                     )
                                     .child(
-                                        Button::new("licences")
+                                        crate::ui::button("licences")
                                             .small()
                                             .ghost()
                                             .label(t!(cx, "licences-open"))
@@ -168,7 +160,7 @@ impl Render for SettingsPage {
                                             }),
                                     )
                                     .child(
-                                        Button::new("source")
+                                        crate::ui::button("source")
                                             .small()
                                             .ghost()
                                             .label(t!(cx, "settings-source"))
@@ -189,24 +181,82 @@ impl Render for SettingsPage {
     }
 }
 
-/// Asks before putting every setting back as on the first start.
-fn confirm_reset(window: &mut Window, cx: &mut gpui_kit::App) {
-    window.open_alert_dialog(cx, |alert, _, cx| {
+/// Asks before putting every setting back as on the first start, and, `with_themes`, deleting
+/// the player's own themes.
+fn confirm_reset(with_themes: bool, window: &mut Window, cx: &mut gpui_kit::App) {
+    let count = settings::get(cx).own_themes.len();
+    window.open_alert_dialog(cx, move |alert, _, cx| {
+        let (title, description, ok) = if with_themes {
+            (
+                t!(cx, "settings-reset-themes-confirm-title", count = count),
+                t!(cx, "settings-reset-themes-description", count = count),
+                t!(cx, "settings-reset-themes-confirm"),
+            )
+        } else {
+            (
+                t!(cx, "settings-reset-confirm-title"),
+                t!(cx, "settings-reset-description"),
+                t!(cx, "settings-reset-confirm"),
+            )
+        };
         alert
-            .title(t!(cx, "settings-reset-confirm-title"))
-            .description(t!(cx, "settings-reset-description"))
-            .confirm()
-            // The kit's own Cancel is English; ours follows the app's language.
-            .cancel_text(t!(cx, "cancel"))
-            .ok_text(t!(cx, "settings-reset-confirm"))
-            .on_ok(|_, window, cx| {
-                settings::reset(window, cx);
+            .title(title)
+            .description(description)
+            // Cancel and the action from the app's own kit, as every dialog's (`ui::confirm_footer`).
+            .footer(crate::ui::confirm_footer(ok, crate::ui::Tone::Main, cx))
+            .on_ok(move |_, window, cx| {
+                settings::reset(with_themes, window, cx);
                 true
             })
     });
 }
 
 impl SettingsPage {
+    /// The theme: Same as the system (with a theme for light and one for dark) or one always,
+    /// and what can be done with the one shown.
+    fn render_appearance(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        use crate::pages::theme_editor::{system_theme_menu, theme_actions, theme_menu};
+        let current = settings::get(cx);
+        let muted = cx.theme().muted_foreground;
+        // A label beside its menu, for the system's light and dark.
+        let for_system = |label: gpui_kit::SharedString, menu: gpui_kit::AnyElement| {
+            h_flex()
+                .gap_3()
+                .items_center()
+                .flex_wrap()
+                .child(div().w(rems(12.)).text_sm().text_color(muted).child(label))
+                .child(menu)
+        };
+        v_flex()
+            .gap_3()
+            .child(h_flex().child(theme_menu("theme-menu", cx)))
+            .children(current.follow_system.then(|| {
+                v_flex()
+                    .gap_2()
+                    .child(for_system(
+                        t!(cx, "settings-theme-for-light"),
+                        system_theme_menu(false, cx).into_any_element(),
+                    ))
+                    .child(for_system(
+                        t!(cx, "settings-theme-for-dark"),
+                        system_theme_menu(true, cx).into_any_element(),
+                    ))
+            }))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .flex_wrap()
+                    .child(
+                        crate::ui::button("edit-theme")
+                            .small()
+                            .outline()
+                            .label(t!(cx, "theme-edit"))
+                            .on_click(|_, window, cx| crate::pages::theme_editor::open(window, cx)),
+                    )
+                    .child(theme_actions(crate::theme::shown(cx), cx)),
+            )
+    }
+
     /// Whether a newer version is out, checking again, and turning the check off.
     fn render_updates(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
@@ -237,7 +287,7 @@ impl SettingsPage {
                     .flex_wrap()
                     .child(t!(cx, "updates-available", version = version.clone()))
                     .child(
-                        Button::new("download-update")
+                        crate::ui::button("download-update")
                             .small()
                             .primary()
                             .label(t!(cx, "updates-download"))
@@ -259,7 +309,7 @@ impl SettingsPage {
                         .gap_4()
                         .flex_wrap()
                         .child(
-                            Button::new("check-updates")
+                            crate::ui::button("check-updates")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "updates-check-now"))

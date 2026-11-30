@@ -4,9 +4,9 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     h_flex,
-    select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState},
+    select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     table::{Column, ColumnSort, DataTable, TableDelegate, TableEvent, TableState},
     v_flex,
 };
@@ -197,7 +197,7 @@ impl GaragesPage {
             });
         })
         .action(
-            Button::new("picks-large")
+            crate::ui::button("picks-large")
                 .small()
                 .outline()
                 .label(t!(cx, "picks-large"))
@@ -210,7 +210,7 @@ impl GaragesPage {
                 })),
         )
         .action(
-            Button::new("picks-fill-drivers")
+            crate::ui::button("picks-fill-drivers")
                 .small()
                 .outline()
                 .label(t!(cx, "hire-fill-these"))
@@ -226,7 +226,7 @@ impl GaragesPage {
                 })),
         )
         .action(
-            Button::new("picks-fill-trucks")
+            crate::ui::button("picks-fill-trucks")
                 .small()
                 .outline()
                 .label(t!(cx, "buy-fill"))
@@ -241,7 +241,7 @@ impl GaragesPage {
                 })),
         )
         .action(
-            Button::new("picks-remove")
+            crate::ui::button("picks-remove")
                 .small()
                 .outline()
                 .danger()
@@ -344,7 +344,7 @@ impl Render for GaragesPage {
                                 .child(div().text_sm().child(t!(cx, "headquarters")))
                                 .child(
                                     div().w(gpui_kit::rems(13.)).child(
-                                        Select::new(&self.headquarters)
+                                        crate::ui::select(&self.headquarters)
                                             .small()
                                             .placeholder(t!(cx, "headquarters-pick")),
                                     ),
@@ -362,7 +362,7 @@ impl Render for GaragesPage {
                         .gap_2()
                         .flex_wrap()
                         .child(
-                            Button::new("fill-drivers")
+                            crate::ui::button("fill-drivers")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "hire-fill-these"))
@@ -380,7 +380,7 @@ impl Render for GaragesPage {
                                 })),
                         )
                         .child(
-                            Button::new("fill-trucks")
+                            crate::ui::button("fill-trucks")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "buy-fill"))
@@ -400,7 +400,7 @@ impl Render for GaragesPage {
                                 })),
                         )
                         .child(
-                            Button::new("upgrade-owned")
+                            crate::ui::button("upgrade-owned")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "garages-upgrade-owned"))
@@ -409,7 +409,7 @@ impl Render for GaragesPage {
                                 .on_click(cx.listener(|this, _, _, cx| this.upgrade(false, cx))),
                         )
                         .child(
-                            Button::new("buy-all")
+                            crate::ui::button("buy-all")
                                 .small()
                                 .outline()
                                 .label(t!(cx, "garages-buy-all"))
@@ -747,7 +747,7 @@ impl TableDelegate for GarageTable {
                 .items_center()
                 .justify_end()
                 .child(
-                    Button::new(("details", row_ix))
+                    crate::ui::button(("details", row_ix))
                         .xsmall()
                         .ghost()
                         // Quiet: every row has one, and rows also open by double-click and

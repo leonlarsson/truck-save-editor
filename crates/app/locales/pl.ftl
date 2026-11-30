@@ -137,8 +137,6 @@ page-world-map = Mapa świata
 page-gallery = Galeria
 page-all-data = Wszystkie dane
 switch-save = Zmień zapis
-theme-light = Tryb jasny
-theme-dark = Tryb ciemny
 
 ## Header
 
@@ -360,8 +358,64 @@ settings-language = Język
 settings-language-description = Język aplikacji. Nazwy z samej gry (miasta, ładunki, rangi) też się zmieniają, jeśli gra ma je w tym języku.
 settings-appearance = Wygląd
 settings-appearance-system = Jak w systemie
-settings-appearance-light = Jasny
-settings-appearance-dark = Ciemny
+theme = Motyw
+theme-edit = Edytuj motyw…
+theme-edit-palette = Edytuj motyw
+settings-appearance-description = Motyw edytora: zawsze jeden albo jeden, gdy system jest jasny, i jeden, gdy jest ciemny. Zmiana kolorów motywu czyni go twoim własnym, a motyw można udostępnić jako tekst.
+settings-theme-for-light = Gdy system jest jasny
+settings-theme-for-dark = Gdy system jest ciemny
+theme-builtin-light = Jasny
+theme-builtin-dark = Ciemny
+theme-old-steam = Stary Steam
+theme-xp = XP
+theme-retro = Retro
+theme-retro-light = Retro jasny
+theme-copy-name = { $theme } (własny)
+theme-pasted-name = Wklejony motyw
+theme-description = Wszystkie kolory wyświetlanego motywu. Zmianę widać od razu.
+theme-built-in = Wbudowany motyw. Zmiana koloru tworzy jego kopię, twoją własną.
+theme-unofficial = Nieoficjalny wygląd w stylu starszej aplikacji, niestworzony ani niepopierany przez jej twórców.
+theme-name = Nazwa
+theme-copy-tooltip = Kopiuje wyświetlany motyw jako jedną linię tekstu do udostępnienia.
+theme-paste-tooltip = Dodaje do twoich motywów motyw udostępniony jako tekst, ze schowka.
+theme-added = Dodano motyw: { $theme }
+theme-delete = Usuń motyw…
+theme-delete-built-in = Wbudowanych motywów nie można usunąć.
+theme-delete-confirm-title = Usunąć motyw: { $theme }?
+theme-delete-confirm-description = Jego kolory znikną na zawsze: najpierw go skopiuj, aby je zachować. Tam, gdzie był wybrany, pojawi się zamiast niego motyw: { $based_on }.
+theme-delete-confirm = Usuń
+theme-search = Szukaj kolorów
+theme-changed = Zmienione
+theme-colour-changed = { $colour } · zmieniony
+theme-reset-colour = Przywróć
+theme-copy = Kopiuj motyw
+theme-copied = Skopiowano motyw
+theme-paste = Wklej motyw
+theme-not-a-theme = Schowek nie zawiera motywu. Skopiuj go przyciskiem Kopiuj motyw, a potem wklej tutaj.
+theme-group-shape = Kształt i rozmiar
+theme-shape-radius = Narożniki
+theme-shape-radius-large = Narożniki okien dialogowych i powiadomień
+theme-shape-size = Rozmiar tekstu i odstępów
+theme-shape-shadows = Cienie pod przyciskami i polami
+theme-shape-bevels = Fazowane przyciski i pola
+theme-colour-gradient = Gradient { $from } → { $to }
+theme-gradient = Gradient
+theme-gradient-to = Przechodzi w
+theme-gradient-to-colour = Kolor, w który przechodzi: { $colour }
+theme-gradient-down = Z góry na dół
+theme-gradient-across = Od lewej do prawej
+theme-bevel-light = Jasna krawędź
+theme-bevel-dark = Ciemna krawędź
+theme-shape-pixels = { $value } px
+theme-group-general = Ogólne
+theme-group-accents = Akcenty
+theme-group-status = Stan
+theme-group-buttons = Przyciski
+theme-group-lists = Listy i tabele
+theme-group-navigation = Pasek boczny i karty
+theme-group-controls = Kontrolki i wykresy
+theme-group-palette = Paleta
+theme-group-other = Inne
 settings-game = Folder gry
 settings-game-description = Gdzie jest zainstalowany { $game }. Edytor czyta z niego tabele poziomów, nazwy i ikony i nigdy niczego tam nie zmienia.
 settings-game-found = Znaleziony automatycznie
@@ -392,10 +446,25 @@ updates-check-now = Sprawdź teraz
 updates-check-on-start = Sprawdzaj przy uruchomieniu edytora
 updates-banner = Dostępna jest wersja { $version }
 settings-reset = Resetuj edytor
-settings-reset-description = Przywraca ustawienia edytora do stanu z pierwszego uruchomienia: język, wygląd, folder gry, foldery dodane na ekranie startowym i sprawdzanie aktualizacji. Twoje zapisy i kopie zapasowe pozostają bez zmian.
+settings-reset-description = Przywraca ustawienia edytora do stanu z pierwszego uruchomienia: język, motyw, folder gry, foldery dodane na ekranie startowym i sprawdzanie aktualizacji. Twoje motywy, zapisy i kopie zapasowe pozostają bez zmian.
 settings-reset-button = Resetuj ustawienia…
 settings-reset-confirm-title = Zresetować ustawienia edytora?
 settings-reset-confirm = Resetuj
+settings-reset-themes-button = Resetuj ustawienia i motywy…
+settings-reset-themes-none = Nie masz własnych motywów do usunięcia.
+settings-reset-themes-confirm-title = { $count ->
+    [one] Zresetować ustawienia edytora i usunąć twój motyw?
+    [few] Zresetować ustawienia edytora i usunąć twoje { $count } motywy?
+    [many] Zresetować ustawienia edytora i usunąć twoich { $count } motywów?
+   *[other] Zresetować ustawienia edytora i usunąć twoje motywy ({ $count })?
+}
+settings-reset-themes-description = { $count ->
+    [one] Przywraca ustawienia edytora do stanu z pierwszego uruchomienia i na zawsze usuwa motyw, który utworzyłeś lub wkleiłeś: najpierw go skopiuj, aby go zachować. Twoje zapisy i kopie zapasowe pozostają bez zmian.
+    [few] Przywraca ustawienia edytora do stanu z pierwszego uruchomienia i na zawsze usuwa { $count } motywy, które utworzyłeś lub wkleiłeś: najpierw skopiuj te, które chcesz zachować. Twoje zapisy i kopie zapasowe pozostają bez zmian.
+    [many] Przywraca ustawienia edytora do stanu z pierwszego uruchomienia i na zawsze usuwa { $count } motywów, które utworzyłeś lub wkleiłeś: najpierw skopiuj te, które chcesz zachować. Twoje zapisy i kopie zapasowe pozostają bez zmian.
+   *[other] Przywraca ustawienia edytora do stanu z pierwszego uruchomienia i na zawsze usuwa motywy, które utworzyłeś lub wkleiłeś ({ $count }): najpierw skopiuj te, które chcesz zachować. Twoje zapisy i kopie zapasowe pozostają bez zmian.
+}
+settings-reset-themes-confirm = Resetuj i usuń
 settings-about = Informacje
 settings-version = Wersja { $version }
 settings-source = Kod źródłowy na GitHubie
@@ -1380,6 +1449,13 @@ wrapped-play = Odtwórz
 wrapped-pause = Pauza
 wrapped-position = Obraz { $slide } z { $count }
 wrapped-colour = Kolor
+wrapped-accent-amber = Bursztynowy
+wrapped-accent-orange = Pomarańczowy
+wrapped-accent-pink = Różowy
+wrapped-accent-violet = Fioletowy
+wrapped-accent-sky = Błękitny
+wrapped-accent-mint = Miętowy
+wrapped-accent-lime = Limonkowy
 wrapped-slides = Obrazy
 wrapped-slide-cover = Okładka
 wrapped-slide-card = Podsumowanie

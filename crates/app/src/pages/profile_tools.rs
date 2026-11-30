@@ -4,10 +4,10 @@
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
-    button::{Button, ButtonVariants as _},
+    button::ButtonVariants as _,
     h_flex,
-    input::{Input, InputState},
-    select::{SearchableVec, Select, SelectItem, SelectState},
+    input::InputState,
+    select::{SearchableVec, SelectItem, SelectState},
     v_flex,
 };
 use gpui_kit::{
@@ -226,7 +226,7 @@ impl ProfileTools {
                 .items_center()
                 .child(div().text_sm().text_color(colour).child(outcome.text))
                 .children(outcome.folder.map(|folder| {
-                    Button::new("open-profile-backup")
+                    crate::ui::button("open-profile-backup")
                         .xsmall()
                         .ghost()
                         .label(t!(cx, "settings-backups-open"))
@@ -251,7 +251,7 @@ impl Render for ProfileTools {
                             .gap_2()
                             .child(
                                 h_flex().child(
-                                    Button::new("back-up-profile")
+                                    crate::ui::button("back-up-profile")
                                         .small()
                                         .outline()
                                         .label(t!(cx, "profile-tools-backup-now"))
@@ -268,10 +268,10 @@ impl Render for ProfileTools {
                     .child(
                         v_flex()
                             .gap_2()
-                            .child(Input::new(&self.copy_name).small())
+                            .child(crate::ui::input(&self.copy_name).small())
                             .child(
                                 h_flex().child(
-                                    Button::new("copy-profile")
+                                    crate::ui::button("copy-profile")
                                         .small()
                                         .outline()
                                         .label(t!(cx, "profile-tools-copy-now"))
@@ -295,13 +295,13 @@ impl Render for ProfileTools {
                         v_flex()
                             .gap_2()
                             .child(
-                                Select::new(&self.targets)
+                                crate::ui::select(&self.targets)
                                     .small()
                                     .placeholder(t!(cx, "profile-tools-settings-pick")),
                             )
                             .child(
                                 h_flex().child(
-                                    Button::new("copy-settings")
+                                    crate::ui::button("copy-settings")
                                         .small()
                                         .outline()
                                         .label(t!(cx, "profile-tools-settings-now"))

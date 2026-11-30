@@ -5,9 +5,7 @@
 use std::collections::BTreeSet;
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _,
-    button::Button,
-    h_flex,
+    ActiveTheme as _, Disableable as _, Sizable as _, h_flex,
     table::{ColumnSort, DataTable, TableEvent, TableState},
     v_flex,
 };
@@ -281,7 +279,7 @@ impl CitiesPage {
                       cities: Vec<String>,
                       work: fn(&mut Session, &[String], &mut Context<Session>) -> usize,
                       cx: &mut Context<Self>| {
-            Button::new(id)
+            crate::ui::button(id)
                 .small()
                 .outline()
                 .label(label)
@@ -495,7 +493,7 @@ impl Render for CitiesPage {
                             .flex_shrink_0()
                             .gap_2()
                             .child(
-                                Button::new("visit-all")
+                                crate::ui::button("visit-all")
                                     .small()
                                     .outline()
                                     .label(t!(cx, "map-visit-all"))
@@ -507,7 +505,7 @@ impl Render for CitiesPage {
                                     })),
                             )
                             .child(
-                                Button::new("unlock-dealers")
+                                crate::ui::button("unlock-dealers")
                                     .small()
                                     .outline()
                                     .label(t!(cx, "map-unlock-dealers"))
@@ -520,7 +518,7 @@ impl Render for CitiesPage {
                                     ),
                             )
                             .child(
-                                Button::new("unlock-recruitments")
+                                crate::ui::button("unlock-recruitments")
                                     .small()
                                     .outline()
                                     .label(t!(cx, "map-unlock-recruitments"))
