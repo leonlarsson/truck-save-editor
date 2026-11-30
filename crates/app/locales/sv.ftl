@@ -353,6 +353,7 @@ theme-old-steam = Gamla Steam
 theme-xp = XP
 theme-retro = Retro
 theme-retro-light = Retro ljust
+theme-night-cab = Nattkabin
 theme-copy-name = { $theme } (eget)
 theme-pasted-name = Inklistrat tema
 theme-description = Alla färger i temat som visas. En ändring syns direkt.

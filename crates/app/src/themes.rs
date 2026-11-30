@@ -141,6 +141,8 @@ impl Shape {
 pub enum BuiltIn {
     Light,
     Dark,
+    /// A navy dashboard with amber instruments and glowing gradients.
+    NightCab,
     /// Olive and gold, as desktop game launchers looked in the early 2000s.
     OldSteam,
     /// Beige windows and bright blue, as desktops looked in the early 2000s.
@@ -152,9 +154,10 @@ pub enum BuiltIn {
 }
 
 impl BuiltIn {
-    pub const ALL: [BuiltIn; 6] = [
+    pub const ALL: [BuiltIn; 7] = [
         BuiltIn::Light,
         BuiltIn::Dark,
+        BuiltIn::NightCab,
         BuiltIn::OldSteam,
         BuiltIn::Xp,
         BuiltIn::Retro,
@@ -170,6 +173,7 @@ impl BuiltIn {
             BuiltIn::Xp => "xp",
             BuiltIn::Retro => "retro",
             BuiltIn::RetroLight => "retro-light",
+            BuiltIn::NightCab => "night-cab",
         }
     }
 
@@ -180,6 +184,7 @@ impl BuiltIn {
             BuiltIn::Xp => Some(include_str!("../themes/presets/xp.json")),
             BuiltIn::Retro => Some(include_str!("../themes/presets/retro.json")),
             BuiltIn::RetroLight => Some(include_str!("../themes/presets/retro-light.json")),
+            BuiltIn::NightCab => Some(include_str!("../themes/presets/night-cab.json")),
         }
     }
 
@@ -210,7 +215,7 @@ impl BuiltIn {
             BuiltIn::Dark => Some(BuiltIn::Light),
             BuiltIn::Retro => Some(BuiltIn::RetroLight),
             BuiltIn::RetroLight => Some(BuiltIn::Retro),
-            BuiltIn::OldSteam | BuiltIn::Xp => None,
+            BuiltIn::OldSteam | BuiltIn::Xp | BuiltIn::NightCab => None,
         }
     }
 

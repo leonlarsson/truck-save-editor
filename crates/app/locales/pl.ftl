@@ -370,6 +370,7 @@ theme-old-steam = Stary Steam
 theme-xp = XP
 theme-retro = Retro
 theme-retro-light = Retro jasny
+theme-night-cab = Nocna kabina
 theme-copy-name = { $theme } (własny)
 theme-pasted-name = Wklejony motyw
 theme-description = Wszystkie kolory wyświetlanego motywu. Zmianę widać od razu.

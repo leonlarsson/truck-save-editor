@@ -244,6 +244,7 @@ pub fn built_in_name(theme: BuiltIn, cx: &App) -> SharedString {
         BuiltIn::Xp => t!(cx, "theme-xp"),
         BuiltIn::Retro => t!(cx, "theme-retro"),
         BuiltIn::RetroLight => t!(cx, "theme-retro-light"),
+        BuiltIn::NightCab => t!(cx, "theme-night-cab"),
     }
 }
 

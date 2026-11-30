@@ -356,6 +356,7 @@ theme-old-steam = Steam antiguo
 theme-xp = XP
 theme-retro = Retro
 theme-retro-light = Retro claro
+theme-night-cab = Cabina nocturna
 theme-copy-name = { $theme } (personalizado)
 theme-pasted-name = Tema pegado
 theme-description = Todos los colores del tema que se muestra. Un cambio se ve al momento.
