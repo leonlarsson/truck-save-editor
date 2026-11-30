@@ -969,6 +969,8 @@ map-discover-roads-confirm-body = Cada carretera y cruce del mapa, los tuyos y l
 }, pero no se sabe si lo hace, ni cuándo. Deshacer lo revierte hasta que guardas, y antes se hace una copia de seguridad de la partida.
 map-view-driven = Recorridas
 map-view-not-driven = Aún sin recorrer
+map-view-undrivable = Carreteras no transitables
+map-view-hide-undrivable = Ocultar carreteras no transitables
 map-view-truck = Tu camión
 map-view-as-dots = Carreteras como puntos
 map-view-garages = Tus garajes
@@ -1307,6 +1309,7 @@ live-follow = Seguir al jugador
 live-settings = Ajustes de Live
 live-north-up = Norte arriba
 live-north-up-note = Mientras el mapa te sigue, el norte se queda arriba. Desactivado, el mapa gira mientras conduces.
+live-hide-undrivable-note = Como el mapa del juego: omite las calles y carreteras a las que un camión no llega. Algo experimental todavía.
 live-settings-panels = Paneles
 live-settings-map = En el mapa
 live-part-speed = Velocidad y límite

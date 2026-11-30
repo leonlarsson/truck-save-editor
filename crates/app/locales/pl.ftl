@@ -1013,6 +1013,8 @@ map-discover-roads-confirm-body = Każda droga i skrzyżowanie na mapie, także 
 }, ale nie wiadomo, czy i kiedy to zrobi. Cofnij odwraca zmianę do czasu zapisu, a zapis jest najpierw kopiowany.
 map-view-driven = Przejechane
 map-view-not-driven = Jeszcze nie przejechane
+map-view-undrivable = Drogi niedostępne do jazdy
+map-view-hide-undrivable = Ukryj drogi niedostępne do jazdy
 map-view-truck = Twoja ciężarówka
 map-view-as-dots = Drogi jako kropki
 map-view-garages = Twoje garaże
@@ -1370,6 +1372,7 @@ live-follow = Śledź gracza
 live-settings = Ustawienia Live
 live-north-up = Północ u góry
 live-north-up-note = Gdy mapa podąża za tobą, północ zostaje u góry. Po wyłączeniu mapa obraca się podczas jazdy.
+live-hide-undrivable-note = Jak mapa w grze: pomija ulice i drogi, do których ciężarówka nie dojedzie. Funkcja nieco eksperymentalna.
 live-settings-panels = Panele
 live-settings-map = Na mapie
 live-part-speed = Prędkość i ograniczenie

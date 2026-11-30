@@ -962,6 +962,8 @@ map-discover-roads-confirm-body = Varje väg och korsning på kartan, även i di
 }, men om det gör det, eller när, vet man inte. Ångra tar tillbaka det tills du sparar, och sparfilen säkerhetskopieras först.
 map-view-driven = Körda
 map-view-not-driven = Inte körda än
+map-view-undrivable = Vägar du inte kan köra på
+map-view-hide-undrivable = Dölj vägar du inte kan köra på
 map-view-truck = Din lastbil
 map-view-as-dots = Vägar som prickar
 map-view-garages = Dina garage
@@ -1300,6 +1302,7 @@ live-follow = Följ spelaren
 live-settings = Inställningar för Live
 live-north-up = Norr uppåt
 live-north-up-note = Medan kartan följer dig är norr alltid uppåt. Avslaget vrider sig kartan när du kör.
+live-hide-undrivable-note = Som spelets egen karta: utelämnar gator och vägar en lastbil inte når. Något experimentell.
 live-settings-panels = Paneler
 live-settings-map = På kartan
 live-part-speed = Fart och gräns

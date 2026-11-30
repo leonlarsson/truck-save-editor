@@ -970,6 +970,8 @@ map-discover-roads-confirm-body = Chaque route et chaque carrefour de la carte, 
 }, mais on ne sait pas s’il le fait, ni quand. Annuler (Ctrl+Z) revient en arrière tant que tu n’as pas enregistré, et la sauvegarde est d’abord copiée par sécurité.
 map-view-driven = Parcourues
 map-view-not-driven = Pas encore parcourues
+map-view-undrivable = Routes non praticables
+map-view-hide-undrivable = Masquer les routes non praticables
 map-view-truck = Ton camion
 map-view-as-dots = Routes en points
 map-view-garages = Tes garages
@@ -1308,6 +1310,7 @@ live-follow = Suivre le joueur
 live-settings = Réglages de Live
 live-north-up = Nord en haut
 live-north-up-note = Tant que la carte te suit, le nord reste en haut. Désactivé, la carte tourne quand tu roules.
+live-hide-undrivable-note = Comme la carte du jeu : n’affiche pas les rues et routes qu’un camion ne peut pas atteindre. Encore un peu expérimental.
 live-settings-panels = Panneaux
 live-settings-map = Sur la carte
 live-part-speed = Vitesse et limite

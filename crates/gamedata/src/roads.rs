@@ -638,6 +638,48 @@ fn read_f32(bytes: &[u8], at: usize) -> Option<f32> {
     Some(f32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
 }
 
+/// The roads and junctions the game's own map doesn't draw: the ones a truck can't drive (closed-off streets in
+/// towns, roads beyond the yellow crosses). A road item's head flags (four bytes, 52 bytes in)
+/// say so with bit 1 of their fourth byte. Checked on the 1.62 map (2026-11-30): fewer than 2 in 10,000 of
+/// the roads and junctions two saves had driven carry it, and roads with it were blocked in game.
+pub fn hidden_roads(game: Game, install_dir: &Path, map_roads: &[MapRoad]) -> HashSet<u64> {
+    let known: HashSet<u64> = map_roads.iter().map(|road| road.id).collect();
+    let mut hidden = HashSet::new();
+    let folder = map_folder(game);
+    for path in crate::archives_after(install_dir, "base_map.scs") {
+        let Ok(mut archive) = hashfs::Archive::open(&path) else {
+            continue;
+        };
+        let Ok(Some(listing)) = archive.list(folder) else {
+            continue;
+        };
+        for file in listing.files.iter().filter(|name| name.ends_with(".base")) {
+            let Ok(Some(bytes)) = archive.read(&format!("{folder}/{file}")) else {
+                continue;
+            };
+            for at in HEADER_LENGTH..bytes.len().saturating_sub(FLAGS_AT + 4) {
+                let Some(kind) = read_u32(&bytes, at).filter(|kind| matches!(*kind, ROAD | PREFAB))
+                else {
+                    continue;
+                };
+                let Some(id) = read_u64(&bytes, at + 4).filter(|id| known.contains(id)) else {
+                    continue;
+                };
+                // A road: bit 1 of the flags' fourth byte. A junction or other prefab: bit 17 of
+                // its flags (bit 1 of the third byte).
+                let is_hidden = match kind {
+                    ROAD => bytes[at + FLAGS_AT + 3] & (1 << 1) != 0,
+                    _ => bytes[at + FLAGS_AT + 2] & (1 << 1) != 0,
+                };
+                if is_hidden {
+                    hidden.insert(id);
+                }
+            }
+        }
+    }
+    hidden
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

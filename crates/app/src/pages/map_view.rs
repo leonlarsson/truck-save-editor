@@ -62,6 +62,22 @@ const DOT_METRES: f32 = 40.0;
 const ROAD_METRES: f32 = 14.0;
 const THINNEST_ROAD: f32 = 1.0;
 const WIDEST_ROAD: f32 = 6.0;
+/// The roads the game's own map leaves out, the ones a truck can't drive
+/// (`gamedata::hidden_roads`), once found: left out of the map unless the legend's "Roads you
+/// can't drive" (a setting, on unless turned off) is off, then drawn faintly under the others.
+static HIDDEN_ROADS: std::sync::OnceLock<HashSet<u64>> = std::sync::OnceLock::new();
+
+pub fn set_hidden_roads(hidden: HashSet<u64>) {
+    let _ = HIDDEN_ROADS.set(hidden);
+}
+
+/// Whether a road or junction is one the game's map leaves out.
+fn is_hidden(id: u64) -> bool {
+    HIDDEN_ROADS
+        .get()
+        .is_some_and(|hidden| hidden.contains(&id))
+}
+
 /// Farther out than this many metres a pixel, driven roads are drawn a pixel wider.
 const DRIVEN_WIDER_FROM: f32 = 40.0;
 /// The truck's marker's radius on screen, in pixels.
@@ -480,6 +496,10 @@ struct Look {
     roads: (bool, bool),
     /// Roads as dots, not lines (the player's choice, kept in the settings).
     as_dots: bool,
+    /// Tiles drawn again once the roads the game's map leaves out are known, and when they're
+    /// shown or hidden.
+    has_hidden: bool,
+    undrivable: bool,
 }
 
 /// The colours tiles are drawn in, as blue, green, red, alpha (GPUI's image order).
@@ -488,6 +508,8 @@ struct Palette {
     /// `None` for roads not shown.
     road: Option<[u8; 4]>,
     driven: Option<[u8; 4]>,
+    /// The roads a truck can't drive, when shown.
+    undrivable: Option<[u8; 4]>,
 }
 
 fn bgra(color: Rgba, alpha: f32) -> [u8; 4] {
@@ -701,6 +723,8 @@ impl MapView {
             scale: window.scale_factor(),
             roads: (self.layers.driven, self.layers.not_driven),
             as_dots: crate::settings::get(cx).map_roads_as_dots,
+            has_hidden: HIDDEN_ROADS.get().is_some(),
+            undrivable: !crate::settings::get(cx).map_hides_undrivable,
         };
         if self.look.as_ref() != Some(&look) {
             self.look = Some(look);
@@ -773,6 +797,8 @@ impl MapView {
                 .not_driven
                 .then(|| bgra(theme.muted_foreground.into(), 0.4)),
             driven: self.layers.driven.then(|| bgra(theme.primary.into(), 1.0)),
+            undrivable: (!crate::settings::get(cx).map_hides_undrivable)
+                .then(|| bgra(theme.muted_foreground.into(), 0.15)),
         };
         let look = self.look.clone();
         let scale = window.scale_factor();
@@ -1247,7 +1273,7 @@ fn road_lines(
     projection: &Projection,
     view: View,
     area: Bounds<Pixels>,
-    colours: (Option<Hsla>, Option<Hsla>),
+    colours: (Option<Hsla>, Option<Hsla>, Option<Hsla>),
 ) -> RoadLines {
     // Turned, the screen's corners can reach as far as its half diagonal from the middle.
     let reach =
@@ -1261,15 +1287,25 @@ fn road_lines(
     let width = (ROAD_METRES / view.metres_per_pixel).clamp(THINNEST_ROAD, WIDEST_ROAD);
     let near_screen = area.dilate(px(width * 2.0));
     let mut drawn = Vec::new();
-    for is_driven in [false, true] {
-        let Some(colour) = (if is_driven { colours.1 } else { colours.0 }) else {
+    // The roads a truck can't drive first (faintly, under the rest, when shown), then the ones
+    // not driven, then the driven ones.
+    for pass in 0..3 {
+        let colour = match pass {
+            0 => colours.2,
+            1 => colours.0,
+            _ => colours.1,
+        };
+        let Some(colour) = colour else {
             continue;
         };
         let mut runs: Vec<Vec<Point<Pixels>>> = Vec::new();
-        for line in lines
-            .iter()
-            .filter(|line| driven.contains(&line.id) == is_driven)
-        {
+        for line in lines.iter().filter(|line| {
+            if pass == 0 {
+                is_hidden(line.id)
+            } else {
+                !is_hidden(line.id) && driven.contains(&line.id) == (pass == 2)
+            }
+        }) {
             let on_screen = line.length() / view.metres_per_pixel;
             let pieces = ((on_screen / TURNED_PIECE).ceil() as usize).clamp(1, 64);
             let mut run: Vec<Point<Pixels>> = Vec::new();
@@ -1307,7 +1343,10 @@ fn road_lines(
             view.x + reach,
             view.z + reach,
         ) {
-            if !index.lined.contains(&road.id) && driven.contains(&road.id) == is_driven {
+            if !index.lined.contains(&road.id)
+                && !is_hidden(road.id)
+                && driven.contains(&road.id) == is_driven
+            {
                 let at = projection.project(road.x, road.z);
                 if near_screen.contains(&at) {
                     dots.push((colour, at));
@@ -1481,6 +1520,24 @@ fn draw_tile(
         }
     };
     let mut any = false;
+    // The roads a truck can't drive, faintly, under the rest, when shown.
+    if let Some(color) = palette.undrivable {
+        for line in lines.iter().filter(|line| is_hidden(line.id)) {
+            let length = line.length() / metres;
+            let steps = ((length / (width as f32 * 0.5).max(0.5)).ceil() as i64).clamp(1, 20_000);
+            for step in 0..=steps {
+                let at = line.point(step as f32 / steps as f32);
+                let x = ((at[0] - west) / metres) as i64 - width / 2;
+                let y = ((at[1] - north) / metres) as i64 - width / 2;
+                any = true;
+                for dy in 0..width {
+                    for dx in 0..width {
+                        put(x + dx, y + dy, color);
+                    }
+                }
+            }
+        }
+    }
     for is_driven in [false, true] {
         let color = if is_driven {
             palette.driven
@@ -1494,7 +1551,7 @@ fn draw_tile(
         let width = (width + if is_driven { driven_extra } else { 0 }).max(1);
         for line in lines
             .iter()
-            .filter(|line| driven.contains(&line.id) == is_driven)
+            .filter(|line| !is_hidden(line.id) && driven.contains(&line.id) == is_driven)
         {
             let length = line.length() / metres;
             let steps = ((length / (width as f32 * 0.5).max(0.5)).ceil() as i64).clamp(1, 20_000);
@@ -1517,7 +1574,7 @@ fn draw_tile(
         for road in roads
             .iter()
             .filter(|road| as_dots || !index.lined.contains(&road.id))
-            .filter(|road| driven.contains(&road.id) == is_driven)
+            .filter(|road| !is_hidden(road.id) && driven.contains(&road.id) == is_driven)
         {
             let x = ((road.x - west) / metres) as i64 - dot / 2;
             let y = ((road.z - north) / metres) as i64 - dot / 2;
@@ -1598,6 +1655,8 @@ impl Render for MapView {
                         .not_driven
                         .then(|| theme.background.blend(theme.muted_foreground.opacity(0.4))),
                     self.layers.driven.then_some(theme.primary),
+                    (!crate::settings::get(cx).map_hides_undrivable)
+                        .then(|| theme.background.blend(theme.muted_foreground.opacity(0.15))),
                 );
                 road_lines(index, driven, &projection, view, area, colours)
             }
@@ -1644,6 +1703,38 @@ impl Render for MapView {
                     cx.notify();
                 }))
         };
+        // The roads a truck can't drive: a filter like the others, but a setting, shared with
+        // Live's settings and kept between sessions. Off (left out) unless turned on, as the
+        // game's own map leaves them out.
+        let shows_undrivable = !crate::settings::get(cx).map_hides_undrivable;
+        let undrivable_item = crate::ui::button("layer-undrivable")
+            .ghost()
+            .xsmall()
+            .tip(if shows_undrivable {
+                t!(cx, "map-view-hide")
+            } else {
+                t!(cx, "map-view-show")
+            })
+            .child(
+                h_flex()
+                    .gap_1p5()
+                    .items_center()
+                    .text_xs()
+                    .when(!shows_undrivable, |this| this.opacity(0.45).line_through())
+                    .child(
+                        div()
+                            .size(rems(0.6))
+                            .rounded_full()
+                            .bg(cx.theme().muted_foreground.opacity(0.2)),
+                    )
+                    .child(t!(cx, "map-view-undrivable")),
+            )
+            .on_click(|_, _, cx| {
+                crate::settings::update(cx, |settings| {
+                    settings.map_hides_undrivable = !settings.map_hides_undrivable
+                });
+                cx.refresh_windows();
+            });
         let dot = |color: Hsla| {
             div()
                 .size(rems(0.6))
@@ -1708,6 +1799,7 @@ impl Render for MapView {
                 not_driven_label,
                 cx,
             ))
+            .child(undrivable_item)
             .child(item(
                 "layer-truck",
                 Layer::Truck,
@@ -2450,6 +2542,7 @@ mod tests {
         let palette = Palette {
             road: Some([1, 1, 1, 255]),
             driven: Some([2, 2, 2, 255]),
+            undrivable: None,
         };
         let driven: HashSet<u64> = [2].into_iter().collect();
         let whole = TileKey {
@@ -2484,6 +2577,7 @@ mod tests {
         let palette = Palette {
             road: Some([1, 1, 1, 255]),
             driven: Some([2, 2, 2, 255]),
+            undrivable: None,
         };
         let whole = TileKey {
             level: 0,

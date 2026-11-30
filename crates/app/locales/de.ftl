@@ -965,6 +965,8 @@ map-discover-roads-confirm-body = Jede Straße und Kreuzung der Karte, auch in d
 }, aber ob und wann, ist nicht bekannt. Rückgängig nimmt es bis zum Speichern zurück, und der Spielstand wird vorher gesichert.
 map-view-driven = Befahren
 map-view-not-driven = Noch nicht befahren
+map-view-undrivable = Nicht befahrbare Straßen
+map-view-hide-undrivable = Nicht befahrbare Straßen ausblenden
 map-view-truck = Dein Lkw
 map-view-as-dots = Straßen als Punkte
 map-view-garages = Deine Garagen
@@ -1303,6 +1305,7 @@ live-follow = Spieler folgen
 live-settings = Live-Einstellungen
 live-north-up = Norden oben
 live-north-up-note = Solange die Karte dir folgt, bleibt Norden oben. Aus, dreht sich die Karte beim Fahren mit.
+live-hide-undrivable-note = Wie die Karte des Spiels: lässt Straßen weg, die ein Lkw nicht erreicht. Noch etwas experimentell.
 live-settings-panels = Anzeigen
 live-settings-map = Auf der Karte
 live-part-speed = Tempo und Limit

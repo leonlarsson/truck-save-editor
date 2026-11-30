@@ -33,6 +33,9 @@ pub struct Settings {
     /// Whether maps draw each road as a dot where it is, as they did before they drew roads as
     /// lines (the legend's Roads as dots).
     pub map_roads_as_dots: bool,
+    /// Whether maps leave out the roads a truck can't drive, as the game's own map does (the
+    /// roads and junctions its map hides: `gamedata::hidden_roads`). On unless turned off.
+    pub map_hides_undrivable: bool,
     /// Whether Live's map, while it follows the player, keeps north up rather than turning as
     /// the player drives (Live's settings: North up).
     pub live_north_up: bool,
@@ -76,6 +79,7 @@ impl Default for Settings {
             // On unless turned off: a game update can need a new version of the editor.
             check_for_updates: true,
             map_roads_as_dots: false,
+            map_hides_undrivable: true,
             // North up, as the map has always been.
             live_north_up: true,
             live_hidden: LIVE_HIDDEN_AT_FIRST
@@ -198,6 +202,7 @@ impl Settings {
                 }
                 "check_for_updates" => settings.check_for_updates = value != "false",
                 "map_roads_as_dots" => settings.map_roads_as_dots = value == "true",
+                "map_hides_undrivable" => settings.map_hides_undrivable = value != "false",
                 "live_north_up" => settings.live_north_up = value != "false",
                 // The player's own list replaces the one Live starts with.
                 "live_hidden_chosen" | "live_hide" if !has_live_hidden => {
@@ -344,7 +349,7 @@ impl Settings {
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}",
+            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}",
             self.language.code(),
             if self.follow_system {
                 "system"
@@ -353,6 +358,7 @@ impl Settings {
             },
             self.check_for_updates,
             self.map_roads_as_dots,
+            self.map_hides_undrivable,
             self.live_north_up,
             match self.last_game {
                 Some(save::Game::Ets2) => "ets2",
@@ -467,6 +473,7 @@ mod tests {
             ],
             check_for_updates: false,
             map_roads_as_dots: true,
+            map_hides_undrivable: false,
             live_north_up: false,
             live_hidden: vec!["speed".to_string(), "trail".to_string()],
             last_game: Some(save::Game::Ats),
@@ -494,6 +501,8 @@ mod tests {
         let missing = Settings::parse("theme = own-9\ntheme_for_dark = light\n");
         assert_eq!(missing.theme, ThemeId::BuiltIn(BuiltIn::Light));
         assert_eq!(missing.theme_for_dark, ThemeId::BuiltIn(BuiltIn::Dark));
+        // Maps leave out the roads that can't be driven unless the file says otherwise.
+        assert!(odd.map_hides_undrivable);
         // Checking for updates is on unless the file says otherwise.
         assert!(odd.check_for_updates);
         // Live: north up unless the file says otherwise, and wear and the saved position hidden

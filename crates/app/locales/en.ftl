@@ -962,6 +962,8 @@ map-discover-roads-confirm-body = Every road and junction on the map, yours and 
 }, but whether it does, or when, isn't known. Undo takes it back until you save, and the save is backed up first.
 map-view-driven = Driven
 map-view-not-driven = Not driven yet
+map-view-undrivable = Roads you can't drive
+map-view-hide-undrivable = Hide roads you can't drive
 map-view-truck = Your truck
 map-view-as-dots = Roads as dots
 map-view-garages = Your garages
@@ -1300,6 +1302,7 @@ live-follow = Follow player
 live-settings = Live settings
 live-north-up = North up
 live-north-up-note = While the map follows you, north stays at the top. Off, the map turns as you drive.
+live-hide-undrivable-note = Like the game's own map: leaves out the streets and roads a truck can't reach. Somewhat experimental.
 live-settings-panels = Panels
 live-settings-map = On the map
 live-part-speed = Speed and limit

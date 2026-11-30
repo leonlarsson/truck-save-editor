@@ -1252,6 +1252,17 @@ fn settings_panel(
             keeps_north_up,
             Box::new(|page, checked, cx| page.set_north_up(checked, cx)),
         ))
+        .child(switch(
+            "live-hide-undrivable",
+            t!(cx, "map-view-hide-undrivable"),
+            t!(cx, "live-hide-undrivable-note"),
+            crate::settings::get(cx).map_hides_undrivable,
+            Box::new(|_, checked, cx| {
+                crate::settings::update(cx, |settings| settings.map_hides_undrivable = checked);
+                // Every map draws its roads again (World map's legend has the same filter).
+                cx.refresh_windows();
+            }),
+        ))
         .child(
             v_flex()
                 .gap_2()

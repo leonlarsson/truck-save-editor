@@ -307,6 +307,8 @@ fn load(cx: &mut App) {
     let game = current_game(cx);
     let dir = install_dir_of(cx, game);
     let roads_dir = dir.clone();
+    // For the roads the game's own map leaves out (`gamedata::hidden_roads`).
+    let hidden_dir = dir.clone();
     let language = crate::settings::get(cx).language.game_code();
     cx.spawn(async move |cx| {
         let (data, installed) = cx
@@ -364,10 +366,20 @@ fn load(cx: &mut App) {
         if !is_current {
             return;
         }
+        let hidden_from = roads.as_ref().map(|read| read.roads.clone());
         cx.update(|cx| {
             cx.set_global(MapRoads(roads));
             cx.refresh_windows();
         });
+        // Then the roads the game's own map leaves out (a few seconds more), for the maps to
+        // leave out too.
+        if let (Some(roads), Some(dir)) = (hidden_from, hidden_dir) {
+            let hidden = cx
+                .background_spawn(async move { gamedata::hidden_roads(game, &dir, &roads) })
+                .await;
+            crate::pages::map_view::set_hidden_roads(hidden);
+            cx.update(|cx| cx.refresh_windows());
+        }
         // Development builds only: `TSE_READY_FILE=<path>` is written once the game's data and
         // its map are read, the last of what loads in the background, so a script taking
         // screenshots (`scripts/screenshots.sh`) knows when to start instead of guessing.
