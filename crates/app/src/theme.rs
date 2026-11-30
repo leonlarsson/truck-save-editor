@@ -123,6 +123,44 @@ pub fn show_mode(is_dark: bool, window: &mut Window, cx: &mut App) {
     note_bevels(cx);
 }
 
+/// Shows a theme for now, whatever the settings say, and keeps nothing (`TSE_SCRIPT`'s
+/// `theme night-cab`, for pictures of each theme). The next `show` or `show_mode` puts the
+/// settings' themes back.
+pub fn show_for_now(theme: ThemeId, window: &mut Window, cx: &mut App) {
+    let Some(base) = cx.try_global::<BaseThemes>() else {
+        return;
+    };
+    let settings = crate::settings::get(cx);
+    let is_dark = settings.is_dark(theme).unwrap_or(false);
+    let base = if is_dark { &base.dark } else { &base.light };
+    let config = with_colours(base, &colours(theme, &settings), shape(theme, &settings));
+    Theme::update(cx, |shown| {
+        if is_dark {
+            shown.dark_theme = config;
+        } else {
+            shown.light_theme = config;
+        }
+    });
+    let mode = if is_dark {
+        ThemeMode::Dark
+    } else {
+        ThemeMode::Light
+    };
+    Theme::change(mode, Some(window), cx);
+    fit_sheets(cx);
+    SHOWN_FOR_NOW.with(|cell| cell.set(Some(theme)));
+    let has_bevels = shape(theme, &settings).has_bevels.unwrap_or(false);
+    let values = colours(theme, &settings);
+    BEVEL.with(|cell| {
+        cell.set(has_bevels.then(|| {
+            (
+                crate::themes::app_colour("bevel.light", &values),
+                crate::themes::app_colour("bevel.dark", &values),
+            )
+        }))
+    });
+}
+
 /// Side panels (sheets) reach the top of the window. The kit leaves room for a title bar drawn by
 /// the app; this app uses the system's, so that room was an empty strip.
 fn fit_sheets(cx: &mut App) {
@@ -132,6 +170,8 @@ fn fit_sheets(cx: &mut App) {
 /// Puts the themes for light and dark into the kit, which shows one by its mode: the chosen
 /// theme in its mode's place, and the system's choice in the other.
 fn install(cx: &mut App) {
+    // The settings' themes again, in place of one shown for now.
+    SHOWN_FOR_NOW.with(|cell| cell.set(None));
     let Some(base) = cx.try_global::<BaseThemes>() else {
         return;
     };
@@ -213,8 +253,22 @@ fn with_colours(base: &Rc<ThemeConfig>, colours: &Colours, shape: Shape) -> Rc<T
     }
 }
 
+thread_local! {
+    /// A theme shown for now by `show_for_now` (for pictures), which `shown` reports until the
+    /// next `show` or `show_mode` puts the settings' themes back.
+    static SHOWN_FOR_NOW: std::cell::Cell<Option<ThemeId>> = const { std::cell::Cell::new(None) };
+}
+
+/// A theme shown for now (for pictures), if one is.
+pub fn shown_for_now() -> Option<ThemeId> {
+    SHOWN_FOR_NOW.with(|cell| cell.get())
+}
+
 /// The theme shown now.
 pub fn shown(cx: &App) -> ThemeId {
+    if let Some(theme) = SHOWN_FOR_NOW.with(|cell| cell.get()) {
+        return theme;
+    }
     let settings = crate::settings::get(cx);
     if !settings.follow_system {
         settings.theme

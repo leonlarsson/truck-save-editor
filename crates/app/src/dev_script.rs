@@ -34,6 +34,8 @@ pub enum Step {
     /// Shows the theme chosen for the system's light (`false`) or dark (`true`), without keeping
     /// it.
     Theme(bool),
+    /// Shows a built-in theme by its name (`night-cab`), without keeping it.
+    ThemeNamed(crate::themes::ThemeId),
     Run(String),
     Open(save::VehicleKind),
     /// Opens the panel of the first truck in a garage with a hired driver (`true`) or with no
@@ -73,7 +75,7 @@ pub fn parse(text: &str) -> Vec<Step> {
             "theme" => match rest {
                 "light" => Some(Step::Theme(false)),
                 "dark" => Some(Step::Theme(true)),
-                _ => None,
+                name => crate::themes::ThemeId::from_code(name).map(Step::ThemeNamed),
             },
             "run" if !rest.is_empty() => Some(Step::Run(rest.to_string())),
             "pick" => rest.parse().ok().map(Step::Pick),
@@ -193,6 +195,10 @@ pub fn act(
     let step_fills = step == Step::OpenTruckFill;
     match step {
         Step::Page(page) => workspace.go_to(page, cx),
+        Step::ThemeNamed(theme) => {
+            crate::theme::show_for_now(theme, window, cx);
+            window.refresh();
+        }
         Step::Theme(is_dark) => {
             crate::theme::show_mode(is_dark, window, cx);
             window.refresh();
@@ -282,13 +288,16 @@ mod tests {
     #[test]
     fn reads_a_script() {
         let steps = parse(
-            "# a note\npage gallery\ntheme dark\nrun Visit every city\nopen trailer\nclose\nwait 500\nshot gallery-dark\nfly away\n",
+            "# a note\npage gallery\ntheme dark\ntheme night-cab\ntheme no-such-theme\nrun Visit every city\nopen trailer\nclose\nwait 500\nshot gallery-dark\nfly away\n",
         );
         assert_eq!(
             steps,
             [
                 Step::Page(Page::Gallery),
                 Step::Theme(true),
+                Step::ThemeNamed(crate::themes::ThemeId::BuiltIn(
+                    crate::themes::BuiltIn::NightCab
+                )),
                 Step::Run("Visit every city".to_string()),
                 Step::Open(save::VehicleKind::Trailer),
                 Step::Close,

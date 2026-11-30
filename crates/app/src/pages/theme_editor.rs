@@ -944,7 +944,10 @@ fn is_long(items: usize) -> bool {
 /// The menu that chooses the theme: Same as the system, or any theme, always.
 pub fn theme_menu(id: &'static str, cx: &App) -> impl IntoElement {
     let settings = settings::get(cx);
-    let label = if settings.follow_system {
+    // A theme shown for a picture is the one the menu names.
+    let label = if let Some(theme) = theme::shown_for_now() {
+        theme::name(theme, cx)
+    } else if settings.follow_system {
         t!(cx, "settings-appearance-system")
     } else {
         theme::name(settings.theme, cx)

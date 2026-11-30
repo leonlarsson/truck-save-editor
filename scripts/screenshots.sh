@@ -164,6 +164,30 @@ pages="overview statistics wrapped coach-career fleet world-map gallery"
         echo "shot $notes/garage"
         echo "close"
     fi
+    # The themes: the README's one picture (the theme panel over Night cab), and with a version,
+    # a page in each of a few built-in themes. Shown for the picture only: nothing is kept.
+    echo "theme night-cab"
+    echo "page overview"
+    echo "run Edit theme"
+    echo "wait 800"
+    echo "shot screenshots/themes"
+    echo "close"
+    if [ -n "$version" ]; then
+        echo "shot $notes/theme-night-cab"
+        echo "theme old-steam"
+        echo "page fleet"
+        echo "wait 500"
+        echo "shot $notes/theme-old-steam"
+        echo "theme xp"
+        echo "page overview"
+        echo "wait 500"
+        echo "shot $notes/theme-xp"
+        echo "theme retro-light"
+        echo "page statistics"
+        echo "wait 1500"
+        echo "shot $notes/theme-retro-light"
+    fi
+    echo "theme dark"
     # The save dialog last, with a few changes to show (nothing is written: it's only opened).
     echo "page overview"
     echo "run Visit every city"
