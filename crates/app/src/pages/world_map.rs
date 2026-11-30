@@ -240,3 +240,16 @@ fn confirm_discover_roads(
             })
     });
 }
+
+impl WorldMapPage {
+    /// Zooms the map in (`true`) or out a step (`TSE_SCRIPT`'s `zoom`, for pictures).
+    pub fn zoom(&mut self, is_in: bool, cx: &mut Context<Self>) {
+        self.map_view.update(cx, |map, cx| {
+            if is_in {
+                map.zoom_in(cx)
+            } else {
+                map.zoom_out(cx)
+            }
+        });
+    }
+}

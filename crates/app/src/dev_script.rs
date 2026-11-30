@@ -53,6 +53,11 @@ pub enum Step {
     Pick(usize),
     /// Zooms Live's map in (`true`) or out, this many steps.
     Zoom(bool, u32),
+    /// Opens World map on a city, by its token (`istanbul`), close up.
+    Find(String),
+    /// Shows (`true`) or hides the roads a truck can't drive on every map: the setting Live's
+    /// settings and World map's legend change.
+    Undrivable(bool),
     Close,
     Wait(u64),
     Shot(String),
@@ -79,6 +84,12 @@ pub fn parse(text: &str) -> Vec<Step> {
             },
             "run" if !rest.is_empty() => Some(Step::Run(rest.to_string())),
             "pick" => rest.parse().ok().map(Step::Pick),
+            "find" if !rest.is_empty() => Some(Step::Find(rest.to_string())),
+            "undrivable" => match rest {
+                "shown" => Some(Step::Undrivable(true)),
+                "hidden" => Some(Step::Undrivable(false)),
+                _ => None,
+            },
             "zoom" => {
                 let (way, times) = rest.split_once(' ').unwrap_or((rest, "1"));
                 let times = times.trim().parse().ok();
@@ -273,6 +284,14 @@ pub fn act(
         Step::Pick(count) => workspace.dev_pick(count, cx),
         Step::Exported(is_folder) => workspace.dev_exported(is_folder, cx),
         Step::Zoom(is_in, times) => workspace.dev_zoom(is_in, times, cx),
+        Step::Find(token) => {
+            workspace.go_to(Page::WorldMap, cx);
+            crate::workspace::show_on_world_map(crate::pages::world_map::MapSpot::City(token), cx);
+        }
+        Step::Undrivable(is_shown) => {
+            crate::settings::update(cx, |settings| settings.map_hides_undrivable = !is_shown);
+            cx.refresh_windows();
+        }
         Step::Close => {
             window.close_dialog(cx);
             window.close_sheet(cx);
@@ -288,7 +307,7 @@ mod tests {
     #[test]
     fn reads_a_script() {
         let steps = parse(
-            "# a note\npage gallery\ntheme dark\ntheme night-cab\ntheme no-such-theme\nrun Visit every city\nopen trailer\nclose\nwait 500\nshot gallery-dark\nfly away\n",
+            "# a note\npage gallery\ntheme dark\ntheme night-cab\ntheme no-such-theme\nundrivable shown\nrun Visit every city\nopen trailer\nclose\nwait 500\nshot gallery-dark\nfly away\n",
         );
         assert_eq!(
             steps,
@@ -298,6 +317,7 @@ mod tests {
                 Step::ThemeNamed(crate::themes::ThemeId::BuiltIn(
                     crate::themes::BuiltIn::NightCab
                 )),
+                Step::Undrivable(true),
                 Step::Run("Visit every city".to_string()),
                 Step::Open(save::VehicleKind::Trailer),
                 Step::Close,

@@ -152,6 +152,16 @@ pages="overview statistics wrapped coach-career fleet world-map gallery"
         echo "wait 10000"
         echo "shot $notes/make-a-job"
         echo "close"
+        # Roads you can't drive: World map close in on a busy city, left out (the default) and
+        # shown faintly, joined into one picture afterwards (scripts/split-picture.py).
+        echo "find istanbul"
+        echo "zoom in 5"
+        echo "wait 3000"
+        echo "shot $notes/undrivable-hidden"
+        echo "undrivable shown"
+        echo "wait 3000"
+        echo "shot $notes/undrivable-shown"
+        echo "undrivable hidden"
         # Adding drivers: the panel to pick one, and a garage's panel with its Add and Fill.
         echo "page drivers"
         echo "run Add a driver…"
@@ -204,6 +214,15 @@ pages="overview statistics wrapped coach-career fleet world-map gallery"
 # The app drives itself through the steps; drive.sh saves each picture under docs/.
 "$repo/scripts/drive.sh" "$slot" "$work/script.txt" "$repo/docs" \
     TSE_PAGE=overview TSE_THEME=light TSE_FIND_CITY=hamburg TSE_WRAPPED_PAUSED=1
+
+# The two pictures of the roads you can't drive, as one: the map's area, left out on the left and
+# shown on the right, the line a little right of the middle so the city's name isn't cut.
+if [ -n "$version" ] && [ -f "$repo/docs/release-notes/$version/undrivable-hidden.png" ]; then
+    notes_dir="$repo/docs/release-notes/$version"
+    python3 -I "$repo/scripts/split-picture.py" "$notes_dir/undrivable-hidden.png" \
+        "$notes_dir/undrivable-shown.png" "$notes_dir/undrivable.png" 265 280 1205 733 0.56
+    rm "$notes_dir/undrivable-hidden.png" "$notes_dir/undrivable-shown.png"
+fi
 
 # The start screen, with only the demo profiles to list (TSE_PROFILE_DIRS_ONLY).
 profile_dirs="$ets2_profiles"

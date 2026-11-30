@@ -475,9 +475,14 @@ impl Workspace {
     }
 
     pub(crate) fn dev_zoom(&mut self, is_in: bool, times: u32, cx: &mut Context<Self>) {
+        // The map on screen: World map's, or Live's.
         if let Some(opened) = &self.opened {
             for _ in 0..times {
-                opened.live.update(cx, |page, cx| page.zoom(is_in, cx));
+                if self.page == Page::WorldMap {
+                    opened.world_map.update(cx, |page, cx| page.zoom(is_in, cx));
+                } else {
+                    opened.live.update(cx, |page, cx| page.zoom(is_in, cx));
+                }
             }
         }
     }
