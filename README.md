@@ -115,7 +115,7 @@ A page of its own, for saves with a coach career:
 ### The map: Cities, World map, Gallery
 
 - **Cities**: every city of the game, counted as the game counts them, whether you've been there, and its truck dealer and recruitment agency. Visit every city, unlock every dealer and agency, or open one city to visit it (or not), unlock or lock its dealer or agency, open its garage, or show it on the map.
-- **World map**: every road and junction on the game's map, the ones you've driven highlighted, with city names, your garages, your truck, and the viewpoints and photo trophies in the game's own icons. Zoom with the mouse wheel and drag to move; the legend shows and hides each part. Click a city, a garage, your truck, a viewpoint or a photo trophy to open it, or find a city.
+- **World map**: every road you can drive, as the game's own map shows them (the rest faintly, if you want them), the ones you've driven highlighted, with city names, your garages, your truck, and the viewpoints and photo trophies in the game's own icons. Zoom with the mouse wheel and drag to move; the legend shows and hides each part. Click a city, a garage, your truck, a viewpoint or a photo trophy to open it, or find a city.
 - **Discover every road**: the whole map explored (100 % in game), from the game's own map files. Or **forget visited roads** and start the map over.
 - Your position: a free **quick travel** when the save loads (the game lets you pick any city you've visited), or the exact spot from another save of the profile.
 

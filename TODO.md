@@ -226,9 +226,9 @@ A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`doc
 
 ## 1.0.0
 
-- [ ] Retake the README pictures with themes in them (`scripts/screenshots.sh`).
-- [ ] A last look through open issues.
-- [ ] Release notes, then the draft (the owner's "make the draft").
+- [x] Retake the README pictures with themes in them (`scripts/screenshots.sh`).
+- [x] A last look through open issues (2026-12-01: one, a feature request: a save's files as text).
+- [x] Release notes, then the draft (the owner's "make the draft"; restaged 2026-12-01 with the save-safety fixes).
 
 ## Later
 
