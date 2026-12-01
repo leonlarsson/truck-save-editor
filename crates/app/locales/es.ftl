@@ -1079,6 +1079,7 @@ profile-tools-failed = No ha funcionado: { $error }
 
 # The player's truck and position
 player-truck = Tu camión
+player-truck-row = Tu camión
 player-truck-yours = Este lo conduces tú
 player-drive = Conducirlo tú
 player-drive-tooltip = Lo convierte en tu camión: quien lo conducía recibe el tuyo, y su garaje pasa a ser tu oficina central. Está en tu posición cuando cargas la partida.
@@ -1140,6 +1141,7 @@ day-sunday = Domingo
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h { $minutes } min
 player-trailer = Tu remolque
+player-trailer-row = Tu remolque
 player-trailer-none = Ninguno
 player-trailer-yours = Este lo llevas tú
 player-pull = Llevarlo tú

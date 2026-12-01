@@ -39,7 +39,7 @@ start-folder-drop = 也可以把存档或档案文件夹拖到这个窗口上。
 start-folder-choose = 选择包含存档的文件夹
 start-folder-not-saves = { $path } 中没有存档或档案。请选择游戏的 profiles 文件夹、某个档案的文件夹，或某个存档的文件夹。
 start-slot-missing = 需要 { $count } 个未安装的 DLC 或模组
-start-slot-number = 存档位 { $number }
+start-slot-number = 存档 { $number }
 start-slot-search = 按名称或存档序号搜索
 start-profile = 档案
 start-profile-search = 搜索档案…
@@ -120,14 +120,14 @@ quit-unsaved-title = 不保存“{ $name }”就退出？
 quit-unsaved-confirm = 不保存并退出
 save-confirm-title = 保存对“{ $name }”的更改？
 cancel = 取消
-save-as-new-slot = 另存为新存档位
-save-as-new-slot-tooltip = 把更改写入一个新的存档位，这个存档保持不变。
-save-as-new-slot-loose = 这个存档是单独的，不在任何档案里，所以没有可以添加存档位的档案。
+save-as-new-slot = 另存为新存档
+save-as-new-slot-tooltip = 把更改写入一个新的存档，这个存档保持不变。
+save-as-new-slot-loose = 这个存档是单独的，不在任何档案里，所以没有可以添加存档的档案。
 new-slot-name = { $name }（已编辑）
 saved-as-new-title = 已保存并检查为“{ $name }”
-saved-as-new-body = “{ $original }”没有改变。你现在编辑的是新的存档位。
-save-confirm-note = 会先备份这个存档位，写入后还会重新读取并检查存档。保存前请关闭游戏：游戏退出时会覆盖存档。
-save-confirm-cloud = 这个档案在 Steam 云中：如果 Steam 问你保留哪个副本，请选择这台电脑上的那个。“另存为新存档位”不可用，因为游戏只列出它自己创建的存档；如果想保留这个存档不变，请改为覆盖另一个存档。
+saved-as-new-body = “{ $original }”没有改变。你现在编辑的是新的存档。
+save-confirm-note = 会先备份这个存档，写入后还会重新读取并检查存档。保存前请关闭游戏：游戏退出时会覆盖存档。
+save-confirm-cloud = 这个档案在 Steam 云中：如果 Steam 问你保留哪个副本，请选择这台电脑上的那个。“另存为新存档”不可用，因为游戏只列出它自己创建的存档；如果想保留这个存档不变，请改为覆盖另一个存档。
 save-prepare-failed = 无法准备存档
 save-no-backup-folder-title = 无法保存
 save-no-backup-folder = 没有可以存放备份的文件夹，所以什么都没有写入。
@@ -142,10 +142,10 @@ save-over-no-backups = 没有地方存放备份，所以什么都没有写入。
 saved-over-title = 已覆盖保存“{ $name }”并检查
 saved-over-body = “{ $original }”没有改变。你现在编辑的是另一个存档。
 duplicate-tooltip = 复制…
-duplicate-cloud = 在 Steam 云上，游戏只列出它自己写入的存档，所以在这里复制的副本不会显示在游戏中。请在游戏中保存到新的存档位，或把整个档案复制为本地档案（档案工具）。
+duplicate-cloud = 在 Steam 云上，游戏只列出它自己写入的存档，所以在这里复制的副本不会显示在游戏中。请在游戏中保存到新的存档，或把整个档案复制为本地档案（档案工具）。
 duplicate-loose = 单独的存档没有档案可以放副本。
 duplicate-title = 复制“{ $name }”？
-duplicate-body = 副本“{ $copy }”会放在档案的一个新存档位中。“{ $name }”保持不变。
+duplicate-body = 副本“{ $copy }”会放在档案的一个新存档中。“{ $name }”保持不变。
 duplicate-confirm = 复制
 duplicate-name = { $name }（副本）
 duplicated-title = 已复制为“{ $name }”
@@ -358,17 +358,17 @@ settings-game-not-game = 这个文件夹里没有游戏：找不到 def.scs。
 settings-game-choose = 选择文件夹…
 settings-game-automatic = 自动查找
 settings-backups = 备份
-settings-backups-description = 每次保存存档位时都会备份，备份存放在这里，位于游戏文件夹之外。
+settings-backups-description = 每次保存存档时都会备份，备份存放在这里，位于游戏文件夹之外。
 settings-backups-open = 打开文件夹
 game-settings = 游戏内
 game-settings-description = 游戏本身的设置，保存在它的 config.cfg 中。每次修改前都会先备份这个文件。
 game-settings-console = 开发者控制台（在游戏中按 ~ 打开）
-game-settings-convoy = 联运最多 { $count } 辆卡车
+game-settings-convoy = 联运最多 { $count } 人
 game-settings-running = 请先关闭游戏再修改这些设置：游戏退出时会写入自己的设置。
 game-settings-none = 找不到游戏的设置文件。请先启动一次游戏，然后再回来。
 game-settings-failed = 无法修改游戏设置：{ $error }
 settings-updates = 更新
-settings-updates-description = 编辑器可以向 GitHub 查询是否有新版本。这是它唯一会联网的时候，不会发送任何关于你或你的存档的信息。更新就是下载新版本并替换 .exe；你的设置和备份都会保留。
+settings-updates-description = 编辑器可以向 GitHub 查询是否有新版本。只有这时候才会联网，不会发送任何关于你或你的存档的信息。更新就是下载新版本并替换 .exe；你的设置和备份都会保留。
 updates-not-checked = 尚未检查。
 updates-checking = 正在检查…
 updates-up-to-date = 你使用的是最新版本（{ $version }）。
@@ -409,8 +409,7 @@ palette-go = { $page }
 palette-max-truck-skills = 所有卡车技能升满
 palette-max-coach-skills = 所有客车技能升满
 palette-all-adr = { $game ->
-    [ats] 所有危险货物类别
-   *[other] 所有 ADR 类别
+   *[other] 所有危险货物类别
 }
 palette-repair-trucks = 修理所有卡车
 palette-repair-coaches = 修理所有客车
@@ -433,24 +432,24 @@ palette-report = 在 GitHub 上报告问题
 ## Backups
 
 backups = 备份
-backups-intro = 每次保存时都会备份存档位，备份存放在游戏文件夹之外。恢复备份前会先备份当前的内容，所以恢复也可以撤回。
+backups-intro = 每次保存时都会备份存档，备份存放在游戏文件夹之外。恢复备份前会先备份当前的内容，所以恢复也可以撤回。
 backups-none = 还没有备份
-backups-none-body = 第一次保存这个存档位时会创建备份。
+backups-none-body = 第一次保存这个存档时会创建备份。
 backup-made-at = 创建于 { $time }（UTC）
 backup-show = 在文件夹中显示
 backup-restore = 恢复
 restore-title = 从这个备份恢复“{ $name }”？
 restore-body = { $changes ->
-    [0] 存档位当前的内容会先备份。
-   *[other] 存档位当前的内容会先备份。你未保存的 { $changes } 项更改将会丢失。
+    [0] 存档当前的内容会先备份。
+   *[other] 存档当前的内容会先备份。你未保存的 { $changes } 项更改将会丢失。
 }
 restored-title = 已恢复“{ $name }”
-restored-body = 存档位已重新打开，内容与备份时一致。
+restored-body = 存档已重新打开，内容与备份时一致。
 restore-failed = 无法恢复“{ $name }”
 
 ## Overview
 
-amount-hint = 试试 2.5m、10k、+1m 或 -500k。
+amount-hint = 试试 2.5M、10K、+1M 或 -500K。
 company-section = 你的公司
 profile-name = 档案名称
 company-name = 公司名称
@@ -462,7 +461,7 @@ experience = 卡车经验
 experience-description = 你作为卡车司机的等级。
 experience-label = 卡车经验值
 coach-experience = 客车经验
-coach-experience-description = 客车驾驶是一项独立的生涯。
+coach-experience-description = 客车模式的等级是独立的。
 coach-experience-label = 客车经验值
 experience-unit = XP
 experience-amount = { $amount } XP
@@ -636,8 +635,7 @@ drivers-summary = { $count ->
 }
 drivers-max-all = 所有驾驶员升满
 drivers-max-all-tooltip = { $game ->
-    [ats] 为每名已雇用的驾驶员把所有技能升到最高等级，并解锁所有危险货物类别。
-   *[other] 为每名已雇用的驾驶员把所有技能升到最高等级，并解锁所有 ADR 类别。
+   *[other] 为每名已雇用的驾驶员把所有技能升到最高等级，并解锁所有危险货物类别。
 }
 drivers-maxed = { $count } 名驾驶员已升满
 column-hometown = 家乡
@@ -867,7 +865,7 @@ map-view-find = 查找城市…
 # Truck and trailer details
 plate-colours = 车牌颜色
 plate-colours-pick = 选择…
-plate-world-of-trucks = 你的卡车总是挂着你的卡车世界车牌：每次读取存档时，游戏都会把它装到属于你的那辆卡车上。在卡车世界中更改它：My page → Profile customization（选 Game default 则把车牌交还给游戏）。
+plate-world-of-trucks = 你的卡车总是挂着你的卡车世界车牌：每次读取存档时，游戏都会把它装到属于你的那辆卡车上。在卡车世界网站中更改它：My page → Profile customization（选 Game default 则把车牌交还给游戏）。
 plate-plain = 游戏自带车牌
 plate-black-on-yellow = 黄底黑字
 plate-black-on-white = 白底黑字
@@ -935,16 +933,16 @@ profile-tools-backup-description = 整个档案的副本（所有存档、照片
 profile-tools-backup-now = 立即备份
 profile-tools-backed-up = 已备份（{ $size } MB）。
 profile-tools-copy = 复制档案
-profile-tools-copy-description = 新建第二个档案，包含这个档案的全部内容，使用新名称。它创建在这台电脑上（Steam 云只显示游戏自己创建的档案），并且不带你的卡车世界登录：如有需要，在游戏中关联即可。
+profile-tools-copy-description = 使用新名称新建第二个档案，内容与当前档案一致。它创建在这台电脑上（Steam 云只显示游戏自己创建的档案），并且不带你的卡车世界登录：如有需要，在游戏中关联即可。
 profile-tools-copy-suggestion = { $name } 副本
-profile-tools-copy-now = 创建副本
+profile-tools-copy-now = 复制档案
 profile-tools-copied = 已创建“{ $name }”。它已出现在游戏的档案列表中。
 profile-tools-copy-name-empty = 给副本起个名字。
 profile-tools-copy-name-taken = 已有同名档案。
 profile-tools-copy-no-documents = 找不到游戏在“文档”中的文件夹。先启动一次游戏，然后再试。
 profile-tools-settings = 复制设置
-profile-tools-settings-description = 用这个档案的画面、控制和游戏选项覆盖另一个档案的设置。另一个档案原有的设置会先备份。
-profile-tools-settings-pick = 选择档案…
+profile-tools-settings-description = 用当前档案的画面、控制和游戏选项覆盖到目标档案。目标档案原有的设置会先备份。
+profile-tools-settings-pick = 选择目标档案
 profile-tools-settings-now = 复制设置
 profile-tools-settings-copied = 已复制到“{ $name }”。
 profile-tools-settings-none = 没有其他可以复制设置过去的档案。
@@ -953,8 +951,9 @@ profile-tools-failed = 操作失败：{ $error }
 
 # The player's truck and position
 player-truck = 你的卡车
-player-truck-yours = 你在驾驶这辆
-player-drive = 自己驾驶
+player-truck-row = 使用情况
+player-truck-yours = 正在驾驶
+player-drive = 未使用，点击设置为当前驾驶车辆
 player-drive-tooltip = 把它设为你的卡车：原来驾驶它的人会得到你的卡车，它所在的车库成为你的总部。读取存档时它会在你的位置。
 player-why-on-job = 请先完成或取消进行中的任务。
 player-why-not-in-garage = 只有车库里的卡车才能设为你的卡车。
@@ -1013,9 +1012,10 @@ day-sunday = 周日
 duration-minutes = { $minutes } 分钟
 duration-hours = { $hours } 小时 { $minutes } 分钟
 player-trailer = 你的挂车
+player-trailer-row = 使用情况
 player-trailer-none = 无
 player-trailer-yours = 你正在使用这辆挂车
-player-pull = 使用这辆挂车
+player-pull = 未使用，点击设置为正在使用的挂车
 player-pull-tooltip = 把它设为你正在使用的挂车。如果挂车没有连上，请在游戏中连接。
 
 # Picking rows
@@ -1281,7 +1281,7 @@ wrapped-note = 封面上的行程是推测出来的：沿你已探索道路的�
 wrapped-money = { $currency }{ $amount }
 wrapped-times = { $count } 次
 wrapped-label-distance = 里程
-wrapped-label-trucks = 你的卡车
+wrapped-label-trucks = 使用情况
 wrapped-label-time = 时间
 wrapped-label-cargo = 货物
 wrapped-label-borders = 足迹

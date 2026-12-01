@@ -742,7 +742,7 @@ impl Render for VehicleDetail {
                                 }))
                                 .into_any_element()
                         };
-                        fact(t!(cx, "player-truck"), content, cx)
+                        fact(t!(cx, "player-truck-row"), content, cx)
                     }))
                     .children((vehicle.kind == VehicleKind::Trailer).then(|| {
                         let session = self.session.read(cx);
@@ -787,7 +787,7 @@ impl Render for VehicleDetail {
                                 }))
                                 .into_any_element()
                         };
-                        fact(t!(cx, "player-trailer"), content, cx)
+                        fact(t!(cx, "player-trailer-row"), content, cx)
                     }))
                     .children(has_badge.then(|| {
                         let id = self.id.clone();

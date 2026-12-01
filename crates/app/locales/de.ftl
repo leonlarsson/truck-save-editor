@@ -1075,6 +1075,7 @@ profile-tools-failed = Das hat nicht geklappt: { $error }
 
 # The player's truck and position
 player-truck = Dein Lkw
+player-truck-row = Dein Lkw
 player-truck-yours = Diesen fährst du selbst
 player-drive = Selbst fahren
 player-drive-tooltip = Macht ihn zu deinem Lkw: Wer ihn gefahren hat, bekommt deinen, und seine Garage wird dein Hauptquartier. Er steht an deiner Position, wenn du den Spielstand lädst.
@@ -1136,6 +1137,7 @@ day-sunday = Sonntag
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h { $minutes } min
 player-trailer = Dein Auflieger
+player-trailer-row = Dein Auflieger
 player-trailer-none = Keiner
 player-trailer-yours = Diesen ziehst du selbst
 player-pull = Selbst ziehen
