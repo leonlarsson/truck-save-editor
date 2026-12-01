@@ -9,7 +9,7 @@ use gpui_kit::component::{
     ActiveTheme as _, Selectable as _, StyledExt as _,
     button::Button,
     color_picker::{ColorPicker, ColorPickerState},
-    input::{Input, InputState},
+    input::{Editor, EditorState, Input, InputState},
     select::{Select, SelectDelegate, SelectItem, SelectState},
 };
 use gpui_kit::{App, BoxShadow, ElementId, Entity, Hsla, Styled, hsla, point, px};
@@ -52,6 +52,12 @@ pub fn dropdown_button(id: impl Into<ElementId>) -> Button {
 /// A text field, sunken when the theme shown has bevels. Use it in place of `Input::new`.
 pub fn input(state: &Entity<InputState>) -> Input {
     bevelled(Input::new(state), false)
+}
+
+/// A box of text with line numbers (a save's file as text), sunken like a text field when the
+/// theme shown has bevels. Use it in place of `Editor::new`.
+pub fn editor(state: &Entity<EditorState>) -> Editor {
+    bevelled(Editor::new(state), false)
 }
 
 /// A dropdown, sunken like a text field when the theme shown has bevels. Use it in place of

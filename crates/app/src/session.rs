@@ -50,7 +50,60 @@ pub struct Session {
     /// asked for after a change. Every page reads from it, so they all agree: a repair shows in
     /// All data, an All data edit shows in Fleet. A `RefCell` because building it is a cache
     /// fill, not a change, and reading the session only gives `&self`.
-    preview: std::cell::RefCell<Option<Arc<sii::Document>>>,
+    preview: std::cell::RefCell<Option<Preview>>,
+}
+
+/// The files of a save that All data's Text shows: the slot's two, and the profile's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SaveFile {
+    /// `game.sii`: the save itself.
+    Game,
+    /// `info.sii`: the summary the game's list of saves shows (money, level, DLCs).
+    Info,
+    /// `profile.sii`: the profile's (company and profile name, face, mods), for every save in
+    /// it. Never with its World of Trucks login (`save::without_login`).
+    Profile,
+}
+
+impl SaveFile {
+    /// The file's name, as the game names it.
+    pub fn name(self) -> &'static str {
+        match self {
+            SaveFile::Game => "game.sii",
+            SaveFile::Info => "info.sii",
+            SaveFile::Profile => "profile.sii",
+        }
+    }
+}
+
+/// A value edited as text (All data's Text, or a file imported) that All data's own edits can't
+/// hold: a list made longer or shorter, or a value in `info.sii` or `profile.sii`.
+#[derive(Clone, Debug, PartialEq)]
+enum FileEdit {
+    /// A value, or one item of a list (the path's index).
+    Value(String),
+    /// A whole list (the path has no index).
+    Items(Vec<String>),
+}
+
+impl FileEdit {
+    fn apply(&self, path: &FieldPath, document: &mut sii::Document) {
+        match self {
+            FileEdit::Value(text) => path.apply(document, text),
+            FileEdit::Items(items) => {
+                if let Some(mut unit) = document.unit_mut(&path.unit) {
+                    unit.set(&path.field, sii::Value::Array(items.clone()));
+                }
+            }
+        }
+    }
+}
+
+/// The slot as it would be written: its `game.sii`, and its `info.sii` when it has one.
+#[derive(Clone)]
+struct Preview {
+    game: Arc<sii::Document>,
+    info: Option<Arc<sii::Document>>,
 }
 
 /// Everything changed since the save was loaded (or last saved). Undo and Redo swap whole copies
@@ -85,6 +138,10 @@ struct Pending {
     unvisited_cities: BTreeSet<String>,
     /// Values changed in All data, by where they are; applied before the other changes.
     raw_edits: BTreeMap<FieldPath, String>,
+    /// Edits made as text that `raw_edits` can't hold (`FileEdit`), by file and where they are.
+    /// `game.sii`'s are applied just before `raw_edits`, `info.sii`'s after the editor brings it
+    /// in step with the save, `profile.sii`'s after the names.
+    file_edits: BTreeMap<(SaveFile, FieldPath), FileEdit>,
     /// Whether to make every job offer last at least a week (game time) when saving.
     keep_offers: bool,
     /// The company's new name (in the profile, so for every save in it).
@@ -176,6 +233,7 @@ impl Pending {
             visited_cities: BTreeSet::new(),
             unvisited_cities: BTreeSet::new(),
             raw_edits: BTreeMap::new(),
+            file_edits: BTreeMap::new(),
             keep_offers: false,
             company_name: None,
             profile_name: None,
@@ -567,16 +625,100 @@ impl Session {
     }
 
     pub fn preview(&self) -> Arc<sii::Document> {
+        self.cached_preview().game
+    }
+
+    /// The slot's `info.sii` (the summary the game's list of saves shows) as it would be written,
+    /// if the slot has one.
+    pub fn preview_info(&self) -> Option<Arc<sii::Document>> {
+        self.cached_preview().info
+    }
+
+    /// A file as it would be written, for All data's Text (`None`: the slot has no readable
+    /// `info.sii`, or the profile no readable `profile.sii`). The profile's never holds its World
+    /// of Trucks login.
+    pub fn file_preview(&self, file: SaveFile) -> Option<Arc<sii::Document>> {
+        match file {
+            SaveFile::Game => Some(self.preview()),
+            SaveFile::Info => self.preview_info(),
+            SaveFile::Profile => {
+                let profile = self
+                    .prepared_profile()
+                    .or_else(|| self.profile_file.clone())?;
+                Some(Arc::new(save::without_login(&profile)))
+            }
+        }
+    }
+
+    /// Makes the changes found in a file edited as text (or imported), as one step of Undo.
+    /// `game.sii`'s values are All data edits like any other (Values shows them, Revert puts them
+    /// back); a list made longer or shorter, and `info.sii`'s and `profile.sii`'s values, are kept
+    /// apart (`FileEdit`).
+    pub fn apply_text_changes(
+        &mut self,
+        file: SaveFile,
+        changes: Vec<save::TextChange>,
+        cx: &mut Context<Self>,
+    ) {
+        if changes.is_empty() {
+            return;
+        }
+        self.change(cx, |pending, this| {
+            for change in changes {
+                match change {
+                    save::TextChange::Value {
+                        unit,
+                        field,
+                        index,
+                        text,
+                    } => {
+                        let path = FieldPath { unit, field, index };
+                        if file == SaveFile::Game {
+                            // Back to what's on disk is no edit at all.
+                            if this.saved_value(&path).as_deref() == Some(text.as_str()) {
+                                pending.raw_edits.remove(&path);
+                            } else {
+                                pending.raw_edits.insert(path, text);
+                            }
+                        } else {
+                            pending
+                                .file_edits
+                                .insert((file, path), FileEdit::Value(text));
+                        }
+                    }
+                    save::TextChange::Items { unit, field, items } => {
+                        // The whole list replaces any edit of one of its items.
+                        pending.raw_edits.retain(|path, _| {
+                            !(file == SaveFile::Game && path.unit == unit && path.field == field)
+                        });
+                        pending.file_edits.retain(|(edited_file, path), _| {
+                            !(*edited_file == file && path.unit == unit && path.field == field)
+                        });
+                        let path = FieldPath {
+                            unit,
+                            field,
+                            index: None,
+                        };
+                        pending
+                            .file_edits
+                            .insert((file, path), FileEdit::Items(items));
+                    }
+                }
+            }
+        });
+    }
+
+    fn cached_preview(&self) -> Preview {
         if let Some(preview) = self.preview.borrow().as_ref() {
             return preview.clone();
         }
         // If a change can't be applied (it can't, short of a bug), show the save as loaded
         // rather than nothing; saving reports the error.
-        let document = self
-            .prepared()
-            .map(|slot| slot.game)
-            .unwrap_or_else(|_| self.loaded.game.clone());
-        let preview = Arc::new(document);
+        let slot = self.prepared().unwrap_or_else(|_| self.loaded.clone());
+        let preview = Preview {
+            game: Arc::new(slot.game),
+            info: slot.info.map(Arc::new),
+        };
         *self.preview.borrow_mut() = Some(preview.clone());
         preview
     }
@@ -847,7 +989,15 @@ impl Session {
 
     /// The profile file as it would be written, if the company's or the profile's name changed.
     pub fn prepared_profile(&self) -> Option<sii::Document> {
-        if self.pending.company_name.is_none() && self.pending.profile_name.is_none() {
+        let has_text_edits = self
+            .pending
+            .file_edits
+            .keys()
+            .any(|(file, _)| *file == SaveFile::Profile);
+        if self.pending.company_name.is_none()
+            && self.pending.profile_name.is_none()
+            && !has_text_edits
+        {
             return None;
         }
         let mut document = self.profile_file.clone()?;
@@ -858,6 +1008,11 @@ impl Session {
             save::set_profile_name(&mut document, name);
         }
         save::set_cached_experience(&mut document, self.pending.career.experience);
+        for ((file, path), edit) in &self.pending.file_edits {
+            if *file == SaveFile::Profile {
+                edit.apply(path, &mut document);
+            }
+        }
         Some(document)
     }
 
@@ -886,6 +1041,7 @@ impl Session {
             + usize::from(!self.pending.upgraded_garages.is_empty())
             + usize::from(!self.pending.maxed_drivers.is_empty())
             + self.raw_edit_count()
+            + self.pending.file_edits.len()
             // Every city or some, visited or not, it's one line: the cities visited.
             + usize::from(self.visits_changed())
             + usize::from(self.pending.keep_offers)
@@ -2076,6 +2232,43 @@ impl Session {
                 text.clone().into(),
             );
         }
+        // Edits made as text: a list made longer or shorter by its items' count, a value as it's
+        // written; `info.sii`'s and `profile.sii`'s under their file's name.
+        for ((file, path), edit) in &self.pending.file_edits {
+            let document = match file {
+                SaveFile::Game => Some(&self.loaded.game),
+                SaveFile::Info => self.loaded.info.as_ref(),
+                SaveFile::Profile => self.profile_file.as_ref(),
+            };
+            let kind = document
+                .and_then(|document| document.unit(&path.unit))
+                .map(|unit| unit.kind.clone())
+                .unwrap_or_default();
+            let (before, after): (SharedString, SharedString) = match edit {
+                FileEdit::Value(text) => (
+                    document
+                        .and_then(|document| path.read(document))
+                        .unwrap_or_default()
+                        .into(),
+                    text.clone().into(),
+                ),
+                FileEdit::Items(items) => {
+                    let count = document
+                        .and_then(|document| document.unit(&path.unit))
+                        .map(|unit| unit.items(&path.field).len())
+                        .unwrap_or(0);
+                    (
+                        t!(cx, "all-data-items", count = count),
+                        t!(cx, "all-data-items", count = items.len()),
+                    )
+                }
+            };
+            let what = match file {
+                SaveFile::Game => format!("{kind} › {}", path.field_name()),
+                _ => format!("{} › {kind} › {}", file.name(), path.field_name()),
+            };
+            add(&all_data, what.into(), before, after);
+        }
         for job in &self.pending.new_jobs {
             let city = |token: &str| crate::game_data::city_name(cx, token);
             add(
@@ -2651,7 +2844,13 @@ impl Session {
     /// The slot as it would be saved: the loaded save with every change applied.
     pub fn prepared(&self) -> save::Result<LoadedSlot> {
         let mut slot = self.loaded.clone();
-        // All data edits first, so the typed changes (which name exactly what they change) win.
+        // Lists edited as text, then All data edits (which may change an item of one), first, so
+        // the typed changes (which name exactly what they change) win.
+        for ((file, path), edit) in &self.pending.file_edits {
+            if *file == SaveFile::Game {
+                edit.apply(path, &mut slot.game);
+            }
+        }
         for (path, text) in &self.pending.raw_edits {
             path.apply(&mut slot.game, text);
         }
@@ -2807,6 +3006,12 @@ impl Session {
         save::drop_unreachable(&mut slot.game);
         if let Some(info) = &mut slot.info {
             save::update_info(info, &self.pending.career);
+            // Edited as text after the editor's own update: what was typed is what's asked for.
+            for ((file, path), edit) in &self.pending.file_edits {
+                if *file == SaveFile::Info {
+                    edit.apply(path, info);
+                }
+            }
         }
         match &self.pending.roads {
             Some(RoadsChange::Forget) => save::forget_roads(&mut slot.game, slot.info.as_mut()),
@@ -2837,15 +3042,26 @@ impl Session {
             if let Some(profile) = self.prepared_profile() {
                 self.profile_file = Some(profile);
             }
-            (None, None)
+            (None, None, BTreeMap::new())
         } else {
             (
                 self.pending.company_name.clone(),
                 self.pending.profile_name.clone(),
+                // The profile's edits made as text wait with the names.
+                self.pending
+                    .file_edits
+                    .iter()
+                    .filter(|((file, _), _)| *file == SaveFile::Profile)
+                    .map(|(key, edit)| (key.clone(), edit.clone()))
+                    .collect(),
             )
         };
         self.pending = Pending::none(self.saved_career.clone());
-        (self.pending.company_name, self.pending.profile_name) = unwritten_names;
+        (
+            self.pending.company_name,
+            self.pending.profile_name,
+            self.pending.file_edits,
+        ) = unwritten_names;
         // What's on disk changed under the history; undoing past a save would describe changes
         // against a save that no longer exists.
         self.undo.clear();

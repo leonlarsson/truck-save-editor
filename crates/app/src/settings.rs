@@ -62,6 +62,8 @@ pub struct Settings {
     /// first (`None`: Pictures and Videos).
     pub wrapped_picture_dir: Option<PathBuf>,
     pub wrapped_film_dir: Option<PathBuf>,
+    /// All data's Text: the folder a copy was last saved to (`None`: Documents).
+    pub text_copy_dir: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -95,6 +97,7 @@ impl Default for Settings {
             wrapped_hide_bank: false,
             wrapped_picture_dir: None,
             wrapped_film_dir: None,
+            text_copy_dir: None,
         }
     }
 }
@@ -231,6 +234,9 @@ impl Settings {
                 "wrapped_film_dir" if !value.is_empty() => {
                     settings.wrapped_film_dir = Some(PathBuf::from(value))
                 }
+                "text_copy_dir" if !value.is_empty() => {
+                    settings.text_copy_dir = Some(PathBuf::from(value))
+                }
                 // One line for each slide left out.
                 "wrapped_hide" if !value.is_empty() => {
                     settings.wrapped_hidden.push(value.to_string())
@@ -349,7 +355,7 @@ impl Settings {
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}",
+            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}text_copy_dir = {}\n",
             self.language.code(),
             if self.follow_system {
                 "system"
@@ -372,7 +378,8 @@ impl Settings {
             self.wrapped_language,
             self.wrapped_hide_bank,
             path(&self.wrapped_picture_dir),
-            path(&self.wrapped_film_dir)
+            path(&self.wrapped_film_dir),
+            path(&self.text_copy_dir)
         )
     }
 }
@@ -485,6 +492,7 @@ mod tests {
             wrapped_hide_bank: true,
             wrapped_picture_dir: Some(PathBuf::from("D:/pictures/wrapped")),
             wrapped_film_dir: Some(PathBuf::from("/home/someone/films")),
+            text_copy_dir: Some(PathBuf::from("E:/sii")),
         };
         assert_eq!(Settings::parse(&settings.to_text()), settings);
         let odd = Settings::parse("language = klingon\nwhatever\nappearance=light\n");

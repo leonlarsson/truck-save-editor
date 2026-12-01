@@ -427,6 +427,7 @@ crash-title = 编辑器上次意外关闭
 crash-body = 出了点问题，编辑器不得不停止运行。你的存档没有受到影响：不先备份就不会写入任何内容。报告它会打开一个 GitHub 问题，写明发生了什么，由你检查后发布。
 crash-dismiss = 关闭
 palette-live-settings = 实时设置
+palette-save-as-text = 以文本显示存档
 palette-report = 在 GitHub 上报告问题
 
 ## Backups
@@ -551,6 +552,53 @@ all-data-pick-value = 选择一个值
 all-data-apply = 应用
 all-data-revert = 还原
 all-data-wrong-shape = 这个值应为{ $expected }，请输入这类值（文本要保留引号）。
+all-data-view-values = 值
+all-data-view-text = 文本
+all-data-text-intro = 游戏读取的文件，包含你尚未保存的更改。可以编辑后点“应用”，或按 Ctrl+F 搜索。
+all-data-text-intro-profile = 档案中的每个存档共用此文件，显示时不含你的卡车世界登录。可以编辑后点“应用”，或按 Ctrl+F 搜索。
+all-data-text-game = 存档本身
+all-data-text-info = 游戏存档列表显示的摘要：资金、等级、DLC
+all-data-text-profile = 档案：公司和档案名称、头像、模组。档案中的每个存档都用它
+all-data-text-label = { $file } 的文本
+all-data-text-edited = 尚未应用
+all-data-text-discard = 放弃编辑
+all-data-text-apply-tooltip = 把你的改动变成待保存的更改，像在“值”中编辑一样检查。保存之前什么都不会写入。
+all-data-text-busy = 请先应用或放弃你的编辑。
+all-data-text-same = 和存档没有不同。
+all-data-text-applied = 文本中的 { $count } 项更改已加入待保存的更改。
+all-data-text-overridden = 你输入的 { $count } 个值也被其他更改（例如“所有技能升满”）设置了，以那些更改为准。撤销那些更改即可保留你的值。
+all-data-text-problem-unreadable = { $line ->
+    [0] 这段文本无法作为存档读取：可能缺少括号、冒号或引号。
+   *[other] 第 { $line } 行无法作为存档的一部分读取：可能缺少括号、冒号或引号。
+}
+all-data-text-problem-units = { $line ->
+    [0] 单元和这个存档的不一致。这里不能添加、删除或移动单元；副本也可能来自另一个存档，或来自游戏再次保存之前。
+   *[other] 第 { $line } 行：单元和这个存档的不一致。这里不能添加、删除或移动单元；副本也可能来自另一个存档，或来自游戏再次保存之前。
+}
+all-data-text-problem-fields = { $line ->
+    [0] { $unit } 的字段和存档的不一致：字段不能添加、删除、重命名或移动。
+   *[other] 第 { $line } 行：{ $unit } 的字段和存档的不一致：字段不能添加、删除、重命名或移动。
+}
+all-data-text-problem-list = { $line ->
+    [0] { $field } 不能在单个值和列表之间转换。
+   *[other] 第 { $line } 行：{ $field } 不能在单个值和列表之间转换。
+}
+all-data-text-problem-shape = { $line ->
+    [0] { $field } 应为{ $expected }，请输入这类值（文本要保留引号）。
+   *[other] 第 { $line } 行：{ $field } 应为{ $expected }，请输入这类值（文本要保留引号）。
+}
+all-data-text-problem-empty = { $line ->
+    [0] { $field } 中有一项没有值：可能缺了一行。
+   *[other] 第 { $line } 行：{ $field } 中有一项没有值：可能缺了一行。
+}
+all-data-text-problem-login = 这里不能更改卡车世界登录。
+all-data-save-copy = 保存副本…
+all-data-save-copy-tooltip = 把 { $file } 保存为文本文件，可以用文本编辑器打开或留存。存档本身不会改变。
+all-data-copied = 已保存 { $file } 的副本
+all-data-copy-failed = 无法保存 { $file } 的副本
+all-data-import = 导入…
+all-data-import-tooltip = 从这个存档的 game.sii、info.sii 或 profile.sii 的副本（文本，或游戏写入的格式）中取出更改，供你检查和保存。
+all-data-import-not-a-save = { $file } 不是 game.sii、info.sii 或 profile.sii。
 shape-bool = true 或 false
 shape-number = 数字
 shape-text = 带引号的文本

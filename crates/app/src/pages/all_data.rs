@@ -4,11 +4,14 @@
 //!
 //! Edits are checked against the value's shape: a number stays a number, text stays quoted text,
 //! so a typo can't turn into something the game can't read.
+//!
+//! Text shows the save's files as text instead, to read, edit and apply, import or copy
+//! (`save_text`).
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _,
-    button::ButtonVariants as _,
+    button::{ButtonGroup, ButtonVariants as _},
     h_flex,
     input::{InputEvent, InputState},
     table::{DataTable, TableEvent, TableState},
@@ -18,10 +21,11 @@ use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
     Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, rems,
 };
-use sii::inventory::{Shape, shape_of};
+use sii::inventory::Shape;
 
 use crate::format::thousands;
 use crate::i18n::t;
+use crate::pages::save_text::SaveText;
 use crate::session::{FieldPath, Session};
 use crate::ui::{RowLook, TextColumn, TextRow, TextTable, fold};
 
@@ -54,7 +58,18 @@ pub struct AllDataPage {
     selected: Option<FieldPath>,
     /// Why the last edit couldn't be applied.
     problem: Option<SharedString>,
+    /// Values (the three lists) or Text (a file as text).
+    view: View,
+    /// Text: the save's files as text.
+    text: Entity<SaveText>,
     _subscriptions: Vec<Subscription>,
+}
+
+/// What the page shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum View {
+    Values,
+    Text,
 }
 
 impl AllDataPage {
@@ -140,6 +155,7 @@ impl AllDataPage {
             cx,
         );
         let editor = cx.new(|cx| InputState::new(window, cx));
+        let text = cx.new(|cx| SaveText::new(session.clone(), window, cx));
 
         let _subscriptions = vec![
             cx.subscribe_in(&filter, window, |this, _, event: &InputEvent, _, cx| {
@@ -220,6 +236,8 @@ impl AllDataPage {
             unit_kind: String::new(),
             selected: None,
             problem: None,
+            view: View::Values,
+            text,
             _subscriptions,
         };
         page.show_kinds(cx);
@@ -413,7 +431,7 @@ impl AllDataPage {
         };
         let text = self.editor.read(cx).value().trim().to_string();
         let original = self.original_value(&path, cx);
-        match check_shape(&original, &text) {
+        match save::check_shape(&original, &text) {
             Ok(()) => {
                 self.problem = None;
                 self.session
@@ -442,6 +460,37 @@ impl AllDataPage {
         });
         self.session
             .update(cx, |session, cx| session.set_raw_value(path, original, cx));
+    }
+
+    /// Shows the save's files as text (the palette's Show the save as text).
+    pub fn show_as_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_view(View::Text, window, cx);
+    }
+
+    /// Shows Text and searches it, as Ctrl+F and typing would (`TSE_SCRIPT`'s `find-text`).
+    pub(crate) fn dev_find_text(
+        &mut self,
+        query: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_view(View::Text, window, cx);
+        self.text
+            .update(cx, |text, cx| text.dev_find(query, window, cx));
+    }
+
+    /// Text (`TSE_SCRIPT`'s text steps, and tests).
+    pub(crate) fn save_text(&self) -> Entity<SaveText> {
+        self.text.clone()
+    }
+
+    /// Shows Values or Text.
+    fn set_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        self.view = view;
+        self.text.update(cx, |text, cx| {
+            text.set_shown(view == View::Text, window, cx)
+        });
+        cx.notify();
     }
 
     /// The value as it is in the save on disk: what Revert goes back to, and the shape an edit
@@ -511,33 +560,8 @@ fn set_rows(table: &Entity<TableState<TextTable>>, rows: Vec<TextRow>, cx: &mut 
     });
 }
 
-/// `Ok` when `text` holds the same shape of value as `original` (whole numbers and decimals
-/// count as one shape: the game writes floats as whole numbers when they are).
-fn check_shape(original: &str, text: &str) -> Result<(), Shape> {
-    let expected = shape_of(original);
-    let actual = shape_of(text);
-    let numeric = |shape: Shape| matches!(shape, Shape::Integer | Shape::Float);
-    let same =
-        expected == Shape::Unknown || actual == expected || (numeric(expected) && numeric(actual));
-    let quotes_closed = actual != Shape::Text || (text.len() >= 2 && text.ends_with('"'));
-    // A vector keeps its punctuation: `(1, 2, 3)` stays three numbers, and a rotation keeps the
-    // semicolon the game needs after its first number (`(1; 0, 0, 0)`).
-    let same_punctuation = expected != Shape::Vector || punctuation(original) == punctuation(text);
-    if same && quotes_closed && same_punctuation && !text.is_empty() {
-        Ok(())
-    } else {
-        Err(expected)
-    }
-}
-
-/// A vector's brackets, commas and semicolons, without the numbers or spaces.
-fn punctuation(text: &str) -> String {
-    text.chars()
-        .filter(|c| matches!(c, '(' | ')' | ',' | ';'))
-        .collect()
-}
-
-fn shape_name(cx: &gpui_kit::App, shape: Shape) -> SharedString {
+/// A shape of value in words ("a number").
+pub(crate) fn shape_name(cx: &gpui_kit::App, shape: Shape) -> SharedString {
     match shape {
         Shape::Bool => t!(cx, "shape-bool"),
         Shape::Integer | Shape::Float => t!(cx, "shape-number"),
@@ -551,7 +575,23 @@ fn shape_name(cx: &gpui_kit::App, shape: Shape) -> SharedString {
 impl Render for AllDataPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let has_selection = self.selected.is_some();
-        let is_searching = self.is_searching(cx);
+        let is_text = self.view == View::Text;
+        let is_searching = !is_text && self.is_searching(cx);
+        let view_switch = ButtonGroup::new("all-data-view")
+            .outline()
+            .small()
+            .child(
+                crate::ui::segment("view-values", !is_text).label(t!(cx, "all-data-view-values")),
+            )
+            .child(crate::ui::segment("view-text", is_text).label(t!(cx, "all-data-view-text")))
+            .on_click(cx.listener(|this, clicked: &Vec<usize>, window, cx| {
+                let view = if clicked.first() == Some(&1) {
+                    View::Text
+                } else {
+                    View::Values
+                };
+                this.set_view(view, window, cx);
+            }));
         let pane = |title: SharedString, body: gpui_kit::AnyElement, width: Option<f32>| {
             v_flex()
                 .gap_2()
@@ -575,29 +615,36 @@ impl Render for AllDataPage {
             .px_8()
             .py_6()
             .child(
-                h_flex()
-                    // The intro sits beside the search, or below it when the window is narrow.
-                    .flex_wrap()
-                    .gap_x_4()
-                    .gap_y_2()
-                    .items_center()
+                // Values and Text share one shape, controls on a row and a line of words under
+                // them, so switching between them (or between Text's files) moves nothing.
+                v_flex()
+                    .gap_2()
                     .child(
-                        div().w(rems(22.)).flex_shrink_0().child(
-                            crate::ui::input(&self.search)
-                                .small()
-                                .cleanable(true)
-                                .prefix(Icon::new(IconName::Search).small()),
-                        ),
+                        h_flex()
+                            .flex_wrap()
+                            .gap_x_4()
+                            .gap_y_2()
+                            .items_center()
+                            .child(view_switch)
+                            .when(is_text, |this| this.children(SaveText::bar(&self.text, cx)))
+                            .when(!is_text, |this| {
+                                this.child(
+                                    div().w(rems(22.)).flex_shrink_0().child(
+                                        crate::ui::input(&self.search)
+                                            .small()
+                                            .cleanable(true)
+                                            .prefix(Icon::new(IconName::Search).small()),
+                                    ),
+                                )
+                            }),
                     )
                     .child(
-                        // Takes what's left of the row and wraps there, rather than running off
-                        // the window (longer in some languages).
                         div()
-                            .flex_1()
-                            .min_w(rems(20.))
                             .text_sm()
                             .text_color(cx.theme().muted_foreground)
-                            .child(if is_searching {
+                            .child(if is_text {
+                                SaveText::caption(&self.text, cx)
+                            } else if is_searching {
                                 let count = thousands(self.result_paths.len() as i64);
                                 if self.has_more_results {
                                     t!(cx, "all-data-search-more", count = count)
@@ -614,6 +661,9 @@ impl Render for AllDataPage {
                             }),
                     ),
             )
+            .when(is_text, |this| {
+                this.child(div().flex_1().min_h_0().child(self.text.clone()))
+            })
             .when(is_searching, |this| {
                 this.child(
                     div().flex_1().min_h_0().child(crate::ui::fill_table(
@@ -626,7 +676,7 @@ impl Render for AllDataPage {
                     )),
                 )
             })
-            .when(!is_searching, |this| {
+            .when(!is_searching && !is_text, |this| {
                 this.child(
                     h_flex()
                         .flex_1()
@@ -667,73 +717,50 @@ impl Render for AllDataPage {
                         )),
                 )
             })
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child(div().text_sm().font_medium().min_w(rems(12.)).child(
-                                match &self.selected {
-                                    Some(path) => SharedString::from(format!(
-                                        "{} › {}",
-                                        self.unit_kind,
-                                        path.field_name()
-                                    )),
-                                    None => t!(cx, "all-data-pick-value"),
-                                },
-                            ))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(crate::ui::input(&self.editor).disabled(!has_selection)),
-                            )
-                            .child(
-                                crate::ui::button("revert-value")
-                                    .ghost()
-                                    .label(t!(cx, "all-data-revert"))
-                                    .disabled(!has_selection)
-                                    .on_click(
-                                        cx.listener(|this, _, window, cx| this.revert(window, cx)),
+            .when(!is_text, |this| {
+                this.child(
+                    v_flex()
+                        .gap_1()
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .items_center()
+                                .child(div().text_sm().font_medium().min_w(rems(12.)).child(
+                                    match &self.selected {
+                                        Some(path) => SharedString::from(format!(
+                                            "{} › {}",
+                                            self.unit_kind,
+                                            path.field_name()
+                                        )),
+                                        None => t!(cx, "all-data-pick-value"),
+                                    },
+                                ))
+                                .child(
+                                    div().flex_1().child(
+                                        crate::ui::input(&self.editor).disabled(!has_selection),
                                     ),
-                            )
-                            .child(
-                                crate::ui::button("apply-value")
-                                    .primary()
-                                    .label(t!(cx, "all-data-apply"))
-                                    .disabled(!has_selection)
-                                    .on_click(cx.listener(|this, _, _, cx| this.apply(cx))),
-                            ),
-                    )
-                    .when_some(self.problem.clone(), |this, problem| {
-                        this.child(div().text_sm().text_color(cx.theme().danger).child(problem))
-                    }),
-            )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keeps_values_in_their_shape() {
-        assert!(check_shape("5", "500").is_ok());
-        assert!(check_shape("&3f800000", "2").is_ok());
-        assert!(check_shape("5", "five").is_err());
-        assert!(check_shape("\"Name\"", "\"Other\"").is_ok());
-        assert!(check_shape("\"Name\"", "\"Unclosed").is_err());
-        assert!(check_shape("\"Name\"", "Bare").is_err());
-        assert!(check_shape("true", "false").is_ok());
-        assert!(check_shape("true", "1").is_err());
-        // Vectors keep their punctuation: the count of numbers, and a rotation's semicolon.
-        assert!(check_shape("(1, 2, 3)", "(4, 5, 6)").is_ok());
-        assert!(check_shape("(1, 2, 3)", "(4, 5)").is_err());
-        assert!(check_shape("(0, 0, 0) (1; 0, 0, 0)", "(5, 0, 5) (1; 0, 0, 0)").is_ok());
-        assert!(check_shape("(0, 0, 0) (1; 0, 0, 0)", "(5, 0, 5) (1, 0, 0, 0)").is_err());
-        assert!(check_shape("(1, 2, 3)", "(4, 5, 6)").is_ok());
-        assert!(check_shape("null", "_nameless.1.2").is_ok());
-        assert!(check_shape("5", "").is_err());
+                                )
+                                .child(
+                                    crate::ui::button("revert-value")
+                                        .ghost()
+                                        .label(t!(cx, "all-data-revert"))
+                                        .disabled(!has_selection)
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.revert(window, cx)
+                                        })),
+                                )
+                                .child(
+                                    crate::ui::button("apply-value")
+                                        .primary()
+                                        .label(t!(cx, "all-data-apply"))
+                                        .disabled(!has_selection)
+                                        .on_click(cx.listener(|this, _, _, cx| this.apply(cx))),
+                                ),
+                        )
+                        .when_some(self.problem.clone(), |this, problem| {
+                            this.child(div().text_sm().text_color(cx.theme().danger).child(problem))
+                        }),
+                )
+            })
     }
 }

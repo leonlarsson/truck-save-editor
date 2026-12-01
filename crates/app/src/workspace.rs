@@ -453,6 +453,11 @@ impl Workspace {
         self.opened.as_ref().map(|opened| opened.session.clone())
     }
 
+    #[cfg(test)]
+    pub(crate) fn all_data(&self) -> Option<Entity<AllDataPage>> {
+        self.opened.as_ref().map(|opened| opened.all_data.clone())
+    }
+
     /// Goes to a page.
     /// For `TSE_SCRIPT`'s `pick` step: ticks the first rows of the page shown, where its rows
     /// are picked through the shared table (Cities, Gallery).
@@ -472,6 +477,43 @@ impl Workspace {
                 .update(cx, |page, cx| page.pick_first(count, cx)),
             page => eprintln!("TSE_SCRIPT: `pick` doesn't know the {} page", page.slug()),
         }
+    }
+
+    pub(crate) fn dev_find_text(
+        &mut self,
+        query: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.page = Page::AllData;
+        if let Some(opened) = &self.opened {
+            opened
+                .all_data
+                .update(cx, |page, cx| page.dev_find_text(query, window, cx));
+        }
+        cx.notify();
+    }
+
+    /// Goes to All data's Text and does something there (`TSE_SCRIPT`'s text steps).
+    pub(crate) fn dev_text(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        step: impl FnOnce(
+            &mut crate::pages::save_text::SaveText,
+            &mut Window,
+            &mut Context<crate::pages::save_text::SaveText>,
+        ),
+    ) {
+        self.page = Page::AllData;
+        if let Some(opened) = &self.opened {
+            let text = opened.all_data.update(cx, |page, cx| {
+                page.show_as_text(window, cx);
+                page.save_text()
+            });
+            text.update(cx, |text, cx| step(text, window, cx));
+        }
+        cx.notify();
     }
 
     pub(crate) fn dev_zoom(&mut self, is_in: bool, times: u32, cx: &mut Context<Self>) {
@@ -695,6 +737,15 @@ impl Workspace {
             PaletteCommand::SwitchSave => self.close(window, cx),
             PaletteCommand::ToggleTheme => theme::toggle_mode(window, cx),
             PaletteCommand::EditTheme => crate::pages::theme_editor::open(window, cx),
+            PaletteCommand::SaveAsText => {
+                self.page = Page::AllData;
+                if let Some(opened) = &self.opened {
+                    opened
+                        .all_data
+                        .update(cx, |page, cx| page.show_as_text(window, cx));
+                }
+                cx.notify();
+            }
             PaletteCommand::LiveSettings => {
                 self.page = Page::Live;
                 if let Some(opened) = &self.opened {

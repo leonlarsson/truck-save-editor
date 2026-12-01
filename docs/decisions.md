@@ -849,3 +849,17 @@ Chinese has no spaces to break lines at, so where a line may break is worked out
 **Decided:** `ui::segment` marks the chosen option with semibold type over the kit's shade (pressed in, in a theme with bevels), and nothing more. The bar in the primary colour along its foot, added the same day, is gone: the owner found it looked off, and the semibold already keeps the choice from resting on colour alone.
 
 **Considered:** a short bar under the words only (it read as an underlined link and crossed the descenders on small buttons); a filled, raised pill for the chosen one. In dark themes the shade is faint, so the weight carries most of it there.
+
+## 2026-12-01: The save as text, edited through the change list
+
+**Decided:** All data has a Text view beside Values (`pages/save_text.rs`): the slot's `game.sii` and `info.sii`, and the profile's `profile.sii`, as they would be written (with the changes not saved yet), in the GPUI Kit's code editor (line numbers, Ctrl+F search, virtualized: a 500,000-line save shows in well under a second). Asked for in issue #1.
+
+**Editing goes through the change list.** The text can be typed into; Apply compares it with the file, value by value (`save::compare_text`, no UI and no disk), and each difference becomes a change like any other: `game.sii`'s values are All data edits (Values shows them, Revert puts them back), and a list made longer or shorter, and `info.sii`'s and `profile.sii`'s values, are kept apart (`Pending::file_edits`). They're counted, listed in the save dialog, undone in one step, and written only by Save, with its backup. Each value keeps its shape, as in Values (`save::check_shape`, moved there from the page). Units and fields stay as they are, in their order: a unit added by hand points nowhere the game looks, and one removed leaves ids pointing at nothing. Anything Apply can't take is refused with its line, and the cursor goes there. A value typed that another change also sets (Max all, a panel) is said to be overridden after Apply, since those are applied after All data's edits and win. While the text is edited, the save's own changes don't replace it, and the file switch is off.
+
+**Import…** reads a file (text, or the game's binary or encrypted form), tells by its units which of the three it is, puts its text in as an edit and applies it: so a copy edited elsewhere comes back as changes to review, and a file of another save (or of this one before the game saved again) is refused, since its units differ. Not "replace the save with this file": that would skip every check, and nobody could see what changed.
+
+**Save a copy…** writes the text shown as `game.txt`, `info.txt` or `profile.txt` (in Documents or the folder used last): `.txt`, so it opens in a text editor and can't take a save's place by mistake.
+
+**profile.sii never shows its World of Trucks login** (`save::without_login`, shared with the profile copy): the user name and encrypted password are emptied in the text and in a copy, since copies are what people post when asking for help, and Apply refuses a change to them, so the login is written as it was. Considered: a confirmation each time the profile is shown (it gets clicked through, and then the login is on screen and in copies anyway).
+
+**Considered:** the text read-only (the first version, the same day); the game's own `g_save_format "2"` setting (it makes the game write text saves itself), which could be a switch on Game settings later.

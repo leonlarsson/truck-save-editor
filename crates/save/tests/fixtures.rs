@@ -885,3 +885,38 @@ fn real_saves_fill_their_garages_with_drivers() {
         );
     }
 }
+
+#[test]
+fn real_saves_as_text_compare_as_unchanged() {
+    for dir in slot_dirs() {
+        let slot = save::load(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+        // The text All data's Text shows, applied as it is: no changes (an empty list written
+        // `name: 0`, a float written as the game writes it, all compare as they were).
+        let text = sii::to_text(&slot.game);
+        assert_eq!(
+            save::compare_text(&slot.game, &text, &[]),
+            Ok(Vec::new()),
+            "{}: game.sii as text isn't unchanged",
+            dir.display()
+        );
+        if let Some(info) = &slot.info {
+            assert_eq!(
+                save::compare_text(info, &sii::to_text(info), &[]),
+                Ok(Vec::new()),
+                "{}: info.sii as text isn't unchanged",
+                dir.display()
+            );
+        }
+        // One value changed in the text is one change, found where it is.
+        let bank = slot.game.first_of_kind("bank").expect("a save has a bank");
+        let money = bank.single("money_account").expect("the bank has money");
+        let edited = text.replacen(
+            &format!(" money_account: {money}\r\n"),
+            " money_account: 1234567\r\n",
+            1,
+        );
+        let changes = save::compare_text(&slot.game, &edited, &[])
+            .unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+        assert_eq!(changes.len(), 1, "{}", dir.display());
+    }
+}

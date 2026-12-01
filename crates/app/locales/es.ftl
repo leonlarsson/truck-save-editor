@@ -492,6 +492,7 @@ crash-title = El editor se cerró de forma inesperada la última vez
 crash-body = Algo fue mal y tuvo que detenerse. Tus partidas no se han tocado: no se escribe nada sin copia de seguridad. Informar de ello abre una incidencia en GitHub con lo ocurrido, para que la revises y la publiques.
 crash-dismiss = Descartar
 palette-live-settings = Ajustes de Live
+palette-save-as-text = Mostrar la partida como texto
 palette-report = Informar de un problema en GitHub
 
 ## Backups
@@ -624,6 +625,59 @@ all-data-pick-value = Elige un valor
 all-data-apply = Aplicar
 all-data-revert = Revertir
 all-data-wrong-shape = Este valor contiene { $expected }; escribe uno así (el texto conserva sus comillas).
+all-data-view-values = Valores
+all-data-view-text = Texto
+all-data-text-intro = El archivo tal como lo lee el juego, con los cambios que aún no has guardado. Edítalo y aplica, o busca en él con Ctrl+F.
+all-data-text-game = La partida en sí
+all-data-text-info = El resumen que muestra la lista de partidas del juego: dinero, nivel, DLC
+all-data-text-label = { $file } como texto
+all-data-save-copy = Guardar una copia…
+all-data-save-copy-tooltip = Guarda { $file } como archivo de texto, para abrirlo en un editor de texto o conservarlo. La partida en sí no cambia.
+all-data-copied = Copia de { $file } guardada
+all-data-copy-failed = No se ha podido guardar una copia de { $file }
+all-data-import-not-a-save = { $file } no es un game.sii, info.sii ni profile.sii.
+all-data-import-tooltip = Toma los cambios de una copia del game.sii, info.sii o profile.sii de esta partida (como texto, o tal como lo escribe el juego), para revisarlos y guardarlos.
+all-data-import = Importar…
+all-data-text-problem-login = El inicio de sesión de World of Trucks no se puede cambiar aquí.
+all-data-text-problem-empty = { $line ->
+    [0] Un elemento de { $field } no tiene valor: puede faltar una línea.
+   *[other] Línea { $line }: un elemento de { $field } no tiene valor: puede faltar una línea.
+}
+all-data-text-problem-shape = { $line ->
+    [0] { $field } contiene { $expected }; escribe algo así (el texto conserva sus comillas).
+   *[other] Línea { $line }: { $field } contiene { $expected }; escribe algo así (el texto conserva sus comillas).
+}
+all-data-text-problem-list = { $line ->
+    [0] { $field } no puede pasar de un valor a una lista, ni al revés.
+   *[other] Línea { $line }: { $field } no puede pasar de un valor a una lista, ni al revés.
+}
+all-data-text-problem-fields = { $line ->
+    [0] Los campos de { $unit } no coinciden con la partida: no se pueden añadir, quitar, renombrar ni mover campos.
+   *[other] Línea { $line }: los campos de { $unit } no coinciden con la partida: no se pueden añadir, quitar, renombrar ni mover campos.
+}
+all-data-text-problem-units = { $line ->
+    [0] Las unidades no coinciden con las de esta partida. Aquí no se pueden añadir, quitar ni mover unidades, y una copia puede ser de otra partida, o de antes de que el juego volviera a guardar.
+   *[other] Línea { $line }: las unidades no coinciden con las de esta partida. Aquí no se pueden añadir, quitar ni mover unidades, y una copia puede ser de otra partida, o de antes de que el juego volviera a guardar.
+}
+all-data-text-problem-unreadable = { $line ->
+    [0] El texto no se puede leer como una partida: puede faltar una llave, dos puntos o unas comillas.
+   *[other] La línea { $line } no se puede leer como parte de una partida: puede faltar una llave, dos puntos o unas comillas.
+}
+all-data-text-overridden = { $count ->
+    [one] Un valor que has escrito también lo fija otro cambio (como Todo al máximo), que gana. Deshaz ese cambio para conservar el tuyo.
+   *[other] { $count } valores que has escrito también los fijan otros cambios (como Todo al máximo), que ganan. Deshaz esos cambios para conservar los tuyos.
+}
+all-data-text-applied = { $count ->
+    [one] Un cambio del texto, en la lista de cambios por guardar.
+   *[other] { $count } cambios del texto, en la lista de cambios por guardar.
+}
+all-data-text-same = No hay diferencias con la partida.
+all-data-text-busy = Primero aplica o descarta tu edición.
+all-data-text-apply-tooltip = Convierte lo que has cambiado en cambios por guardar, comprobados como en Valores. No se escribe nada hasta que guardes.
+all-data-text-discard = Descartar la edición
+all-data-text-edited = Aún sin aplicar
+all-data-text-profile = El perfil: nombre de la empresa y del perfil, cara, mods. Para cada partida del perfil
+all-data-text-intro-profile = Común a todas las partidas del perfil, y mostrado sin tu inicio de sesión de World of Trucks. Edítalo y aplica, o busca en él con Ctrl+F.
 shape-bool = true o false
 shape-number = un número
 shape-text = texto entre comillas

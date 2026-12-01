@@ -51,6 +51,8 @@ pub enum PaletteCommand {
     Discard,
     Backups,
     SwitchSave,
+    /// Goes to All data and shows the save's files as text.
+    SaveAsText,
     ToggleTheme,
     /// Opens the theme's colours in a side panel (`pages::theme_editor`).
     EditTheme,
@@ -105,6 +107,7 @@ fn groups(has_coaches: bool) -> Vec<Vec<PaletteCommand>> {
         PaletteCommand::Discard,
         PaletteCommand::Backups,
         PaletteCommand::SwitchSave,
+        PaletteCommand::SaveAsText,
         PaletteCommand::ToggleTheme,
         PaletteCommand::EditTheme,
         PaletteCommand::LiveSettings,
@@ -296,6 +299,21 @@ fn parts(
             t!(cx, "switch-save"),
             IconName::FolderOpen,
             &["open", "slot"],
+        ),
+        PaletteCommand::SaveAsText => (
+            t!(cx, "palette-save-as-text"),
+            IconName::FileText,
+            &[
+                "text",
+                "decrypt",
+                "decrypted",
+                "sii",
+                "notepad",
+                "raw",
+                "export",
+                "copy",
+                "file",
+            ],
         ),
         PaletteCommand::LiveSettings => (
             t!(cx, "palette-live-settings"),
