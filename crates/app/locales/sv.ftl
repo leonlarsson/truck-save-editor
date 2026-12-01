@@ -72,6 +72,10 @@ location-steam-cloud = Steam Cloud
 location-this-pc = Den här datorn
 location-loose = En ensam sparfil
 
+## Lists
+
+list-separator = { ", " }
+
 ## Save slot names (for saves without a name of their own)
 
 slot-unnamed = Namnlös sparfil

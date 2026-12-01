@@ -814,12 +814,12 @@ impl Render for VehicleDetail {
                 let countries = if load.countries.is_empty() {
                     t!(cx, "trailer-everywhere")
                 } else {
-                    load.countries
-                        .iter()
-                        .map(|token| game_data::country_name(cx, token))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                        .into()
+                    crate::labels::list(
+                        cx,
+                        load.countries
+                            .iter()
+                            .map(|token| game_data::country_name(cx, token)),
+                    )
                 };
                 group(
                     t!(cx, "trailer-load"),

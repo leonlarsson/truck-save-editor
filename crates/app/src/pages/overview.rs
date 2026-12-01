@@ -267,12 +267,7 @@ impl OverviewPage {
                 .child(text)
         };
         let names = |missing: &[&save::Requirement]| -> SharedString {
-            missing
-                .iter()
-                .map(|r| r.name.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-                .into()
+            crate::labels::list(cx, missing.iter().map(|r| r.name.as_str()))
         };
         let mut section = Section::new(t!(cx, "needs")).description(t!(
             cx,

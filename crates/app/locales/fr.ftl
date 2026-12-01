@@ -76,6 +76,10 @@ location-steam-cloud = Steam Cloud
 location-this-pc = Ce PC
 location-loose = Une sauvegarde isolée
 
+## Lists
+
+list-separator = { ", " }
+
 ## Save slot names (for saves without a name of their own)
 
 slot-unnamed = Sauvegarde sans nom

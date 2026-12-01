@@ -75,6 +75,10 @@ location-steam-cloud = Steam Cloud
 location-this-pc = Dieser PC
 location-loose = Ein einzelner Spielstand
 
+## Lists
+
+list-separator = { ", " }
+
 ## Save slot names (for saves without a name of their own)
 
 slot-unnamed = Unbenannter Spielstand

@@ -453,6 +453,16 @@ mod tests {
         assert!(body("ets2").contains("achievements, such as Pathfinder"));
     }
 
+    /// A list's separator keeps its space (Fluent trims a message's own), and Chinese has its
+    /// own mark.
+    #[test]
+    fn lists_are_separated_as_each_language_writes_them() {
+        let separator = |language| Strings::new(language).text("list-separator", &[]);
+        assert_eq!(separator(Language::English), ", ");
+        assert_eq!(separator(Language::German), ", ");
+        assert_eq!(separator(Language::Chinese), "、");
+    }
+
     #[test]
     fn a_missing_key_shows_itself() {
         assert_eq!(
