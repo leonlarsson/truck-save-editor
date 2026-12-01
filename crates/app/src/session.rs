@@ -50,7 +50,14 @@ pub struct Session {
     /// asked for after a change. Every page reads from it, so they all agree: a repair shows in
     /// All data, an All data edit shows in Fleet. A `RefCell` because building it is a cache
     /// fill, not a change, and reading the session only gives `&self`.
-    preview: std::cell::RefCell<Option<Arc<sii::Document>>>,
+    preview: std::cell::RefCell<Option<Preview>>,
+}
+
+/// The slot as it would be written: its `game.sii`, and its `info.sii` when it has one.
+#[derive(Clone)]
+struct Preview {
+    game: Arc<sii::Document>,
+    info: Option<Arc<sii::Document>>,
 }
 
 /// Everything changed since the save was loaded (or last saved). Undo and Redo swap whole copies
@@ -567,16 +574,26 @@ impl Session {
     }
 
     pub fn preview(&self) -> Arc<sii::Document> {
+        self.cached_preview().game
+    }
+
+    /// The slot's `info.sii` (the summary the game's list of saves shows) as it would be written,
+    /// if the slot has one.
+    pub fn preview_info(&self) -> Option<Arc<sii::Document>> {
+        self.cached_preview().info
+    }
+
+    fn cached_preview(&self) -> Preview {
         if let Some(preview) = self.preview.borrow().as_ref() {
             return preview.clone();
         }
         // If a change can't be applied (it can't, short of a bug), show the save as loaded
         // rather than nothing; saving reports the error.
-        let document = self
-            .prepared()
-            .map(|slot| slot.game)
-            .unwrap_or_else(|_| self.loaded.game.clone());
-        let preview = Arc::new(document);
+        let slot = self.prepared().unwrap_or_else(|_| self.loaded.clone());
+        let preview = Preview {
+            game: Arc::new(slot.game),
+            info: slot.info.map(Arc::new),
+        };
         *self.preview.borrow_mut() = Some(preview.clone());
         preview
     }

@@ -145,6 +145,7 @@ A page of its own, for saves with a coach career:
 ### Everything else: All data
 
 - Every unit and value in the save, searchable and editable, with checks so a typo can't break the save.
+- **The save as text**: `game.sii` and `info.sii` as the game reads them, with your changes not saved yet, to read and search (Ctrl+F), and **Save a copy…** as a text file. Read-only, so it can't break anything.
 
 ### Saving, safely
 

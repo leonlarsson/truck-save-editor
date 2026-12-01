@@ -493,6 +493,7 @@ crash-title = L’éditeur s’est fermé de façon inattendue la dernière fois
 crash-body = Quelque chose s’est mal passé et il a dû s’arrêter. Tes sauvegardes n’ont pas été touchées : rien n’est écrit sans copie de sécurité. Le signaler ouvre un ticket GitHub avec ce qui s’est passé, que tu peux vérifier et publier.
 crash-dismiss = Ignorer
 palette-live-settings = Réglages de Live
+palette-save-as-text = Afficher la sauvegarde en texte
 palette-report = Signaler un problème sur GitHub
 
 ## Backups
@@ -625,6 +626,16 @@ all-data-pick-value = Choisis une valeur
 all-data-apply = Appliquer
 all-data-revert = Remettre l’ancienne
 all-data-wrong-shape = Cette valeur contient { $expected } ; tapes-en une de cette forme (le texte garde ses guillemets).
+all-data-view-values = Valeurs
+all-data-view-text = Texte
+all-data-text-intro = Le fichier de la sauvegarde tel que le jeu le lit, avec les changements pas encore enregistrés. Ctrl+F y cherche ; les valeurs se changent dans Valeurs.
+all-data-text-game = La sauvegarde elle-même
+all-data-text-info = Le résumé que montre la liste des sauvegardes du jeu : argent, niveau, DLC
+all-data-text-label = { $file } en texte
+all-data-save-copy = Enregistrer une copie…
+all-data-save-copy-tooltip = Enregistre { $file } en fichier texte, à ouvrir dans un éditeur de texte ou à garder. La sauvegarde elle-même ne change pas.
+all-data-copied = Copie de { $file } enregistrée
+all-data-copy-failed = Impossible d’enregistrer une copie de { $file }
 shape-bool = true ou false
 shape-number = un nombre
 shape-text = du texte entre guillemets

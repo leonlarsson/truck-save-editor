@@ -489,6 +489,7 @@ crash-title = Redigeraren stängdes oväntat förra gången
 crash-body = Något gick fel och den var tvungen att avslutas. Dina sparfiler rördes inte: inget skrivs utan en säkerhetskopia. En rapport öppnar ett GitHub-ärende med vad som hände, som du kan granska och publicera.
 crash-dismiss = Stäng
 palette-live-settings = Inställningar för Live
+palette-save-as-text = Visa sparfilen som text
 palette-report = Rapportera ett problem på GitHub
 
 ## Backups
@@ -621,6 +622,16 @@ all-data-pick-value = Välj ett värde
 all-data-apply = Verkställ
 all-data-revert = Återställ
 all-data-wrong-shape = Det här värdet rymmer { $expected }; skriv ett sådant (text behåller sina citattecken).
+all-data-view-values = Värden
+all-data-view-text = Text
+all-data-text-intro = Sparfilen som spelet läser den, med ändringarna du inte har sparat. Ctrl+F söker i den; värden ändras under Värden.
+all-data-text-game = Själva sparfilen
+all-data-text-info = Sammanfattningen som spelets lista över sparfiler visar: pengar, nivå, DLC
+all-data-text-label = { $file } som text
+all-data-save-copy = Spara en kopia…
+all-data-save-copy-tooltip = Sparar { $file } som en textfil, att öppna i en textredigerare eller behålla. Själva sparfilen ändras inte.
+all-data-copied = En kopia av { $file } sparades
+all-data-copy-failed = Kunde inte spara en kopia av { $file }
 shape-bool = true eller false
 shape-number = ett tal
 shape-text = text inom citattecken

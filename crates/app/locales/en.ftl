@@ -489,6 +489,7 @@ crash-title = The editor closed unexpectedly last time
 crash-body = Something went wrong and it had to stop. Your saves weren't touched: nothing is written without a backup. Reporting it opens a GitHub issue with what happened, for you to check and post.
 crash-dismiss = Dismiss
 palette-live-settings = Live settings
+palette-save-as-text = Show the save as text
 palette-report = Report a problem on GitHub
 
 ## Backups
@@ -621,6 +622,16 @@ all-data-pick-value = Pick a value
 all-data-apply = Apply
 all-data-revert = Revert
 all-data-wrong-shape = This value holds { $expected }; type one of those (text keeps its quotes).
+all-data-view-values = Values
+all-data-view-text = Text
+all-data-text-intro = The save's file as the game reads it, with the changes you haven't saved. Ctrl+F searches it; values change in Values.
+all-data-text-game = The save itself
+all-data-text-info = The summary the game's list of saves shows: money, level, DLCs
+all-data-text-label = { $file } as text
+all-data-save-copy = Save a copy…
+all-data-save-copy-tooltip = Saves { $file } as a text file, to open in a text editor or keep. The save itself isn't changed.
+all-data-copied = Saved a copy of { $file }
+all-data-copy-failed = Couldn't save a copy of { $file }
 shape-bool = true or false
 shape-number = a number
 shape-text = text in quotes

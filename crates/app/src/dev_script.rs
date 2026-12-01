@@ -55,6 +55,8 @@ pub enum Step {
     Zoom(bool, u32),
     /// Opens World map on a city, by its token (`istanbul`), close up.
     Find(String),
+    /// Shows All data's Text and searches it, as Ctrl+F and typing would (`find-text bank`).
+    FindText(String),
     /// Shows (`true`) or hides the roads a truck can't drive on every map: the setting Live's
     /// settings and World map's legend change.
     Undrivable(bool),
@@ -85,6 +87,7 @@ pub fn parse(text: &str) -> Vec<Step> {
             "run" if !rest.is_empty() => Some(Step::Run(rest.to_string())),
             "pick" => rest.parse().ok().map(Step::Pick),
             "find" if !rest.is_empty() => Some(Step::Find(rest.to_string())),
+            "find-text" if !rest.is_empty() => Some(Step::FindText(rest.to_string())),
             "undrivable" => match rest {
                 "shown" => Some(Step::Undrivable(true)),
                 "hidden" => Some(Step::Undrivable(false)),
@@ -284,6 +287,7 @@ pub fn act(
         Step::Pick(count) => workspace.dev_pick(count, cx),
         Step::Exported(is_folder) => workspace.dev_exported(is_folder, cx),
         Step::Zoom(is_in, times) => workspace.dev_zoom(is_in, times, cx),
+        Step::FindText(query) => workspace.dev_find_text(query, window, cx),
         Step::Find(token) => {
             workspace.go_to(Page::WorldMap, cx);
             crate::workspace::show_on_world_map(crate::pages::world_map::MapSpot::City(token), cx);

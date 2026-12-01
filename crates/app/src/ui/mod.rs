@@ -24,7 +24,7 @@ mod text_table;
 mod tooltip;
 
 pub use amount_field::{AmountChanged, AmountField};
-pub use button::{button, colour_picker, dropdown_button, input, segment, select};
+pub use button::{button, colour_picker, dropdown_button, editor, input, segment, select};
 pub use change_list::ChangeList;
 pub use colour::{to_hsla, to_rgb8};
 pub use dialog::{Tone, confirm_footer, dialog_cancel, dialog_footer};
@@ -78,6 +78,7 @@ mod tests {
         let raw = [
             ("Button::new(", "ui::button"),
             ("Input::new(", "ui::input"),
+            ("Editor::new(", "ui::editor"),
             ("Select::new(", "ui::select"),
             ("ColorPicker::new(", "ui::colour_picker"),
             (".ok_text(", "ui::confirm_footer"),
@@ -96,7 +97,11 @@ mod tests {
             let code = std::fs::read_to_string(path).unwrap_or_default();
             for (line_number, line) in code.lines().enumerate() {
                 for (pattern, instead) in raw {
-                    if line.contains(pattern) && !line.trim_start().starts_with("//") {
+                    // The kit's name on its own, not the end of another (`ThemeEditor::new(`).
+                    let is_kit_call = line.match_indices(pattern).any(|(at, _)| {
+                        !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')
+                    });
+                    if is_kit_call && !line.trim_start().starts_with("//") {
                         found.push(format!(
                             "{}:{}: {pattern} (use {instead})",
                             path.display(),

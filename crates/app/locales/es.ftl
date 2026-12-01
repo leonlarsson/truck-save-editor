@@ -492,6 +492,7 @@ crash-title = El editor se cerró de forma inesperada la última vez
 crash-body = Algo fue mal y tuvo que detenerse. Tus partidas no se han tocado: no se escribe nada sin copia de seguridad. Informar de ello abre una incidencia en GitHub con lo ocurrido, para que la revises y la publiques.
 crash-dismiss = Descartar
 palette-live-settings = Ajustes de Live
+palette-save-as-text = Mostrar la partida como texto
 palette-report = Informar de un problema en GitHub
 
 ## Backups
@@ -624,6 +625,16 @@ all-data-pick-value = Elige un valor
 all-data-apply = Aplicar
 all-data-revert = Revertir
 all-data-wrong-shape = Este valor contiene { $expected }; escribe uno así (el texto conserva sus comillas).
+all-data-view-values = Valores
+all-data-view-text = Texto
+all-data-text-intro = El archivo de la partida tal como lo lee el juego, con los cambios que aún no has guardado. Ctrl+F busca en él; los valores se cambian en Valores.
+all-data-text-game = La partida en sí
+all-data-text-info = El resumen que muestra la lista de partidas del juego: dinero, nivel, DLC
+all-data-text-label = { $file } como texto
+all-data-save-copy = Guardar una copia…
+all-data-save-copy-tooltip = Guarda { $file } como archivo de texto, para abrirlo en un editor de texto o conservarlo. La partida en sí no cambia.
+all-data-copied = Copia de { $file } guardada
+all-data-copy-failed = No se ha podido guardar una copia de { $file }
 shape-bool = true o false
 shape-number = un número
 shape-text = texto entre comillas

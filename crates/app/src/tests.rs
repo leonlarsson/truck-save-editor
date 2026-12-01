@@ -153,6 +153,51 @@ fn the_undo_button_is_off_until_there_is_something_to_undo(cx: &mut TestAppConte
     assert_eq!(change_count(&workspace, cx), 0);
 }
 
+/// All data's Text: the file as text, read-only, following the changes not saved yet.
+#[gpui_kit::test]
+fn the_save_shows_as_text_with_its_changes_and_cant_be_typed_into(cx: &mut TestAppContext) {
+    let slot = TempSlot::new("as-text");
+    let info = "SiiNunit\r\n{\r\nsave_container : _nameless.1 {\r\n name: \"Before the trip\"\r\n}\r\n\r\n}\r\n";
+    std::fs::write(slot.0.join("info.sii"), info).expect("writes the summary");
+    let (handle, workspace) = open(cx, &slot);
+    let state = cx.update(|cx| {
+        workspace
+            .read(cx)
+            .all_data()
+            .expect("a save is open")
+            .read(cx)
+            .text_state()
+    });
+    let text = |cx: &mut TestAppContext| cx.update(|cx| state.read(cx).value().to_string());
+
+    run_command(cx, handle, "save as text");
+    assert!(
+        text(cx).contains("money_account: 1000"),
+        "the save, as text"
+    );
+    assert!(text(cx).contains("long_dist: 0"));
+
+    run_command(cx, handle, "max all truck");
+    assert!(
+        text(cx).contains("long_dist: 6"),
+        "a change not saved yet shows in the text"
+    );
+
+    // Typing changes nothing: the text is read-only.
+    let before = text(cx);
+    act(cx, handle, |window, cx| {
+        state.update(cx, |state, cx| state.focus(window, cx))
+    });
+    act(cx, handle, |window, cx| window.input("oops", cx));
+    act(cx, handle, |window, cx| window.press("backspace", cx));
+    assert_eq!(text(cx), before);
+    assert_eq!(change_count(&workspace, cx), 5, "only the skills changed");
+
+    // The other file.
+    act(cx, handle, |window, cx| window.click("info.sii", cx));
+    assert!(text(cx).contains("Before the trip"), "info.sii, as text");
+}
+
 /// Runs a palette command by typing part of its name.
 fn run_command(cx: &mut TestAppContext, handle: AnyWindowHandle, name: &'static str) {
     act(cx, handle, |window, cx| window.press("ctrl-k", cx));

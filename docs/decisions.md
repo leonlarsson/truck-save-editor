@@ -849,3 +849,9 @@ Chinese has no spaces to break lines at, so where a line may break is worked out
 **Decided:** `ui::segment` marks the chosen option with semibold type over the kit's shade (pressed in, in a theme with bevels), and nothing more. The bar in the primary colour along its foot, added the same day, is gone: the owner found it looked off, and the semibold already keeps the choice from resting on colour alone.
 
 **Considered:** a short bar under the words only (it read as an underlined link and crossed the descenders on small buttons); a filled, raised pill for the chosen one. In dark themes the shade is faint, so the weight carries most of it there.
+
+## 2026-12-01: The save as text, read-only
+
+**Decided:** All data has a Text view beside Values: the slot's `game.sii` or `info.sii` as text, as they would be written (with the changes not saved yet), in the GPUI Kit's code editor (line numbers, Ctrl+F search, virtualized: a 500,000-line save shows in well under a second), and Save a copy… to write the one shown as a text file (`game.txt`, `info.txt`, in Documents or the folder used last). Asked for in issue #1. The text is read-only, in the editor's state as well as its view (no typing, and the search panel offers no Replace): typing into it would skip the shape checks Values makes, Undo, and the list of changes the save dialog shows, and one missing brace makes a save the game won't load. A copy is named `.txt` so it opens in a text editor and can't take a save's place by mistake.
+
+**Not included:** `profile.sii`, which holds the World of Trucks login; a copy is something people post when asking for help. **Considered:** a text editor that writes the save (see above); the game's own `g_save_format "2"` setting (it makes the game write text saves itself), which could be a switch on Game settings later.

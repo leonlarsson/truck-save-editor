@@ -510,6 +510,7 @@ crash-title = Ostatnim razem edytor nieoczekiwanie się zamknął
 crash-body = Coś poszło nie tak i musiał się zatrzymać. Twoje zapisy nie zostały naruszone: nic nie jest zapisywane bez kopii zapasowej. Zgłoszenie otwiera zgłoszenie na GitHubie z opisem zdarzenia, do sprawdzenia i opublikowania.
 crash-dismiss = Zamknij
 palette-live-settings = Ustawienia Live
+palette-save-as-text = Pokaż zapis jako tekst
 palette-report = Zgłoś problem na GitHubie
 
 ## Backups
@@ -646,6 +647,16 @@ all-data-pick-value = Wybierz wartość
 all-data-apply = Zastosuj
 all-data-revert = Przywróć poprzednią
 all-data-wrong-shape = Ta wartość przechowuje { $expected }; wpisz coś takiego (tekst zachowuje cudzysłowy).
+all-data-view-values = Wartości
+all-data-view-text = Tekst
+all-data-text-intro = Plik zapisu tak, jak czyta go gra, ze zmianami, których jeszcze nie zapisano. Ctrl+F przeszukuje go; wartości zmienia się w Wartościach.
+all-data-text-game = Sam zapis
+all-data-text-info = Podsumowanie widoczne na liście zapisów w grze: pieniądze, poziom, DLC
+all-data-text-label = Jako tekst: { $file }
+all-data-save-copy = Zapisz kopię…
+all-data-save-copy-tooltip = Zapisuje plik jako tekst, do otwarcia w edytorze tekstu lub zachowania: { $file }. Sam zapis się nie zmienia.
+all-data-copied = Zapisano kopię: { $file }
+all-data-copy-failed = Nie udało się zapisać kopii: { $file }
 shape-bool = true lub false
 shape-number = liczbę
 shape-text = tekst w cudzysłowie

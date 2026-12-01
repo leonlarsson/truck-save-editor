@@ -492,6 +492,7 @@ crash-title = Der Editor wurde beim letzten Mal unerwartet beendet
 crash-body = Etwas ist schiefgelaufen und er musste anhalten. Deine Spielstände wurden nicht angerührt: Nichts wird ohne Sicherung geschrieben. Eine Meldung öffnet ein GitHub-Issue mit dem, was passiert ist, zum Prüfen und Veröffentlichen.
 crash-dismiss = Ausblenden
 palette-live-settings = Live-Einstellungen
+palette-save-as-text = Spielstand als Text zeigen
 palette-report = Problem auf GitHub melden
 
 ## Backups
@@ -624,6 +625,16 @@ all-data-pick-value = Wähle einen Wert
 all-data-apply = Anwenden
 all-data-revert = Zurücksetzen
 all-data-wrong-shape = Dieser Wert enthält { $expected }; gib so etwas ein (Text behält seine Anführungszeichen).
+all-data-view-values = Werte
+all-data-view-text = Text
+all-data-text-intro = Die Datei des Spielstands, wie das Spiel sie liest, mit den Änderungen, die du noch nicht gespeichert hast. Strg+F durchsucht sie; Werte änderst du unter Werte.
+all-data-text-game = Der Spielstand selbst
+all-data-text-info = Die Zusammenfassung, die die Liste der Spielstände im Spiel zeigt: Geld, Stufe, DLCs
+all-data-text-label = { $file } als Text
+all-data-save-copy = Kopie speichern…
+all-data-save-copy-tooltip = Speichert { $file } als Textdatei, zum Öffnen in einem Texteditor oder zum Aufbewahren. Der Spielstand selbst bleibt unverändert.
+all-data-copied = Kopie von { $file } gespeichert
+all-data-copy-failed = Kopie von { $file } konnte nicht gespeichert werden
 shape-bool = true oder false
 shape-number = eine Zahl
 shape-text = Text in Anführungszeichen
