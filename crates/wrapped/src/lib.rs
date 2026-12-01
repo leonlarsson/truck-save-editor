@@ -17,6 +17,7 @@
 //! and a test.
 
 mod export;
+pub mod line_break;
 mod paint;
 mod roads;
 mod script;
