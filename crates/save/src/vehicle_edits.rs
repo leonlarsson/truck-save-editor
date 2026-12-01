@@ -239,11 +239,19 @@ pub fn apply_vehicle_edit(document: &mut Document, edit: &VehicleEdit) -> bool {
             if defs.is_empty() {
                 return false;
             }
-            // Every part keeps its share of the weight.
+            // Every part keeps its share of the weight. A part whose weight isn't a number (`nil`,
+            // or a format the editor doesn't know) is left as it is, never written as 0.
             let scale = if total > 0.0 { kg / total } else { 0.0 };
             for def in &defs {
                 for field in ["chassis_mass", "body_mass"] {
-                    let kg = (number(document, def, field) * scale).round();
+                    let current = document
+                        .unit(def)
+                        .and_then(|unit| unit.single(field))
+                        .and_then(value::parse_f32);
+                    let Some(current) = current else {
+                        continue;
+                    };
+                    let kg = (f64::from(current) * scale).round();
                     set_if_present(document, def, field, Value::single(mass_text(kg)));
                 }
             }
@@ -439,6 +447,28 @@ mod tests {
                 .and_then(|u| u.single("chassis_mass")),
             Some("3000")
         );
+    }
+
+    #[test]
+    fn leaves_a_weight_that_isnt_a_number_alone() {
+        // Newer saves write `nil` for some numbers; scaling must not turn one into 0.
+        let text = SAVE.replace(" body_mass: 1000\r\n", " body_mass: nil\r\n");
+        let mut document = sii::parse_text(&text).expect("parses");
+        let empty = VehicleEdit::EmptyMass {
+            trailer: "trailer.a".into(),
+            kg: 5500.0,
+        };
+        assert!(apply_vehicle_edit(&mut document, &empty));
+        let mass = |unit: &str, field: &str| {
+            document
+                .unit(unit)
+                .and_then(|u| u.single(field))
+                .map(str::to_string)
+        };
+        assert_eq!(mass("def.b", "body_mass").as_deref(), Some("nil"));
+        // The rest (6000 + 2000 + 3000 = 11000) is halved to make 5500.
+        assert_eq!(mass("def.a", "chassis_mass").as_deref(), Some("3000"));
+        assert_eq!(mass("def.b", "chassis_mass").as_deref(), Some("1500"));
     }
 
     #[test]

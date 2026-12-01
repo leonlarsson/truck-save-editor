@@ -181,21 +181,14 @@ pub fn save_over(
         .and_then(|info| crate::info::SlotInfo::read(&info).name);
     let backup = back_up(target, backups_root, profile)?;
 
-    let entries = std::fs::read_dir(&slot.dir).map_err(io("couldn't read", &slot.dir))?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let file_name = entry.file_name();
-        if path.is_file() && file_name != "game.sii" && file_name != "info.sii" {
-            std::fs::copy(&path, target.join(&file_name)).map_err(io("couldn't copy", &path))?;
-        }
-    }
     let info = slot.info.clone().map(|mut info| {
         if let Some(name) = &target_name {
             crate::info::set_name(&mut info, name);
         }
         info
     });
-    let written = write_slot(target, &slot.game, info.as_ref())
+    let written = copy_pictures(&slot.dir, target)
+        .and_then(|()| write_slot(target, &slot.game, info.as_ref()))
         .and_then(|()| verify(target, &slot.game, info.as_ref()));
     if let Err(error) = written {
         // Put the target back as it was; the backup is still there either way.
@@ -203,6 +196,21 @@ pub fn save_over(
         return Err(error);
     }
     Ok(backup)
+}
+
+/// Copies a slot's other files (its pictures: everything but `game.sii` and `info.sii`) over
+/// another slot's, each replaced atomically.
+fn copy_pictures(from: &Path, to: &Path) -> Result<()> {
+    let entries = std::fs::read_dir(from).map_err(io("couldn't read", from))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let file_name = entry.file_name();
+        if path.is_file() && file_name != "game.sii" && file_name != "info.sii" {
+            let bytes = std::fs::read(&path).map_err(io("couldn't read", &path))?;
+            write_atomically(&to.join(&file_name), &bytes)?;
+        }
+    }
+    Ok(())
 }
 
 /// Copies a slot's files into a new, timestamped backup folder.
@@ -282,12 +290,24 @@ fn copy_files(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Writes a file by writing a temporary one beside it and moving it into place.
+/// Writes a file by writing a temporary one beside it and moving it into place, so the file is
+/// only ever the old one or the whole new one: the bytes are all there before anything is
+/// replaced, and they're on the disk (flushed) before the move, so a crash or a power cut right
+/// after it can't leave an empty file where the save was.
 pub(crate) fn write_atomically(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write as _;
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".tse-writing");
     let temporary = PathBuf::from(temporary);
-    std::fs::write(&temporary, bytes).map_err(io("couldn't write", &temporary))?;
+    let written = std::fs::File::create(&temporary).and_then(|mut file| {
+        file.write_all(bytes)?;
+        file.sync_all()
+    });
+    if let Err(error) = written {
+        // Half a temporary file is no use to anyone.
+        let _ = std::fs::remove_file(&temporary);
+        return Err(io("couldn't write", &temporary)(error));
+    }
     std::fs::rename(&temporary, path).map_err(io("couldn't replace", path))
 }
 

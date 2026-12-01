@@ -25,10 +25,10 @@ Known save versions (no official table exists): 53→55 at 1.41, 56 at 1.42, 61�
 ## What this editor does
 
 1. **Never rebuild, only change.** A save is kept as every unit and field exactly as read, in order (`sii::Document`). Edits change named fields in place; everything else, including units, fields and values the editor has never heard of, is written back untouched. Writing an unedited save gives back identical text (tested on real saves).
-2. **Values stay text.** Values are kept in their text form, so `nil`, huge numbers and new formats pass through untouched; typed access parses only what it edits, with wide types (`i64`).
+2. **Values stay text.** Values are kept in their text form, so `nil`, huge numbers and new formats pass through untouched; typed access parses only what it edits, with wide types (`i64`), and an edit that rescales a number leaves one that isn't a number (`nil`) as it is, never writes 0 over it. Binary unsigned 32-bit values (`0x27`, `0x2F`) decode unsigned, so `economy_event.param` keeps its whole range. Tests pin all of this (audited 2026-12-01).
 3. **Stop on the unknown, don't guess.** An unknown binary value type or binary version stops reading with a clear message (unit, field, byte offset) instead of producing a damaged save.
 4. **Typed edits are few and checked.** Money, experience, skills and the like go through `save::Career` and friends, each reading and writing its own fields; a missing field is an error the player sees, not a crash.
-5. **Writing is safe.** The game must be closed; the whole slot is backed up outside the game's folders first; files are written beside the old ones and moved into place; `info.sii` is updated to match.
+5. **Writing is safe.** The game must be closed; the whole slot is backed up outside the game's folders first; every file is built whole in memory, written beside the old one, flushed to disk and only then moved into place (so `game.sii` is only ever the old save or the whole new one, never empty), then read back and compared, and put back from the backup when it differs; Save over another… replaces the target's pictures the same way; `info.sii` is updated to match.
 
 ## How we know it still works
 

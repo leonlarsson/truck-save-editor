@@ -400,6 +400,25 @@ mod tests {
     }
 
     #[test]
+    fn a_clock_that_isnt_a_number_adds_no_event_and_keeps_the_others() {
+        // `nil` in place of the clock, and an event using the whole unsigned 32-bit range: the
+        // driver is still added, no event is guessed at, and the others are left as they are.
+        let text = SAVE
+            .replace(" game_time: 500\r\n", " game_time: nil\r\n")
+            .replace(" param: 2\r\n", " param: 4294967295\r\n");
+        let mut document = sii::parse_text(&text).expect("parses");
+        hire_driver(&mut document, "driver.7", "garage.lyon").expect("hires");
+        let events = document.unit("q").expect("queue").items("data").to_vec();
+        assert_eq!(events, ["_nameless.1.10", "_nameless.1.20"]);
+        let kept = document.unit("_nameless.1.20").expect("event");
+        assert_eq!(kept.single("param"), Some("4294967295"));
+        assert_eq!(
+            document.unit("e").and_then(|e| e.single("game_time")),
+            Some("nil")
+        );
+    }
+
+    #[test]
     fn an_older_saves_quit_warnings_get_an_entry() {
         let text = SAVE.replace(
             " driver_quit_warned: 0\r\n",

@@ -358,6 +358,21 @@ mod tests {
     }
 
     #[test]
+    fn keeps_nil_and_numbers_too_big_for_an_i32_as_they_are() {
+        // Newer saves write `nil` for some numbers (`economy.game_time_initial`) and use the
+        // whole unsigned 32-bit range in others (`economy_event.param`): both stay exactly as
+        // written, and write back the same.
+        let text = "SiiNunit\r\n{\r\neconomy : e {\r\n game_time_initial: nil\r\n big: 18446744073709551615\r\n}\r\n\r\neconomy_event : ev {\r\n param: 4294967295\r\n}\r\n\r\n}\r\n";
+        let document = parse(text).expect("parses");
+        let economy = document.unit("e").expect("economy");
+        assert_eq!(economy.single("game_time_initial"), Some("nil"));
+        assert_eq!(crate::value::parse_i64("nil"), None);
+        let event = document.unit("ev").expect("event");
+        assert_eq!(event.single("param"), Some("4294967295"));
+        assert_eq!(crate::to_text(&document), text);
+    }
+
+    #[test]
     fn reads_the_other_ways_of_writing() {
         let text = "\u{feff}SiiNunit\n{\n# a comment\nthing : x.y\n{\n list[]: 1\n list[]: 2\n /* skip\n this */\n v: (1, 2, 3) (1, 0, 0, 0)\n}\n}\n";
         let document = parse(text).expect("parses");

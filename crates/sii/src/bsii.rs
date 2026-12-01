@@ -487,6 +487,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn unsigned_32_bit_values_keep_their_whole_range() {
+        // `economy_event.param` uses all 32 bits: 0xFFFFFFFF is 4294967295, never -1. A signed
+        // field (0x25) with the same bits is -1.
+        let decoded = |value_type: u32| {
+            let mut b = Builder::new(3);
+            b.u32(0)
+                .u8(1)
+                .u32(1)
+                .string("economy_event")
+                .u32(value_type)
+                .string("param")
+                .u32(0);
+            b.u32(1).token_id("ev").u32(u32::MAX);
+            b.u32(0).u8(0);
+            let document = decode(&b.0).expect("decodes");
+            let event = document.unit("ev").expect("event");
+            event.single("param").expect("param").to_string()
+        };
+        assert_eq!(decoded(0x27), "4294967295");
+        assert_eq!(decoded(0x25), "-1");
+    }
+
+    #[test]
     fn version_1_placements_have_seven_floats() {
         let values = [10.0, 1.0, 20.0, 1.0, 0.0, 0.0, 0.0];
         assert_eq!(placement(1, &values), "(10, 1, 20) (1; 0, 0, 0)");
