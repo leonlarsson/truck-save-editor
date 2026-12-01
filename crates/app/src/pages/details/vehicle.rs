@@ -483,15 +483,24 @@ impl VehicleDetail {
                 .collect();
             let items: Vec<PartOption> = choices
                 .iter()
-                .map(|choice| PartOption {
-                    path: choice.path.clone().into(),
-                    title: if choice.details.is_empty() {
-                        choice.name.clone().into()
-                    } else {
-                        // The first detail says the most (an engine's power).
-                        let first = choice.details.split(" · ").next().unwrap_or_default();
-                        format!("{} · {first}", choice.name).into()
-                    },
+                .map(|choice| {
+                    // The first detail says the most (an engine's power: `750 hp (551 kW)`).
+                    let first = choice.details.split(" · ").next().unwrap_or_default();
+                    // The field shows it without what's in brackets, so name and power fit its
+                    // width; the list has room for all of it.
+                    let short = first.split(" (").next().unwrap_or_default().trim();
+                    let with = |detail: &str| -> SharedString {
+                        if detail.is_empty() {
+                            choice.name.clone().into()
+                        } else {
+                            format!("{} · {detail}", choice.name).into()
+                        }
+                    };
+                    PartOption {
+                        path: choice.path.clone().into(),
+                        title: with(short),
+                        row: with(first),
+                    }
                 })
                 .collect();
             picker.select.update(cx, |select, cx| {
@@ -1173,7 +1182,10 @@ struct PartPicker {
 #[derive(Clone)]
 struct PartOption {
     path: SharedString,
+    /// Name and power, short enough for the closed field (`D16G750 Euro 5 EEV · 750 hp`).
     title: SharedString,
+    /// The same in full, for its row in the list (`… · 750 hp (551 kW)`).
+    row: SharedString,
 }
 
 impl SelectItem for PartOption {
@@ -1181,6 +1193,10 @@ impl SelectItem for PartOption {
 
     fn title(&self) -> SharedString {
         self.title.clone()
+    }
+
+    fn render(&self, _: &mut Window, _: &mut gpui_kit::App) -> impl IntoElement {
+        self.row.clone()
     }
 
     fn value(&self) -> &Self::Value {
