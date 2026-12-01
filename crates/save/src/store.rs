@@ -308,7 +308,11 @@ pub(crate) fn write_atomically(path: &Path, bytes: &[u8]) -> Result<()> {
         let _ = std::fs::remove_file(&temporary);
         return Err(io("couldn't write", &temporary)(error));
     }
-    std::fs::rename(&temporary, path).map_err(io("couldn't replace", path))
+    std::fs::rename(&temporary, path).map_err(|error| {
+        // The old file is still there, whole; the new one isn't wanted lying beside it.
+        let _ = std::fs::remove_file(&temporary);
+        io("couldn't replace", path)(error)
+    })
 }
 
 #[cfg(test)]
@@ -464,6 +468,79 @@ mod tests {
             1,
             "the target was backed up"
         );
+    }
+
+    /// The files in a folder whose name ends in `.tse-writing`: temporary files left behind.
+    fn left_behind(dir: &Path) -> Vec<String> {
+        std::fs::read_dir(dir)
+            .expect("reads the folder")
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tse-writing"))
+            .collect()
+    }
+
+    #[test]
+    fn a_write_that_fails_leaves_the_old_file_whole() {
+        let scratch = Scratch::new("write-fails");
+        let file = scratch.0.join("game.sii");
+        std::fs::write(&file, SAVE).expect("writes the save");
+
+        // The temporary file can't be made (a folder has its name): the save is untouched.
+        let blocker = scratch.0.join("game.sii.tse-writing");
+        std::fs::create_dir(&blocker).expect("creates the blocker");
+        assert!(write_atomically(&file, b"new").is_err());
+        assert_eq!(std::fs::read_to_string(&file).expect("reads"), SAVE);
+        std::fs::remove_dir(&blocker).expect("removes the blocker");
+
+        // It can't be moved into place (the place is a folder with something in it): nothing
+        // is replaced, and the temporary file is cleaned up.
+        let busy = scratch.0.join("busy");
+        std::fs::create_dir_all(busy.join("inside")).expect("creates the folder");
+        assert!(write_atomically(&busy, b"new").is_err());
+        assert!(busy.join("inside").is_dir());
+        assert!(left_behind(&scratch.0).is_empty());
+
+        // And a write that works replaces the file whole, with nothing left beside it.
+        write_atomically(&file, b"new").expect("writes");
+        assert_eq!(std::fs::read(&file).expect("reads"), b"new");
+        assert!(left_behind(&scratch.0).is_empty());
+    }
+
+    #[test]
+    fn save_over_that_fails_puts_the_target_back() {
+        let scratch = Scratch::new("save-over-fails");
+        let saves = scratch.0.join("profile/save");
+        let (original, target) = (saves.join("3"), saves.join("5"));
+        for dir in [&original, &target] {
+            std::fs::create_dir_all(dir).expect("creates the slot");
+            std::fs::write(dir.join("game.sii"), SAVE).expect("writes the save");
+        }
+        std::fs::write(original.join("photo.tga"), b"main photo").expect("writes a picture");
+        std::fs::write(original.join("preview.tga"), b"main picture").expect("writes a picture");
+        std::fs::write(target.join("photo.tga"), b"spare photo").expect("writes a picture");
+        // One of the target's pictures can't be replaced: a folder (with something in it) has
+        // its name.
+        std::fs::create_dir_all(target.join("preview.tga").join("inside")).expect("blocks it");
+
+        let mut slot = load(&original).expect("loads");
+        let mut career = Career::read(&slot.game).expect("reads");
+        career.money = 7_000;
+        career.write(&mut slot.game).expect("changes it");
+        let backups_root = scratch.0.join("backups");
+        assert!(save_over(Game::Ets2, &slot, &target, &backups_root, "John").is_err());
+
+        // Everything in the target is as it was, whichever picture was tried first.
+        assert_eq!(
+            std::fs::read_to_string(target.join("game.sii")).expect("reads"),
+            SAVE
+        );
+        assert_eq!(
+            std::fs::read(target.join("photo.tga")).expect("reads"),
+            b"spare photo"
+        );
+        assert!(left_behind(&target).is_empty());
+        assert_eq!(backups(&backups_root, "John", "5").len(), 1);
     }
 
     #[test]
