@@ -2,7 +2,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
+    ActiveTheme as _, Disableable as _, Icon, Sizable as _,
     button::{ButtonGroup, ButtonVariants as _},
     h_flex,
     select::{SearchableVec, SelectEvent, SelectState},
@@ -430,9 +430,8 @@ impl Render for FleetPage {
                     VehicleKind::Coach => t!(cx, "fleet-tab-coaches", count = count),
                     VehicleKind::Trailer => t!(cx, "fleet-tab-trailers", count = count),
                 };
-                crate::ui::button(("vehicle-kind", *kind as usize))
+                crate::ui::segment(("vehicle-kind", *kind as usize), self.kind == *kind, cx)
                     .label(label)
-                    .selected(self.kind == *kind)
             });
             let kinds = kinds.clone();
             ButtonGroup::new("vehicle-kind")

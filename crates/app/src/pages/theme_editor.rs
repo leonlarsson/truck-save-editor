@@ -5,10 +5,10 @@
 //! to share (`themes.rs`). Also here: the menu that chooses a theme, which Settings has too.
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
+    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
     button::ButtonVariants as _,
     checkbox::Checkbox,
-    color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
+    color_picker::{ColorPickerEvent, ColorPickerState},
     h_flex,
     input::{InputEvent, InputState},
     menu::{DropdownMenu as _, PopupMenu, PopupMenuItem},
@@ -657,7 +657,7 @@ fn plain_colour_row(
         .items_center()
         .min_h(gpui_kit::rems(2.))
         .child(
-            ColorPicker::new(picker)
+            crate::ui::colour_picker(picker, cx)
                 .small()
                 .accessibility_label(label.clone()),
         )
@@ -793,7 +793,7 @@ fn colour_row(
         .items_center()
         .min_h(gpui_kit::rems(2.))
         .child(
-            ColorPicker::new(&row.picker)
+            crate::ui::colour_picker(&row.picker, cx)
                 .small()
                 .accessibility_label(name),
         )
@@ -842,12 +842,15 @@ fn colour_row(
         (Some(to_picker), Some(_)) => {
             let direction = themes::gradient_direction(&value);
             let way = |id: &'static str, label: SharedString, way: Direction| {
-                crate::ui::button(SharedString::from(format!("{id}-{name}")))
-                    .xsmall()
-                    .outline()
-                    .label(label)
-                    .selected(direction == Some(way))
-                    .on_click(move |_, window, cx| set_direction(name, way, window, cx))
+                crate::ui::segment(
+                    SharedString::from(format!("{id}-{name}")),
+                    direction == Some(way),
+                    cx,
+                )
+                .xsmall()
+                .outline()
+                .label(label)
+                .on_click(move |_, window, cx| set_direction(name, way, window, cx))
             };
             Some(
                 h_flex()
@@ -863,11 +866,11 @@ fn colour_row(
                             .text_color(cx.theme().muted_foreground)
                             .child(t!(cx, "theme-gradient-to")),
                     )
-                    .child(ColorPicker::new(to_picker).small().accessibility_label(t!(
-                        cx,
-                        "theme-gradient-to-colour",
-                        colour = name
-                    )))
+                    .child(
+                        crate::ui::colour_picker(to_picker, cx)
+                            .small()
+                            .accessibility_label(t!(cx, "theme-gradient-to-colour", colour = name)),
+                    )
                     .child(
                         h_flex()
                             .gap_1()

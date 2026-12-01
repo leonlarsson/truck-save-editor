@@ -8,7 +8,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _, StyledExt as _,
+    ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _,
     alert::Alert,
     button::{Button, ButtonGroup, ButtonVariants as _},
     h_flex,
@@ -426,9 +426,12 @@ impl OpenSavePage {
 
         let shown: Vec<usize> = options.iter().map(|option| option.index).collect();
         let buttons = options.into_iter().map(|option| {
-            crate::ui::button(("profile", option.index))
-                .label(option.label)
-                .selected(option.index == self.selected_profile)
+            crate::ui::segment(
+                ("profile", option.index),
+                option.index == self.selected_profile,
+                cx,
+            )
+            .label(option.label)
         });
         ButtonGroup::new("profiles")
             .outline()
@@ -559,13 +562,12 @@ impl OpenSavePage {
             // The game's own logo, from its install (none when it isn't installed).
             let logo = crate::game_data::game_logo(cx, game)
                 .map(|logo| crate::ui::GameIconView::new(logo).size(2.5));
-            crate::ui::button(("game", game as usize))
+            crate::ui::segment(("game", game as usize), is_chosen, cx)
                 .outline()
                 // Equal halves of the column, whatever each name's length.
                 .flex_1()
                 .min_w_0()
                 .h(rems(4.))
-                .selected(is_chosen)
                 .disabled(first.is_none())
                 .accessibility_label(SharedString::from(game.name()))
                 .child(

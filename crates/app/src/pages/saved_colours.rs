@@ -7,7 +7,7 @@
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _, WindowExt as _,
     button::ButtonVariants as _,
-    color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
+    color_picker::{ColorPickerEvent, ColorPickerState},
     h_flex,
     notification::{Notification, NotificationType},
     v_flex,
@@ -148,12 +148,14 @@ impl Render for SavedColours {
                         )
                         .child(h_flex().gap_2().children(row.iter().enumerate().map(
                             |(at, state)| {
-                                ColorPicker::new(state).small().accessibility_label(t!(
-                                    cx,
-                                    "saved-colours-colour",
-                                    slot = saved + 1,
-                                    colour = at + 1
-                                ))
+                                crate::ui::colour_picker(state, cx)
+                                    .small()
+                                    .accessibility_label(t!(
+                                        cx,
+                                        "saved-colours-colour",
+                                        slot = saved + 1,
+                                        colour = at + 1
+                                    ))
                             },
                         )))
                 })

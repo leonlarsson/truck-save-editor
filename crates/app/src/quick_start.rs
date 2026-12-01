@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
+    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
     button::{ButtonGroup, ButtonVariants as _},
     checkbox::Checkbox,
     v_flex,
@@ -183,15 +183,10 @@ impl Render for QuickStart {
         let presets = ButtonGroup::new("quick-start-presets")
             .outline()
             .small()
+            .child(crate::ui::segment("rich-start", is_rich, cx).label(t!(cx, "quick-start-rich")))
             .child(
-                crate::ui::button("rich-start")
-                    .label(t!(cx, "quick-start-rich"))
-                    .selected(is_rich),
-            )
-            .child(
-                crate::ui::button("everything")
-                    .label(t!(cx, "quick-start-everything"))
-                    .selected(is_everything),
+                crate::ui::segment("everything", is_everything, cx)
+                    .label(t!(cx, "quick-start-everything")),
             )
             .on_click(cx.listener(
                 move |this, clicked: &Vec<usize>, _, cx| match clicked.first() {

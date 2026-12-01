@@ -24,7 +24,7 @@ mod text_table;
 mod tooltip;
 
 pub use amount_field::{AmountChanged, AmountField};
-pub use button::{button, dropdown_button, input, select};
+pub use button::{button, colour_picker, dropdown_button, input, segment, select};
 pub use change_list::ChangeList;
 pub use colour::{to_hsla, to_rgb8};
 pub use dialog::{Tone, confirm_footer, dialog_cancel, dialog_footer};
@@ -79,6 +79,7 @@ mod tests {
             ("Button::new(", "ui::button"),
             ("Input::new(", "ui::input"),
             ("Select::new(", "ui::select"),
+            ("ColorPicker::new(", "ui::colour_picker"),
             (".ok_text(", "ui::confirm_footer"),
             (".cancel_text(", "ui::confirm_footer"),
         ];

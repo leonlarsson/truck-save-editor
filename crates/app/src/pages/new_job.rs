@@ -7,7 +7,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
+    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
     button::{ButtonGroup, ButtonVariants as _},
     h_flex,
     notification::{Notification, NotificationType},
@@ -464,19 +464,16 @@ impl Render for NewJobForm {
                                 .outline()
                                 .small()
                                 .child(
-                                    crate::ui::button("standard")
-                                        .label(t!(cx, "job-urgency-standard"))
-                                        .selected(urgency == 0),
+                                    crate::ui::segment("standard", urgency == 0, cx)
+                                        .label(t!(cx, "job-urgency-standard")),
                                 )
                                 .child(
-                                    crate::ui::button("important")
-                                        .label(t!(cx, "job-urgency-important"))
-                                        .selected(urgency == 1),
+                                    crate::ui::segment("important", urgency == 1, cx)
+                                        .label(t!(cx, "job-urgency-important")),
                                 )
                                 .child(
-                                    crate::ui::button("urgent")
-                                        .label(t!(cx, "job-urgency-urgent"))
-                                        .selected(urgency == 2),
+                                    crate::ui::segment("urgent", urgency == 2, cx)
+                                        .label(t!(cx, "job-urgency-urgent")),
                                 )
                                 .on_click(cx.listener(|this, clicked: &Vec<usize>, _, cx| {
                                     if let Some(&index) = clicked.first() {

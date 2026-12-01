@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
-    color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState},
+    color_picker::{ColorPickerEvent, ColorPickerState},
     select::{SearchableVec, SelectEvent, SelectItem, SelectState},
     v_flex,
 };
@@ -305,7 +305,7 @@ impl Render for PaintEditor {
                 let label = paint_colour_label(cx, *which);
                 fact(
                     label.clone(),
-                    ColorPicker::new(state)
+                    crate::ui::colour_picker(state, cx)
                         .small()
                         .featured_colors(saved.as_ref().clone())
                         .accessibility_label(label),
