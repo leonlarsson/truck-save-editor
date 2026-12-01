@@ -31,8 +31,8 @@ use gpui_kit::component::{
 use gpui_kit::{
     App, AppContext as _, BorderStyle, Bounds, Context, Corners, Entity, Hsla,
     InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Render,
-    RenderImage, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window,
-    canvas, div, point, prelude::FluentBuilder as _, px, quad, rems, size,
+    RenderImage, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, Task, TextRun,
+    Window, canvas, div, point, prelude::FluentBuilder as _, px, quad, rems, size,
 };
 
 use crate::game_data;
@@ -102,9 +102,9 @@ const CLOSEST: f32 = 1.5;
 const STEP: f32 = 1.6;
 /// A garage's square on the map, in pixels (the headquarters' a little bigger).
 const GARAGE: f32 = 7.0;
-/// Room a city's name takes, roughly, per character and in height, in pixels: names that would
-/// overlap a bigger city's aren't shown.
-const NAME_CHARACTER: f32 = 6.5;
+/// Room a city's name takes beyond its text (its padding), and in height, in pixels: names that
+/// would overlap a bigger city's aren't shown.
+const NAME_PADDING: f32 = 8.0;
 const NAME_HEIGHT: f32 = 16.0;
 /// How far the pointer can move between pressing and letting go for it to be a click, not a drag,
 /// in pixels.
@@ -869,7 +869,7 @@ impl MapView {
 
     /// The cities' names to show, where, and whether the player has been there: the save's
     /// cities in view, biggest first, each only where it doesn't overlap one already placed.
-    fn names(&self, cx: &App) -> Vec<MapName> {
+    fn names(&self, window: &Window, cx: &App) -> Vec<MapName> {
         let (Some(places), Some(projection), Some(area)) =
             (&self.places, self.projection(), self.area.get())
         else {
@@ -887,6 +887,10 @@ impl MapView {
             .collect();
         let mut taken: Vec<Bounds<Pixels>> = Vec::new();
         let mut names = Vec::new();
+        // Names are measured as they'll be drawn (the window's font, `text_xs`), so the overlap
+        // test holds for every script: a Chinese character is about twice a letter's width.
+        let font = window.text_style().font();
+        let font_size = rems(0.75).to_pixels(window.rem_size());
         // The found city first, so it's always named; then the biggest first.
         let found = self.found.as_deref();
         let in_order = places
@@ -906,10 +910,23 @@ impl MapView {
             };
             let at = projection.project(city.x, city.z);
             let name: SharedString = game_data::city_name(cx, &city.token).into();
-            let width = name.chars().count() as f32 * NAME_CHARACTER + 8.0;
+            let run = TextRun {
+                len: name.len(),
+                font: font.clone(),
+                color: Hsla::default(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            // The label's padding (`px_1`) on each side.
+            let width = window
+                .text_system()
+                .layout_line(&name, font_size, &[run], None)
+                .width
+                + px(NAME_PADDING);
             let room = Bounds::new(
-                point(at.x - px(width / 2.0), at.y - px(NAME_HEIGHT / 2.0)),
-                size(px(width), px(NAME_HEIGHT)),
+                point(at.x - width / 2.0, at.y - px(NAME_HEIGHT / 2.0)),
+                size(width, px(NAME_HEIGHT)),
             );
             // Whole names only: one cut off at the edge reads as another word.
             let fits = area.contains(&room.origin) && area.contains(&room.bottom_right());
@@ -1667,14 +1684,16 @@ impl Render for MapView {
             .map(|view| (ROAD_METRES / view.metres_per_pixel).clamp(THINNEST_ROAD, WIDEST_ROAD))
             .unwrap_or(THINNEST_ROAD);
         let paint = self.tiles_to_paint();
-        let names = self.names(cx);
+        let names = self.names(window, cx);
         let garages = self.garages(cx);
         let gallery_markers = self.gallery_markers(cx);
         // A copy: the legend's switches need the context while the theme is in use.
         let theme = cx.theme().clone();
         // The legend is the map's switches: each item shows or hides what it names, and a
-        // hidden one is dimmed and struck through (so it doesn't rest on colour alone).
+        // hidden one is struck through (so it doesn't rest on colour alone), its mark faded and
+        // its name in the quieter text colour: faded as a whole, small text was barely readable.
         let layers = self.layers;
+        let hidden_text = theme.muted_foreground;
         let item = |id: &'static str,
                     layer: Layer,
                     mark: gpui_kit::AnyElement,
@@ -1694,8 +1713,8 @@ impl Render for MapView {
                         .gap_1p5()
                         .items_center()
                         .text_xs()
-                        .when(!shown, |this| this.opacity(0.45).line_through())
-                        .child(mark)
+                        .when(!shown, |this| this.text_color(hidden_text).line_through())
+                        .child(div().when(!shown, |this| this.opacity(0.45)).child(mark))
                         .child(label),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -1720,12 +1739,16 @@ impl Render for MapView {
                     .gap_1p5()
                     .items_center()
                     .text_xs()
-                    .when(!shows_undrivable, |this| this.opacity(0.45).line_through())
+                    // Hidden, as the other items are (see `item` above).
+                    .when(!shows_undrivable, |this| {
+                        this.text_color(hidden_text).line_through()
+                    })
                     .child(
                         div()
                             .size(rems(0.6))
                             .rounded_full()
-                            .bg(cx.theme().muted_foreground.opacity(0.2)),
+                            .bg(cx.theme().muted_foreground.opacity(0.2))
+                            .when(!shows_undrivable, |this| this.opacity(0.45)),
                     )
                     .child(t!(cx, "map-view-undrivable")),
             )
