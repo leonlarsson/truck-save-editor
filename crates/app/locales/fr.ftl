@@ -76,6 +76,10 @@ location-steam-cloud = Steam Cloud
 location-this-pc = Ce PC
 location-loose = Une sauvegarde isolée
 
+## Lists
+
+list-separator = { ", " }
+
 ## Save slot names (for saves without a name of their own)
 
 slot-unnamed = Sauvegarde sans nom
@@ -1076,6 +1080,7 @@ profile-tools-failed = Cela n’a pas fonctionné : { $error }
 
 # The player's truck and position
 player-truck = Ton camion
+player-truck-row = Ton camion
 player-truck-yours = C’est toi qui le conduis
 player-drive = Le conduire toi-même
 player-drive-tooltip = En fait ton camion : celui qui le conduisait reçoit le tien, et son garage devient ton siège social. Il est à ta position quand tu charges la sauvegarde.
@@ -1137,6 +1142,7 @@ day-sunday = Dimanche
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h { $minutes } min
 player-trailer = Ta remorque
+player-trailer-row = Ta remorque
 player-trailer-none = Aucune
 player-trailer-yours = C’est toi qui la tractes
 player-pull = La tracter toi-même

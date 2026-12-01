@@ -3,10 +3,11 @@
 //! folder and its own settings are on Game settings (`game_settings.rs`).
 
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
-    button::{ButtonGroup, ButtonVariants as _},
+    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
+    button::ButtonVariants as _,
     checkbox::Checkbox,
     h_flex,
+    menu::{DropdownMenu as _, PopupMenuItem},
     spinner::Spinner,
     v_flex,
 };
@@ -34,20 +35,22 @@ impl Render for SettingsPage {
         let current = settings::get(cx);
         let muted = cx.theme().muted_foreground;
 
-        let languages = ButtonGroup::new("language")
-            .outline()
+        // A menu, not a row of buttons: with seven languages a row no longer fits beside the
+        // description, and every new language would make it wider.
+        let speaking = crate::i18n::current(cx);
+        let languages = crate::ui::dropdown_button("language-menu")
             .small()
-            .children(Language::ALL.iter().map(|language| {
-                crate::ui::button(language.code())
-                    .label(language.native_name())
-                    .selected(current.language == *language)
-            }))
-            .on_click(cx.listener(|_, clicked: &Vec<usize>, _, cx| {
-                if let Some(language) = clicked.first().and_then(|index| Language::ALL.get(*index))
-                {
-                    set_language(*language, cx);
-                }
-            }));
+            .outline()
+            .label(speaking.native_name())
+            .dropdown_menu(move |menu, _, _| {
+                Language::ALL.into_iter().fold(menu, |menu, language| {
+                    menu.item(
+                        PopupMenuItem::new(language.native_name())
+                            .checked(language == speaking)
+                            .on_click(move |_, _, cx| set_language(language, cx)),
+                    )
+                })
+            });
 
         let backups = backups_root();
         page_body().child(

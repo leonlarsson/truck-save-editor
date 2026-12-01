@@ -72,6 +72,10 @@ location-steam-cloud = Steam Cloud
 location-this-pc = Den här datorn
 location-loose = En ensam sparfil
 
+## Lists
+
+list-separator = { ", " }
+
 ## Save slot names (for saves without a name of their own)
 
 slot-unnamed = Namnlös sparfil
@@ -1068,6 +1072,7 @@ profile-tools-failed = Det gick inte: { $error }
 
 # The player's truck and position
 player-truck = Din lastbil
+player-truck-row = Din lastbil
 player-truck-yours = Den här kör du
 player-drive = Kör den själv
 player-drive-tooltip = Gör den till din lastbil: den som körde den får din, och dess garage blir ditt huvudkontor. Den står där du är när du laddar sparfilen.
@@ -1129,6 +1134,7 @@ day-sunday = söndag
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h { $minutes } min
 player-trailer = Din trailer
+player-trailer-row = Din trailer
 player-trailer-none = Ingen
 player-trailer-yours = Den här drar du
 player-pull = Dra den själv

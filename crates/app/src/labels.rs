@@ -11,6 +11,17 @@ use crate::i18n::t;
 /// How many ADR classes there are (one bit each).
 pub const ADR_CLASS_COUNT: usize = 6;
 
+/// Names in a list, as the language writes one: `Denmark, Finland` or `丹麦、芬兰`.
+pub fn list<T: AsRef<str>>(cx: &App, items: impl IntoIterator<Item = T>) -> SharedString {
+    let separator = t!(cx, "list-separator");
+    items
+        .into_iter()
+        .map(|item| item.as_ref().to_string())
+        .collect::<Vec<_>>()
+        .join(separator.as_ref())
+        .into()
+}
+
 /// A leveled skill's name, in the order the game lists them (matching `save::Skills::levels`).
 pub fn skill_name(cx: &App, index: usize) -> SharedString {
     match index {

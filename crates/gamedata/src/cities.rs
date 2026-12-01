@@ -45,7 +45,9 @@ impl Cities {
             }
             self.names.insert(token.to_string(), name_key);
             if let Some(country) = unit.single("country") {
-                let country = sii::value::parse_string(country).to_string();
+                // Tokens are lowercase, and the game reads them as such: Pécs' definition says
+                // `Hungary` (as of 1.62), and without this it had no country, code or plates.
+                let country = sii::value::parse_string(country).to_lowercase();
                 if !country.is_empty() {
                     self.countries.insert(token.to_string(), country);
                 }
@@ -86,4 +88,28 @@ fn plain_name(unit: &sii::Unit, field: &str) -> Option<String> {
     unit.single(field)
         .map(|name| sii::value::parse_string(name).to_string())
         .filter(|name| !name.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A city whose definition writes its country with a capital (as the game's Pécs does)
+    /// still gets that country and its code.
+    #[test]
+    fn a_capitalised_country_token_is_read_as_the_game_reads_it() {
+        let cities_text = "SiiNunit\n{\ncity_data : city.pecs\n{\n city_name: \"Pécs\"\n country: Hungary\n}\n}\n";
+        let countries_text = "SiiNunit\n{\ncountry_data : country.data.hungary\n{\n name: \"Hungary\"\n country_code: \"H\"\n}\n}\n";
+        let mut cities = Cities::default();
+        cities.add(&sii::parse_text(cities_text).expect("the sample parses"));
+        cities.add_countries(&sii::parse_text(countries_text).expect("the sample parses"));
+        assert_eq!(
+            cities.countries.get("pecs").map(String::as_str),
+            Some("hungary")
+        );
+        assert_eq!(
+            cities.country_codes.get("hungary").map(String::as_str),
+            Some("H")
+        );
+    }
 }

@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use tiny_skia::Pixmap;
 
+use crate::line_break;
 use crate::paint::{Canvas, Colour, Ink, TextStyle, text_width, wrap};
 use crate::roads::{Roads, Step};
 
@@ -338,9 +339,9 @@ pub fn fitting_size(text: &str, largest: f32) -> f32 {
 /// The largest size up to `largest` at which a title's longest word fits the slide's width (a
 /// title may take several lines).
 pub fn fitting_title_size(text: &str, largest: f32) -> f32 {
-    let widest = text
-        .split_whitespace()
-        .map(|word| text_width(word, figure_style(largest)))
+    let widest = line_break::pieces(text)
+        .into_iter()
+        .map(|piece| text_width(piece.text, figure_style(largest)))
         .fold(0.0, f32::max);
     fitting(widest, largest)
 }
@@ -443,25 +444,35 @@ fn one_line_down_to(text: &str, style: TextStyle, room: f32, share: f32) -> (Str
 /// than a line makes the whole paragraph smaller (and is cut if that isn't enough); lines past
 /// `most` are dropped, and the last one kept ends in an ellipsis.
 fn set(text: &str, style: TextStyle, most: usize) -> (Vec<String>, TextStyle) {
-    let widest = text
-        .split_whitespace()
-        .map(|word| text_width(word, style))
+    let pieces = line_break::pieces(text);
+    let widest = pieces
+        .iter()
+        .map(|piece| text_width(piece.text, style))
         .fold(0.0, f32::max);
     let mut style = style;
     if widest > INNER {
         style.size *= (INNER / widest).max(SMALLEST_SHARE);
     }
-    let words: Vec<String> = text
-        .split_whitespace()
-        .map(|word| {
-            if text_width(word, style) > INNER {
-                cut(word, style, INNER)
+    // A piece still too wide is cut; the cut pieces borrow from these strings.
+    let fitted: Vec<String> = pieces
+        .iter()
+        .map(|piece| {
+            if text_width(piece.text, style) > INNER {
+                cut(piece.text, style, INNER)
             } else {
-                word.to_string()
+                piece.text.to_string()
             }
         })
         .collect();
-    let mut lines = wrap(&words.join(" "), style, INNER);
+    let fitted: Vec<line_break::Piece> = pieces
+        .iter()
+        .zip(&fitted)
+        .map(|(piece, text)| line_break::Piece {
+            text,
+            follows_space: piece.follows_space,
+        })
+        .collect();
+    let mut lines = wrap(&line_break::join(&fitted), style, INNER);
     if lines.len() > most {
         lines.truncate(most);
         if let Some(last) = lines.last_mut() {

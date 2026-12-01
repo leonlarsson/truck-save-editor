@@ -75,6 +75,10 @@ location-steam-cloud = Steam Cloud
 location-this-pc = Ten komputer
 location-loose = Pojedynczy zapis
 
+## Lists
+
+list-separator = { ", " }
+
 ## Save slot names (for saves without a name of their own)
 
 slot-unnamed = Zapis bez nazwy
@@ -1121,6 +1125,7 @@ profile-tools-failed = Nie udało się: { $error }
 
 # The player's truck and position
 player-truck = Twoja ciężarówka
+player-truck-row = Twoja ciężarówka
 player-truck-yours = Tą jeździsz ty
 player-drive = Jedź nią sam
 player-drive-tooltip = Czyni ją twoją ciężarówką: kto nią jeździł, dostaje twoją, a jej garaż staje się twoją siedzibą firmy. Będzie w twojej pozycji, gdy wczytasz zapis.
@@ -1183,6 +1188,7 @@ day-sunday = Niedziela
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h { $minutes } min
 player-trailer = Twoja naczepa
+player-trailer-row = Twoja naczepa
 player-trailer-none = Brak
 player-trailer-yours = Ciągniesz tę
 player-pull = Ciągnij ją sam

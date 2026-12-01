@@ -15,7 +15,10 @@ win_home="$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')
 dest="$win_home/.truck-save-editor-build"
 
 mkdir -p "$dest"
-rsync -a --delete --exclude /target --exclude /fixtures --exclude /.git "$repo/" "$dest/"
+# By content, and a copied file gets the time it was copied: other checkouts (worktrees) build in
+# this folder too, and with the source's own times a file older than the last build there would
+# look unchanged to cargo, which would keep that checkout's build of it.
+rsync -a --no-times --checksum --delete --exclude /target --exclude /fixtures --exclude /.git "$repo/" "$dest/"
 
 cd "$dest"
 # WSL keeps the Windows PATH it saw when it started, which misses a Rust installed since, so put

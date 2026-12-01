@@ -72,6 +72,10 @@ location-steam-cloud = Steam Cloud
 location-this-pc = This PC
 location-loose = A save on its own
 
+## Lists
+
+list-separator = { ", " }
+
 ## Save slot names (for saves without a name of their own)
 
 slot-unnamed = Unnamed save
@@ -1067,7 +1071,9 @@ profile-tools-running = Close the game first: it writes profiles when it exits.
 profile-tools-failed = That didn't work: { $error }
 
 # The player's truck and position
+# player-truck names the change in the list of changes; player-truck-row (and player-trailer-row) labels the row in the panel, which some languages word differently.
 player-truck = Your truck
+player-truck-row = Your truck
 player-truck-yours = You drive this one
 player-drive = Drive it yourself
 player-drive-tooltip = Makes it your truck: whoever drove it gets yours, and its garage becomes your headquarters. It's at your position when you load the save.
@@ -1129,6 +1135,7 @@ day-sunday = Sunday
 duration-minutes = { $minutes } min
 duration-hours = { $hours } h { $minutes } min
 player-trailer = Your trailer
+player-trailer-row = Your trailer
 player-trailer-none = None
 player-trailer-yours = You pull this one
 player-pull = Pull it yourself

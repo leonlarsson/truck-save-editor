@@ -751,7 +751,7 @@ impl Render for VehicleDetail {
                                 }))
                                 .into_any_element()
                         };
-                        fact(t!(cx, "player-truck"), content, cx)
+                        fact(t!(cx, "player-truck-row"), content, cx)
                     }))
                     .children((vehicle.kind == VehicleKind::Trailer).then(|| {
                         let session = self.session.read(cx);
@@ -796,7 +796,7 @@ impl Render for VehicleDetail {
                                 }))
                                 .into_any_element()
                         };
-                        fact(t!(cx, "player-trailer"), content, cx)
+                        fact(t!(cx, "player-trailer-row"), content, cx)
                     }))
                     .children(has_badge.then(|| {
                         let id = self.id.clone();
@@ -823,12 +823,12 @@ impl Render for VehicleDetail {
                 let countries = if load.countries.is_empty() {
                     t!(cx, "trailer-everywhere")
                 } else {
-                    load.countries
-                        .iter()
-                        .map(|token| game_data::country_name(cx, token))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                        .into()
+                    crate::labels::list(
+                        cx,
+                        load.countries
+                            .iter()
+                            .map(|token| game_data::country_name(cx, token)),
+                    )
                 };
                 group(
                     t!(cx, "trailer-load"),

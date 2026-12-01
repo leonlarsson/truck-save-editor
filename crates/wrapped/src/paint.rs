@@ -4,11 +4,16 @@
 //! is laid out once and drawn at any size. Text is set with the font's own kerning (rustybuzz
 //! shapes it) and drawn from each glyph's outline, so it stays sharp at every size.
 
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
 use rustybuzz::ttf_parser::{GlyphId, OutlineBuilder, Tag};
 use rustybuzz::{Face, UnicodeBuffer, Variation};
 use tiny_skia::{
     FillRule, LineCap, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, Transform,
 };
+
+use crate::line_break;
 
 /// The one typeface, with every weight in one file (a variable font). Schibsted Grotesk, under
 /// the SIL Open Font License (`assets/OFL.txt`).
@@ -33,9 +38,11 @@ pub struct TextStyle {
     pub has_even_digits: bool,
 }
 
-/// One glyph of a set line: which, and where its origin is from the line's start (in ems).
+/// One glyph of a set line: which, from which font, and where its origin is from the line's
+/// start (in ems).
 struct Placed {
     glyph: GlyphId,
+    is_fallback: bool,
     x: f32,
     y: f32,
 }
@@ -231,16 +238,28 @@ impl Canvas {
                 bottom: y,
             });
         }
+        let fallback = line
+            .glyphs
+            .iter()
+            .any(|placed| placed.is_fallback)
+            .then(|| fallback_face(style.weight))
+            .flatten();
         let mut outline = Outline {
             builder: PathBuilder::new(),
-            scale: style.size * self.unit / face.units_per_em() as f32,
+            scale: 0.0,
             x: 0.0,
             y: y * self.unit,
         };
         for placed in &line.glyphs {
+            let glyph_face = match &fallback {
+                Some(fallback) if placed.is_fallback => fallback,
+                _ => &face,
+            };
+            // Each font has its own units per em.
+            outline.scale = style.size * self.unit / glyph_face.units_per_em() as f32;
             outline.x = (x + placed.x * style.size) * self.unit;
             outline.y = (y - placed.y * style.size) * self.unit;
-            face.outline_glyph(placed.glyph, &mut outline);
+            glyph_face.outline_glyph(placed.glyph, &mut outline);
         }
         if let Some(path) = outline.builder.finish() {
             self.pixmap.fill_path(
@@ -259,21 +278,23 @@ pub fn text_width(text: &str, style: TextStyle) -> f32 {
     face(style.weight).map_or(0.0, |face| shape(&face, text, style).width * style.size)
 }
 
-/// Breaks text into lines no wider than `width`, at spaces. A word wider than a line gets a
-/// line of its own and runs over: slides are written to fit, and cutting a word would read
-/// worse than a long line.
+/// Breaks text into lines no wider than `width`, where a line may break (at spaces, and between
+/// Chinese characters: `line_break`). A word wider than a line gets a line of its own and runs
+/// over: slides are written to fit, and cutting a word would read worse than a long line.
 pub fn wrap(text: &str, style: TextStyle, width: f32) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut line = String::new();
-    for word in text.split_whitespace() {
+    for piece in line_break::pieces(text) {
         let longer = if line.is_empty() {
-            word.to_string()
+            piece.text.to_string()
+        } else if piece.follows_space {
+            format!("{line} {}", piece.text)
         } else {
-            format!("{line} {word}")
+            format!("{line}{}", piece.text)
         };
         if !line.is_empty() && text_width(&longer, style) > width {
             lines.push(std::mem::take(&mut line));
-            line = word.to_string();
+            line = piece.text.to_string();
         } else {
             line = longer;
         }
@@ -295,16 +316,115 @@ fn face(weight: f32) -> Option<Face<'static>> {
     Some(face)
 }
 
+/// A system font with the Chinese, Japanese and Korean characters the slides' typeface lacks:
+/// a player's Chinese story, or a city or company with a Chinese name in any language. Read
+/// from disk the first time a slide needs it (it's large: some 20 MB), then kept.
+struct FontFile {
+    bytes: Vec<u8>,
+    /// Which font in the file, for a collection (`.ttc`) of several.
+    index: u32,
+}
+
+static FALLBACK_REGULAR: OnceLock<Option<FontFile>> = OnceLock::new();
+static FALLBACK_BOLD: OnceLock<Option<FontFile>> = OnceLock::new();
+
+/// Where such a font may be: a folder, the regular and bold files, and which font in each is
+/// Simplified Chinese. Windows' own Microsoft YaHei comes with every copy of Windows; Noto Sans
+/// CJK is the usual one on Linux (`fonts-noto-cjk`), where SC is the third in the collection.
+fn fallback_candidates() -> Vec<(PathBuf, &'static str, &'static str, u32)> {
+    let mut candidates = Vec::new();
+    let windows =
+        std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
+    candidates.push((windows.join("Fonts"), "msyh.ttc", "msyhbd.ttc", 0));
+    let mut linux_folders: Vec<PathBuf> = [
+        "/usr/share/fonts/opentype/noto",
+        "/usr/share/fonts/noto-cjk",
+        "/usr/share/fonts/google-noto-cjk",
+        "/usr/share/fonts/noto",
+    ]
+    .into_iter()
+    .map(PathBuf::from)
+    .collect();
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = PathBuf::from(home);
+        linux_folders.push(home.join(".local/share/fonts"));
+        linux_folders.push(home.join(".fonts"));
+    }
+    for folder in linux_folders {
+        candidates.push((
+            folder.clone(),
+            "NotoSansCJK-Regular.ttc",
+            "NotoSansCJK-Bold.ttc",
+            2,
+        ));
+        candidates.push((folder.clone(), "msyh.ttc", "msyhbd.ttc", 0));
+    }
+    candidates
+}
+
+fn find_fallback(is_bold: bool) -> Option<FontFile> {
+    fallback_candidates()
+        .into_iter()
+        .find_map(|(folder, regular, bold, index)| {
+            let bytes = std::fs::read(folder.join(if is_bold { bold } else { regular })).ok()?;
+            Face::from_slice(&bytes, index)?;
+            Some(FontFile { bytes, index })
+        })
+}
+
+/// The fallback font at a weight: its bold from 600 up (when there is one), else its regular.
+/// `None` when the system has none, and the characters show as the typeface's empty boxes.
+fn fallback_face(weight: f32) -> Option<Face<'static>> {
+    let regular = || {
+        FALLBACK_REGULAR
+            .get_or_init(|| find_fallback(false))
+            .as_ref()
+    };
+    let file = if weight >= 600.0 {
+        FALLBACK_BOLD
+            .get_or_init(|| find_fallback(true))
+            .as_ref()
+            .or_else(regular)
+    } else {
+        regular()
+    }?;
+    Face::from_slice(&file.bytes, file.index)
+}
+
+/// The text in runs for one font each: the typeface's own, or (`true`) the fallback's for what
+/// the typeface lacks. Spaces and marks stay with the run they're in.
+fn font_runs<'a>(face: &Face, text: &'a str) -> Vec<(&'a str, bool)> {
+    let mut runs: Vec<(&'a str, bool)> = Vec::new();
+    let mut start = 0;
+    let mut current: Option<bool> = None;
+    for (at, character) in text.char_indices() {
+        let is_fallback = if character.is_whitespace() || face.glyph_index(character).is_some() {
+            // A space between two Chinese characters needn't start a run of its own.
+            current
+                .filter(|_| character.is_whitespace())
+                .unwrap_or(false)
+        } else {
+            true
+        };
+        match current {
+            Some(was) if was != is_fallback => {
+                runs.push((&text[start..at], was));
+                start = at;
+            }
+            _ => {}
+        }
+        current = Some(is_fallback);
+    }
+    if let Some(was) = current {
+        runs.push((&text[start..], was));
+    }
+    runs
+}
+
 fn shape(face: &Face, text: &str, style: TextStyle) -> Line {
-    let mut buffer = UnicodeBuffer::new();
     // Numbers come grouped with no-break spaces in some languages; the font draws them all as
     // the plain space it has.
     let text = text.replace(['\u{a0}', '\u{202f}', '\u{2009}'], " ");
-    buffer.push_str(&text);
-    let shaped = rustybuzz::shape(face, &[], buffer);
-    let em = face.units_per_em() as f32;
-    let mut glyphs = Vec::with_capacity(shaped.len());
-    let mut x = 0.0;
     // Even digits are made here, not asked of the font: its own feature for them also sets what
     // stands between digits (a comma, a full stop) as wide as a digit, and a number falls apart.
     // Every digit gets the widest digit's room, and stands in the middle of it.
@@ -316,26 +436,46 @@ fn shape(face: &Face, text: &str, style: TextStyle) -> Line {
                 .max()
         })
         .flatten();
-    for (info, position) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
-        // A glyph's cluster is where its character starts in the text.
-        let is_digit = text
-            .as_bytes()
-            .get(info.cluster as usize)
-            .is_some_and(u8::is_ascii_digit);
-        let (advance, shift) = match digit_room {
-            Some(room) if is_digit => {
-                let room = i32::from(room);
-                (room, (room - position.x_advance) / 2)
-            }
-            _ => (position.x_advance, 0),
+    let runs = font_runs(face, &text);
+    let fallback = runs
+        .iter()
+        .any(|(_, is_fallback)| *is_fallback)
+        .then(|| fallback_face(style.weight))
+        .flatten();
+    let mut glyphs = Vec::new();
+    let mut x = 0.0;
+    for (run, wants_fallback) in runs {
+        // Without a fallback font, the typeface sets the run (as empty boxes).
+        let (run_face, is_fallback) = match &fallback {
+            Some(fallback) if wants_fallback => (fallback, true),
+            _ => (face, false),
         };
-        glyphs.push(Placed {
-            // A font holds at most 65,535 glyphs, so the id always fits.
-            glyph: GlyphId(info.glyph_id as u16),
-            x: x + (position.x_offset + shift) as f32 / em,
-            y: position.y_offset as f32 / em,
-        });
-        x += advance as f32 / em + style.tracking;
+        let mut buffer = UnicodeBuffer::new();
+        buffer.push_str(run);
+        let shaped = rustybuzz::shape(run_face, &[], buffer);
+        let em = run_face.units_per_em() as f32;
+        for (info, position) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
+            // A glyph's cluster is where its character starts in the run.
+            let is_digit = run
+                .as_bytes()
+                .get(info.cluster as usize)
+                .is_some_and(u8::is_ascii_digit);
+            let (advance, shift) = match digit_room {
+                Some(room) if is_digit && !is_fallback => {
+                    let room = i32::from(room);
+                    (room, (room - position.x_advance) / 2)
+                }
+                _ => (position.x_advance, 0),
+            };
+            glyphs.push(Placed {
+                // A font holds at most 65,535 glyphs, so the id always fits.
+                glyph: GlyphId(info.glyph_id as u16),
+                is_fallback,
+                x: x + (position.x_offset + shift) as f32 / em,
+                y: position.y_offset as f32 / em,
+            });
+            x += advance as f32 / em + style.tracking;
+        }
     }
     // The tracking after the last letter isn't part of the line.
     let width = if glyphs.is_empty() {
@@ -414,6 +554,36 @@ mod tests {
         leading: 1.3,
         has_even_digits: false,
     };
+
+    /// What the slides' typeface lacks goes to the fallback font, a run at a time; a space
+    /// between two Chinese words stays in their run.
+    #[test]
+    fn chinese_characters_go_to_the_fallback_font() {
+        let Some(face) = face(500.0) else {
+            panic!("the built-in typeface reads");
+        };
+        assert_eq!(
+            font_runs(&face, "共 42 座城市 汉堡 Hamburg"),
+            [
+                ("共 ", true),
+                ("42 ", false),
+                ("座城市 汉堡 ", true),
+                ("Hamburg", false)
+            ]
+        );
+        assert_eq!(font_runs(&face, "Every road"), [("Every road", false)]);
+    }
+
+    /// Chinese wraps between characters. Without a Chinese font on the machine its characters
+    /// are drawn as boxes, which still have a width, so this holds either way.
+    #[test]
+    fn chinese_wraps_between_characters() {
+        let text = "你跑过的每一条路，都在这里。你跑过的每一条路，都在这里。";
+        let lines = wrap(text, BODY, 40.0);
+        assert!(lines.len() > 1);
+        assert_eq!(lines.concat(), text);
+        assert!(lines.iter().all(|line| !line.starts_with(['，', '。'])));
+    }
 
     #[test]
     fn heavier_and_larger_text_is_wider() {
