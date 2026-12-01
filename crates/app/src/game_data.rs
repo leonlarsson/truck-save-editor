@@ -309,7 +309,8 @@ fn load(cx: &mut App) {
     let roads_dir = dir.clone();
     // For the roads the game's own map leaves out (`gamedata::hidden_roads`).
     let hidden_dir = dir.clone();
-    let language = crate::settings::get(cx).language.game_code();
+    // The game's text in the language the app speaks, so its names match the app's words.
+    let language = crate::i18n::current(cx).game_code();
     cx.spawn(async move |cx| {
         let (data, installed) = cx
             .background_spawn(async move {

@@ -24,6 +24,7 @@ const GERMAN: &str = include_str!("../locales/de.ftl");
 const POLISH: &str = include_str!("../locales/pl.ftl");
 const FRENCH: &str = include_str!("../locales/fr.ftl");
 const SPANISH: &str = include_str!("../locales/es.ftl");
+const CHINESE: &str = include_str!("../locales/zh-CN.ftl");
 
 /// A language the app speaks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -35,11 +36,14 @@ pub enum Language {
     Polish,
     French,
     Spanish,
+    /// Simplified Chinese, as written in mainland China.
+    Chinese,
 }
 
 impl Language {
-    pub const ALL: [Language; 6] = [
+    pub const ALL: [Language; 7] = [
         Language::English,
+        Language::Chinese,
         Language::French,
         Language::German,
         Language::Polish,
@@ -47,7 +51,8 @@ impl Language {
         Language::Swedish,
     ];
 
-    /// The code in the settings file and for Fluent (`en`, `sv`).
+    /// The code in the settings file and for Fluent (`en`, `sv`). Chinese names its script's
+    /// region (`zh-CN`), leaving room for Traditional Chinese (`zh-TW`), which the game has too.
     pub fn code(self) -> &'static str {
         match self {
             Language::English => "en",
@@ -56,6 +61,7 @@ impl Language {
             Language::Polish => "pl",
             Language::French => "fr",
             Language::Spanish => "es",
+            Language::Chinese => "zh-CN",
         }
     }
 
@@ -74,6 +80,7 @@ impl Language {
             Language::Polish => "pl_pl",
             Language::French => "fr_fr",
             Language::Spanish => "es_es",
+            Language::Chinese => "zh_cn",
         }
     }
 
@@ -86,13 +93,15 @@ impl Language {
             Language::Polish => "Polski",
             Language::French => "Français",
             Language::Spanish => "Español",
+            Language::Chinese => "简体中文",
         }
     }
 
     /// How the language writes numbers.
     pub fn number_style(self) -> crate::format::NumberStyle {
         match self {
-            Language::English => crate::format::NumberStyle::Comma,
+            // Chinese groups thousands with commas and writes a decimal point, as English does.
+            Language::English | Language::Chinese => crate::format::NumberStyle::Comma,
             Language::Swedish | Language::Polish | Language::French => {
                 crate::format::NumberStyle::Space
             }
@@ -108,12 +117,14 @@ impl Language {
             Language::Polish => POLISH,
             Language::French => FRENCH,
             Language::Spanish => SPANISH,
+            Language::Chinese => CHINESE,
         }
     }
 }
 
 /// The messages of the language in use, with English beneath for anything it lacks.
 pub struct Strings {
+    language: Language,
     bundle: FluentBundle<FluentResource>,
     english: Option<FluentBundle<FluentResource>>,
 }
@@ -138,6 +149,7 @@ fn bundle(language: Language) -> FluentBundle<FluentResource> {
 impl Strings {
     pub fn new(language: Language) -> Self {
         Self {
+            language,
             bundle: bundle(language),
             english: (language != Language::English).then(|| bundle(Language::English)),
         }
@@ -249,6 +261,14 @@ pub fn set_language(language: Language, cx: &mut App) {
     cx.set_global(Strings::new(language));
     crate::game_data::reload(cx);
     cx.refresh_windows();
+}
+
+/// The language the app is speaking: the settings' one, or in development `TSE_LANGUAGE`'s.
+pub fn current(cx: &App) -> Language {
+    match cx.try_global::<Strings>() {
+        Some(strings) => strings.language,
+        None => crate::settings::get(cx).language,
+    }
 }
 
 /// The text for a key (see the module docs). Prefer the `t!` macro.
