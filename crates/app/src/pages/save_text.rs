@@ -17,7 +17,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _,
-    PathPromptOptions, Render, SharedString, Styled as _, Subscription, Window, div, rems,
+    PathPromptOptions, Render, SharedString, Styled as _, Subscription, Window, div,
 };
 use std::path::PathBuf;
 
@@ -111,7 +111,8 @@ impl SaveText {
 
     /// Shows another file (not while the text is edited: the file switch is off then).
     fn set_file(&mut self, file: SaveFile, window: &mut Window, cx: &mut Context<Self>) {
-        if self.file != file && !self.is_edited {
+        // Only a file this save has: there is nothing to show for one it lacks.
+        if self.file != file && !self.is_edited && self.files(cx).contains(&file) {
             self.file = file;
             self.notice = None;
             self.refresh(window, cx);
@@ -401,7 +402,20 @@ impl SaveText {
         .detach();
     }
 
-    /// Text's part of All data's top row: which file, what this is, and its actions.
+    /// The line under All data's top row: what this is, or, while the text is edited, that it
+    /// isn't applied yet.
+    pub fn caption(this: &Entity<Self>, cx: &App) -> SharedString {
+        let text = this.read(cx);
+        if text.is_edited {
+            t!(cx, "all-data-text-edited")
+        } else if text.file == SaveFile::Profile {
+            t!(cx, "all-data-text-intro-profile")
+        } else {
+            t!(cx, "all-data-text-intro")
+        }
+    }
+
+    /// Text's part of All data's top row: which file, and its actions.
     pub fn bar(this: &Entity<Self>, cx: &mut App) -> Vec<AnyElement> {
         let text = this.read(cx);
         let (file, is_edited, is_ready, is_applying) =
@@ -417,7 +431,7 @@ impl SaveText {
                 .outline()
                 .small()
                 .children(files.iter().map(|choice| {
-                    crate::ui::segment(choice.name(), *choice == file, cx)
+                    crate::ui::segment(choice.name(), *choice == file)
                         .label(choice.name())
                         .tip(if is_edited && *choice != file {
                             busy.clone()
@@ -438,21 +452,8 @@ impl SaveText {
                 })
                 .into_any_element()
         });
-        // What this is; while the text is edited, that it isn't applied yet, in its place (the
-        // row keeps room for the buttons that come with it).
-        let intro = div()
-            .flex_1()
-            .min_w(rems(12.))
-            .text_sm()
-            .text_color(cx.theme().muted_foreground)
-            .child(if is_edited {
-                t!(cx, "all-data-text-edited")
-            } else if file == SaveFile::Profile {
-                t!(cx, "all-data-text-intro-profile")
-            } else {
-                t!(cx, "all-data-text-intro")
-            })
-            .into_any_element();
+        // The actions sit at the row's end, whatever the file switch takes.
+        let spacer = div().flex_1().into_any_element();
 
         let actions = if is_edited {
             vec![
@@ -508,7 +509,7 @@ impl SaveText {
             .into_any_element();
         file_switch
             .into_iter()
-            .chain([intro])
+            .chain([spacer])
             .chain(actions)
             .chain([save_copy])
             .collect()

@@ -581,10 +581,9 @@ impl Render for AllDataPage {
             .outline()
             .small()
             .child(
-                crate::ui::segment("view-values", !is_text, cx)
-                    .label(t!(cx, "all-data-view-values")),
+                crate::ui::segment("view-values", !is_text).label(t!(cx, "all-data-view-values")),
             )
-            .child(crate::ui::segment("view-text", is_text, cx).label(t!(cx, "all-data-view-text")))
+            .child(crate::ui::segment("view-text", is_text).label(t!(cx, "all-data-view-text")))
             .on_click(cx.listener(|this, clicked: &Vec<usize>, window, cx| {
                 let view = if clicked.first() == Some(&1) {
                     View::Text
@@ -616,48 +615,51 @@ impl Render for AllDataPage {
             .px_8()
             .py_6()
             .child(
-                h_flex()
-                    // The intro sits beside the search, or below it when the window is narrow.
-                    .flex_wrap()
-                    .gap_x_4()
-                    .gap_y_2()
-                    .items_center()
-                    .child(view_switch)
-                    .when(is_text, |this| this.children(SaveText::bar(&self.text, cx)))
-                    .when(!is_text, |this| {
-                        this.child(
-                            div().w(rems(22.)).flex_shrink_0().child(
-                                crate::ui::input(&self.search)
-                                    .small()
-                                    .cleanable(true)
-                                    .prefix(Icon::new(IconName::Search).small()),
-                            ),
-                        )
-                        .child(
-                            // Takes what's left of the row and wraps there, rather than running off
-                            // the window (longer in some languages).
-                            div()
-                                .flex_1()
-                                .min_w(rems(20.))
-                                .text_sm()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(if is_searching {
-                                    let count = thousands(self.result_paths.len() as i64);
-                                    if self.has_more_results {
-                                        t!(cx, "all-data-search-more", count = count)
-                                    } else {
-                                        t!(
-                                            cx,
-                                            "all-data-search-count",
-                                            count = self.result_paths.len(),
-                                            amount = count
-                                        )
-                                    }
+                // Values and Text share one shape, controls on a row and a line of words under
+                // them, so switching between them (or between Text's files) moves nothing.
+                v_flex()
+                    .gap_2()
+                    .child(
+                        h_flex()
+                            .flex_wrap()
+                            .gap_x_4()
+                            .gap_y_2()
+                            .items_center()
+                            .child(view_switch)
+                            .when(is_text, |this| this.children(SaveText::bar(&self.text, cx)))
+                            .when(!is_text, |this| {
+                                this.child(
+                                    div().w(rems(22.)).flex_shrink_0().child(
+                                        crate::ui::input(&self.search)
+                                            .small()
+                                            .cleanable(true)
+                                            .prefix(Icon::new(IconName::Search).small()),
+                                    ),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(if is_text {
+                                SaveText::caption(&self.text, cx)
+                            } else if is_searching {
+                                let count = thousands(self.result_paths.len() as i64);
+                                if self.has_more_results {
+                                    t!(cx, "all-data-search-more", count = count)
                                 } else {
-                                    t!(cx, "all-data-intro")
-                                }),
-                        )
-                    }),
+                                    t!(
+                                        cx,
+                                        "all-data-search-count",
+                                        count = self.result_paths.len(),
+                                        amount = count
+                                    )
+                                }
+                            } else {
+                                t!(cx, "all-data-intro")
+                            }),
+                    ),
             )
             .when(is_text, |this| {
                 this.child(div().flex_1().min_h_0().child(self.text.clone()))
