@@ -201,16 +201,28 @@ pub fn save_over(
 /// Copies a slot's other files (its pictures: everything but `game.sii` and `info.sii`) over
 /// another slot's, each replaced atomically.
 fn copy_pictures(from: &Path, to: &Path) -> Result<()> {
-    let entries = std::fs::read_dir(from).map_err(io("couldn't read", from))?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let file_name = entry.file_name();
-        if path.is_file() && file_name != "game.sii" && file_name != "info.sii" {
+    for path in files_by_name(from)? {
+        let file_name = path.file_name().unwrap_or_default();
+        if file_name != "game.sii" && file_name != "info.sii" {
             let bytes = std::fs::read(&path).map_err(io("couldn't read", &path))?;
-            write_atomically(&to.join(&file_name), &bytes)?;
+            write_atomically(&to.join(file_name), &bytes)?;
         }
     }
     Ok(())
+}
+
+/// The files in a folder (not its folders), by name. A folder lists its files in whatever order
+/// its disk keeps them, which differs between disks: going by name makes copying them happen the
+/// same way everywhere, so what a test sees is what a player's PC does.
+fn files_by_name(dir: &Path) -> Result<Vec<PathBuf>> {
+    let entries = std::fs::read_dir(dir).map_err(io("couldn't read", dir))?;
+    let mut files: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file())
+        .collect();
+    files.sort();
+    Ok(files)
 }
 
 /// Copies a slot's files into a new, timestamped backup folder.
@@ -277,15 +289,11 @@ pub fn restore(
     Ok(before)
 }
 
-/// Copies every file of one folder into another, each replaced atomically.
+/// Copies every file of one folder into another, by name, each replaced atomically.
 fn copy_files(from: &Path, to: &Path) -> Result<()> {
-    let entries = std::fs::read_dir(from).map_err(io("couldn't read", from))?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_file() {
-            let bytes = std::fs::read(&path).map_err(io("couldn't read", &path))?;
-            write_atomically(&to.join(entry.file_name()), &bytes)?;
-        }
+    for path in files_by_name(from)? {
+        let bytes = std::fs::read(&path).map_err(io("couldn't read", &path))?;
+        write_atomically(&to.join(path.file_name().unwrap_or_default()), &bytes)?;
     }
     Ok(())
 }
@@ -516,11 +524,11 @@ mod tests {
             std::fs::create_dir_all(dir).expect("creates the slot");
             std::fs::write(dir.join("game.sii"), SAVE).expect("writes the save");
         }
+        // Pictures are copied by name: `photo.tga` is replaced first, then `preview.tga` can't be
+        // (a folder, with something in it, has its name), so the target must be put back.
         std::fs::write(original.join("photo.tga"), b"main photo").expect("writes a picture");
         std::fs::write(original.join("preview.tga"), b"main picture").expect("writes a picture");
         std::fs::write(target.join("photo.tga"), b"spare photo").expect("writes a picture");
-        // One of the target's pictures can't be replaced: a folder (with something in it) has
-        // its name.
         std::fs::create_dir_all(target.join("preview.tga").join("inside")).expect("blocks it");
 
         let mut slot = load(&original).expect("loads");
@@ -530,7 +538,7 @@ mod tests {
         let backups_root = scratch.0.join("backups");
         assert!(save_over(Game::Ets2, &slot, &target, &backups_root, "John").is_err());
 
-        // Everything in the target is as it was, whichever picture was tried first.
+        // Everything in the target is as it was: the photo replaced first is the target's again.
         assert_eq!(
             std::fs::read_to_string(target.join("game.sii")).expect("reads"),
             SAVE
