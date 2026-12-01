@@ -429,7 +429,6 @@ impl OpenSavePage {
             crate::ui::segment(
                 ("profile", option.index),
                 option.index == self.selected_profile,
-                cx,
             )
             .label(option.label)
         });
@@ -562,7 +561,7 @@ impl OpenSavePage {
             // The game's own logo, from its install (none when it isn't installed).
             let logo = crate::game_data::game_logo(cx, game)
                 .map(|logo| crate::ui::GameIconView::new(logo).size(2.5));
-            crate::ui::segment(("game", game as usize), is_chosen, cx)
+            crate::ui::segment(("game", game as usize), is_chosen)
                 .outline()
                 // Equal halves of the column, whatever each name's length.
                 .flex_1()

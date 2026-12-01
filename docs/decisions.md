@@ -843,3 +843,9 @@ The running game's truck now glides between the positions the game sends (ten a 
 Chinese has no spaces to break lines at, so where a line may break is worked out in one place, `wrapped::line_break` (at spaces, and between Chinese, Japanese and Korean characters, never before a closing ，。） or after an opening （“): Wrapped's slides and the app's tooltips both use it, and a tooltip counts a Chinese character as two letters' room. GPUI breaks and finds fonts for Chinese itself. Wrapped's typeface has no Chinese, so a slide sets what it lacks in a font the system has, read once when first needed: Microsoft YaHei on Windows (every copy has it), Noto Sans CJK on Linux. That also draws a Chinese city or company name on a slide in any language, which showed as boxes before. Game data now follows the language the app speaks, so `TSE_LANGUAGE` shows the game's names in that language too.
 
 **Considered:** `zh` as the code (the game also has Traditional Chinese, `zh_tw`, which would want its own); a Chinese font built into the program (Noto Sans SC is some 10 MB, more than the rest of the program's fonts and pictures together, for what every Windows already has); leaving Chinese out of Wrapped's languages (it works, so there's no reason to).
+
+## 2026-12-01: A chosen segment is semibold, without a bar
+
+**Decided:** `ui::segment` marks the chosen option with semibold type over the kit's shade (pressed in, in a theme with bevels), and nothing more. The bar in the primary colour along its foot, added the same day, is gone: the owner found it looked off, and the semibold already keeps the choice from resting on colour alone.
+
+**Considered:** a short bar under the words only (it read as an underlined link and crossed the descenders on small buttons); a filled, raised pill for the chosen one. In dark themes the shade is faint, so the weight carries most of it there.

@@ -464,15 +464,15 @@ impl Render for NewJobForm {
                                 .outline()
                                 .small()
                                 .child(
-                                    crate::ui::segment("standard", urgency == 0, cx)
+                                    crate::ui::segment("standard", urgency == 0)
                                         .label(t!(cx, "job-urgency-standard")),
                                 )
                                 .child(
-                                    crate::ui::segment("important", urgency == 1, cx)
+                                    crate::ui::segment("important", urgency == 1)
                                         .label(t!(cx, "job-urgency-important")),
                                 )
                                 .child(
-                                    crate::ui::segment("urgent", urgency == 2, cx)
+                                    crate::ui::segment("urgent", urgency == 2)
                                         .label(t!(cx, "job-urgency-urgent")),
                                 )
                                 .on_click(cx.listener(|this, clicked: &Vec<usize>, _, cx| {

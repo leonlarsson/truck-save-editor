@@ -845,7 +845,6 @@ fn colour_row(
                 crate::ui::segment(
                     SharedString::from(format!("{id}-{name}")),
                     direction == Some(way),
-                    cx,
                 )
                 .xsmall()
                 .outline()

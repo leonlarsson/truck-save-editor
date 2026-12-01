@@ -430,7 +430,7 @@ impl Render for FleetPage {
                     VehicleKind::Coach => t!(cx, "fleet-tab-coaches", count = count),
                     VehicleKind::Trailer => t!(cx, "fleet-tab-trailers", count = count),
                 };
-                crate::ui::segment(("vehicle-kind", *kind as usize), self.kind == *kind, cx)
+                crate::ui::segment(("vehicle-kind", *kind as usize), self.kind == *kind)
                     .label(label)
             });
             let kinds = kinds.clone();

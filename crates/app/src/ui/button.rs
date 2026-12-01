@@ -21,26 +21,16 @@ pub fn button(id: impl Into<ElementId>) -> Button {
 
 /// One choice in a row of them (a `ButtonGroup`, or a pair side by side), in place of `button`
 /// with `.selected(…)`. The kit marks the chosen one with a shade of its pressed background,
-/// faint in dark themes and colour alone; here it is also set in semibold, with a bar in the
-/// theme's primary colour along its foot (pressed in, in a theme with bevels), so which one is
-/// chosen reads at a glance in every theme.
-pub fn segment(id: impl Into<ElementId>, is_chosen: bool, cx: &App) -> Button {
+/// which is colour alone; here it is also set in semibold (and pressed in, in a theme with
+/// bevels), so which one is chosen doesn't rest on the shade. A bar along its foot was tried and
+/// dropped (docs/decisions.md, 2026-12-01).
+pub fn segment(id: impl Into<ElementId>, is_chosen: bool) -> Button {
     let choice = Button::new(id).selected(is_chosen);
-    if !is_chosen {
-        return bevelled(choice, true);
+    if is_chosen {
+        bevelled(choice.font_semibold(), false)
+    } else {
+        bevelled(choice, true)
     }
-    let choice = choice.font_semibold();
-    if crate::theme::bevel().is_some() {
-        return bevelled(choice, false);
-    }
-    // An inset shadow moved up shows as a band along the bottom edge (see `bevelled`).
-    choice.shadow(vec![BoxShadow {
-        color: cx.theme().primary,
-        offset: point(px(0.), px(-2.)),
-        blur_radius: px(0.),
-        spread_radius: px(0.),
-        inset: true,
-    }])
 }
 
 /// A colour swatch that opens a colour picker, in place of `ColorPicker::new`. The kit edges the

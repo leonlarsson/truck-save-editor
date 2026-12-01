@@ -183,9 +183,9 @@ impl Render for QuickStart {
         let presets = ButtonGroup::new("quick-start-presets")
             .outline()
             .small()
-            .child(crate::ui::segment("rich-start", is_rich, cx).label(t!(cx, "quick-start-rich")))
+            .child(crate::ui::segment("rich-start", is_rich).label(t!(cx, "quick-start-rich")))
             .child(
-                crate::ui::segment("everything", is_everything, cx)
+                crate::ui::segment("everything", is_everything)
                     .label(t!(cx, "quick-start-everything")),
             )
             .on_click(cx.listener(
