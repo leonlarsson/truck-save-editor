@@ -40,7 +40,7 @@ start-folder-choose = 选择包含存档的文件夹
 start-folder-not-saves = { $path } 中没有存档或档案。请选择游戏的 profiles 文件夹、某个档案的文件夹，或某个存档的文件夹。
 start-slot-missing = 需要 { $count } 个未安装的 DLC 或模组
 start-slot-number = 存档位 { $number }
-start-slot-search = 按名称或存档位搜索
+start-slot-search = 按名称或存档序号搜索
 start-profile = 档案
 start-profile-search = 搜索档案…
 profile-place = { $name } · { $place }
@@ -237,7 +237,7 @@ repair-all-parts = 全部修理
 fill-tank = 加满油箱
 driver-from = 来自{ $city }
 driver-now-in = 现在在{ $city }
-driver-max = 将这名驾驶员升满
+driver-max = 将这名驾驶员的技能升满
 garage-empty = 无
 garage-make-large = 升级为大型车库
 garage-buy-large = 购买大型车库
@@ -287,7 +287,7 @@ quick-start-needs-game = 需要这台电脑上安装了游戏：游戏数据会�
 page-settings = 设置
 page-game-settings = 游戏设置
 settings-language = 语言
-settings-language-description = 编辑器的语言。如果游戏有这种语言的文本，游戏里的名称（城市、货物、头衔）也会随之切换。
+settings-language-description = 编辑器的语言。如果游戏有这种语言的文本，游戏里的名称（城市、货物、等级）也会随之切换。
 settings-appearance = 外观
 settings-appearance-system = 跟随系统
 theme = 主题
@@ -409,7 +409,7 @@ palette-go = { $page }
 palette-max-truck-skills = 所有卡车技能升满
 palette-max-coach-skills = 所有客车技能升满
 palette-all-adr = { $game ->
-    [ats] 所有危险品类别
+    [ats] 所有危险货物类别
    *[other] 所有 ADR 类别
 }
 palette-repair-trucks = 修理所有卡车
@@ -454,7 +454,7 @@ amount-hint = 试试 2.5m、10k、+1m 或 -500k。
 company-section = 你的公司
 profile-name = 档案名称
 company-name = 公司名称
-company-name-description = 你的公司名称和档案名称，作用于整个档案：其中的每个存档。它们保存在档案文件中，写入前会先备份该文件。
+company-name-description = 你的公司名称和档案名称，作用于整个档案和其中的每个存档。它们保存在档案文件中，写入前会先备份该文件。
 money = 资金
 money-description = 你公司的银行余额。
 money-label = 银行余额
@@ -514,9 +514,9 @@ skill-ecodriving = 环保驾驶
 skill-ecodriving-description = 更省燃油
 adr = { $game ->
     [ats] 危险货物
-   *[other] 危险品 (ADR)
+   *[other] 危险货物 (ADR)
 }
-adr-description = 你可以运输的危险品。
+adr-description = 你可以运输的危险货物。
 adr-all = 全部类别
 adr-none = 无
 adr-some = { $count }/{ $total } 个类别
@@ -524,7 +524,7 @@ adr-explosives = 爆炸物
 adr-gases = 气体
 adr-flammable-liquids = 易燃液体
 adr-flammable-solids = 易燃固体
-adr-toxic = 毒性物质
+adr-toxic = 毒性和感染性物质
 adr-corrosive = 腐蚀性物质
 hq = 总部
 
@@ -636,7 +636,7 @@ drivers-summary = { $count ->
 }
 drivers-max-all = 所有驾驶员升满
 drivers-max-all-tooltip = { $game ->
-    [ats] 为每名已雇用的驾驶员把所有技能升到最高等级，并解锁所有危险品类别。
+    [ats] 为每名已雇用的驾驶员把所有技能升到最高等级，并解锁所有危险货物类别。
    *[other] 为每名已雇用的驾驶员把所有技能升到最高等级，并解锁所有 ADR 类别。
 }
 drivers-maxed = { $count } 名驾驶员已升满
@@ -715,7 +715,7 @@ move-hint = 选择另一座车库，把它移过去。
 move-with-driver = 它的驾驶员会一起移过去。
 move-with-truck = 他们的卡车会一起移过去。
 move-no-room = 没有其他车库有空车位。请在“车库”中购买或升级一座。
-move-is-players = 这辆是你自己开的：你开到哪里，它就在哪里。
+move-is-players = 这辆车是你正在开的：你开到哪里，它就在哪里。
 current-job = 当前任务
 current-job-summary = { $cargo }，运往{ $city }
 current-job-no-deadline = 无截止时间
@@ -736,7 +736,7 @@ remove-trailer = 移除挂车
 remove-driver = 移除驾驶员
 remove-garage = 移除车库
 remove-tooltip = 保存时将它从你的公司移除。和在游戏里出售不同，你拿不到任何钱。撤销可以恢复。
-remove-why-yours = 这辆是你自己开的：它会保留。
+remove-why-yours = 这辆车是你正在开的：它会保留。
 remove-why-your-trailer = 你正拉着这辆挂车：它会保留。
 remove-why-has-driver = 这辆卡车有驾驶员在开。请先移除或移走驾驶员。
 remove-why-in-use = 这辆挂车正用于进行中的任务。
@@ -1014,9 +1014,9 @@ duration-minutes = { $minutes } 分钟
 duration-hours = { $hours } 小时 { $minutes } 分钟
 player-trailer = 你的挂车
 player-trailer-none = 无
-player-trailer-yours = 你在拖这辆
-player-pull = 自己来拖
-player-pull-tooltip = 把它设为你拖的挂车。它没有挂上：请在游戏中挂接。
+player-trailer-yours = 你正在使用这辆挂车
+player-pull = 使用这辆挂车
+player-pull-tooltip = 把它设为你正在使用的挂车。如果挂车没有连上，请在游戏中连接。
 
 # Picking rows
 picks-count = 已选中 { $count } 个
