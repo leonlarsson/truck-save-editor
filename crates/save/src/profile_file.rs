@@ -17,6 +17,26 @@ const CACHED_EXPERIENCE: &str = "cached_experience";
 /// Trucks (`TEXT|_sweden`), which the game puts back on the player's truck each time a save loads.
 const USER_DATA: &str = "user_data";
 
+/// The World of Trucks login: its user name and its (encrypted) password. Never shown, copied or
+/// changed: `without_login` empties them wherever a profile leaves the editor's hands.
+pub const LOGIN_FIELDS: [&str; 2] = ["online_user_name", "online_password"];
+
+/// The profile file with its World of Trucks login emptied (without reading it): for a copy of
+/// the profile, and for showing or saving the file as text.
+pub fn without_login(profile: &Document) -> Document {
+    let mut profile = profile.clone();
+    if let Some(id) = user_profile_id(&profile)
+        && let Some(mut unit) = profile.unit_mut(&id)
+    {
+        for field in LOGIN_FIELDS {
+            if unit.get(field).is_some() {
+                unit.set(field, Value::single("\"\""));
+            }
+        }
+    }
+    profile
+}
+
 fn user_profile_id(document: &Document) -> Option<String> {
     document
         .first_of_kind("user_profile")

@@ -624,7 +624,7 @@ all-data-revert = Återställ
 all-data-wrong-shape = Det här värdet rymmer { $expected }; skriv ett sådant (text behåller sina citattecken).
 all-data-view-values = Värden
 all-data-view-text = Text
-all-data-text-intro = Sparfilen som spelet läser den, med ändringarna du inte har sparat. Ctrl+F söker i den; värden ändras under Värden.
+all-data-text-intro = Sparfilen som spelet läser den, med ändringarna du inte har sparat. Redigera den och tillämpa, eller sök i den med Ctrl+F.
 all-data-text-game = Själva sparfilen
 all-data-text-info = Sammanfattningen som spelets lista över sparfiler visar: pengar, nivå, DLC
 all-data-text-label = { $file } som text
@@ -632,6 +632,49 @@ all-data-save-copy = Spara en kopia…
 all-data-save-copy-tooltip = Sparar { $file } som en textfil, att öppna i en textredigerare eller behålla. Själva sparfilen ändras inte.
 all-data-copied = En kopia av { $file } sparades
 all-data-copy-failed = Kunde inte spara en kopia av { $file }
+all-data-import-not-a-save = { $file } är inte en game.sii, info.sii eller profile.sii.
+all-data-import-tooltip = Tar ändringarna från en kopia av sparfilens game.sii, info.sii eller profile.sii (som text, eller som spelet skriver den), att granska och spara.
+all-data-import = Importera…
+all-data-text-problem-login = World of Trucks-inloggningen kan inte ändras här.
+all-data-text-problem-empty = { $line ->
+    [0] Ett element i { $field } saknar värde: en rad kan saknas.
+   *[other] Rad { $line }: ett element i { $field } saknar värde: en rad kan saknas.
+}
+all-data-text-problem-shape = { $line ->
+    [0] { $field } innehåller { $expected }; skriv något sådant (text behåller sina citattecken).
+   *[other] Rad { $line }: { $field } innehåller { $expected }; skriv något sådant (text behåller sina citattecken).
+}
+all-data-text-problem-list = { $line ->
+    [0] { $field } kan inte bytas mellan ett värde och en lista.
+   *[other] Rad { $line }: { $field } kan inte bytas mellan ett värde och en lista.
+}
+all-data-text-problem-fields = { $line ->
+    [0] Fälten i { $unit } stämmer inte med sparfilens: fält kan inte läggas till, tas bort, döpas om eller flyttas.
+   *[other] Rad { $line }: fälten i { $unit } stämmer inte med sparfilens: fält kan inte läggas till, tas bort, döpas om eller flyttas.
+}
+all-data-text-problem-units = { $line ->
+    [0] Enheterna stämmer inte med sparfilens. Enheter kan inte läggas till, tas bort eller flyttas här, och en kopia kan vara från en annan sparfil, eller från innan spelet sparade igen.
+   *[other] Rad { $line }: enheterna stämmer inte med sparfilens. Enheter kan inte läggas till, tas bort eller flyttas här, och en kopia kan vara från en annan sparfil, eller från innan spelet sparade igen.
+}
+all-data-text-problem-unreadable = { $line ->
+    [0] Texten kan inte läsas som en sparfil: en klammer, ett kolon eller ett citattecken kan saknas.
+   *[other] Rad { $line } kan inte läsas som en del av en sparfil: en klammer, ett kolon eller ett citattecken kan saknas.
+}
+all-data-text-overridden = { $count ->
+    [one] Ett värde du skrev sätts också av en annan ändring (som Maxa alla), som vinner. Ångra den ändringen för att behålla ditt.
+   *[other] { $count } värden du skrev sätts också av andra ändringar (som Maxa alla), som vinner. Ångra de ändringarna för att behålla dina.
+}
+all-data-text-applied = { $count ->
+    [one] En ändring från texten, i listan över ändringar att spara.
+   *[other] { $count } ändringar från texten, i listan över ändringar att spara.
+}
+all-data-text-same = Inga skillnader mot sparfilen.
+all-data-text-busy = Tillämpa eller släng dina ändringar först.
+all-data-text-apply-tooltip = Gör det du ändrade till ändringar att spara, kontrollerade som ändringar under Värden. Inget skrivs förrän du sparar.
+all-data-text-discard = Släng ändringarna
+all-data-text-edited = Inte tillämpat än
+all-data-text-profile = Profilen: företagets och profilens namn, ansikte, moddar. För alla sparfiler i den
+all-data-text-intro-profile = Profilens fil, för alla sparfiler i den, utan din World of Trucks-inloggning (här och i en kopia). Redigera den och tillämpa, eller sök i den med Ctrl+F.
 shape-bool = true eller false
 shape-number = ett tal
 shape-text = text inom citattecken

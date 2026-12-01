@@ -57,6 +57,12 @@ pub enum Step {
     Find(String),
     /// Shows All data's Text and searches it, as Ctrl+F and typing would (`find-text bank`).
     FindText(String),
+    /// Shows one of Text's files (`text-file profile.sii`).
+    TextFile(String),
+    /// Types over the first place in Text that holds some text (`edit-text a: 1 => a: 2`).
+    EditText(String, String),
+    /// Presses Text's Apply.
+    ApplyText,
     /// Shows (`true`) or hides the roads a truck can't drive on every map: the setting Live's
     /// settings and World map's legend change.
     Undrivable(bool),
@@ -88,6 +94,11 @@ pub fn parse(text: &str) -> Vec<Step> {
             "pick" => rest.parse().ok().map(Step::Pick),
             "find" if !rest.is_empty() => Some(Step::Find(rest.to_string())),
             "find-text" if !rest.is_empty() => Some(Step::FindText(rest.to_string())),
+            "text-file" if !rest.is_empty() => Some(Step::TextFile(rest.to_string())),
+            "edit-text" => rest
+                .split_once(" => ")
+                .map(|(find, with)| Step::EditText(find.to_string(), with.to_string())),
+            "apply-text" => Some(Step::ApplyText),
             "undrivable" => match rest {
                 "shown" => Some(Step::Undrivable(true)),
                 "hidden" => Some(Step::Undrivable(false)),
@@ -288,6 +299,15 @@ pub fn act(
         Step::Exported(is_folder) => workspace.dev_exported(is_folder, cx),
         Step::Zoom(is_in, times) => workspace.dev_zoom(is_in, times, cx),
         Step::FindText(query) => workspace.dev_find_text(query, window, cx),
+        Step::TextFile(name) => workspace.dev_text(window, cx, |text, window, cx| {
+            text.dev_show_file(&name, window, cx)
+        }),
+        Step::EditText(find, with) => workspace.dev_text(window, cx, |text, window, cx| {
+            text.dev_edit(&find, &with, window, cx)
+        }),
+        Step::ApplyText => {
+            workspace.dev_text(window, cx, |text, window, cx| text.dev_apply(window, cx))
+        }
         Step::Find(token) => {
             workspace.go_to(Page::WorldMap, cx);
             crate::workspace::show_on_world_map(crate::pages::world_map::MapSpot::City(token), cx);

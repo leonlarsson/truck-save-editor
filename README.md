@@ -145,7 +145,7 @@ A page of its own, for saves with a coach career:
 ### Everything else: All data
 
 - Every unit and value in the save, searchable and editable, with checks so a typo can't break the save.
-- **The save as text**: `game.sii` and `info.sii` as the game reads them, with your changes not saved yet, to read and search (Ctrl+F), and **Save a copy…** as a text file. Read-only, so it can't break anything.
+- **The save as text**: `game.sii`, `info.sii` and `profile.sii` (never with your World of Trucks login) as the game reads them, with your changes not saved yet. Search it (Ctrl+F), edit it and **Apply**: what you changed becomes changes to save, each checked as in Values, listed before saving and undone with Ctrl+Z. **Import…** takes the changes from a copy edited elsewhere (as text, or as the game writes it), and **Save a copy…** writes one as a text file.
 
 ### Saving, safely
 

@@ -131,19 +131,7 @@ pub fn copy_profile(game: Game, profile_dir: &Path, destination: &Path, name: &s
 
 /// Empties the World of Trucks login in a profile file (without reading it).
 fn clear_login(profile: &mut sii::Document) {
-    let Some(id) = profile
-        .first_of_kind("user_profile")
-        .map(|unit| unit.id.clone())
-    else {
-        return;
-    };
-    if let Some(mut unit) = profile.unit_mut(&id) {
-        for field in ["online_user_name", "online_password"] {
-            if unit.get(field).is_some() {
-                unit.set(field, sii::Value::single("\"\""));
-            }
-        }
-    }
+    *profile = crate::profile_file::without_login(profile);
 }
 
 /// Copies one profile's settings (`config.cfg`) over another's, after backing the other's up

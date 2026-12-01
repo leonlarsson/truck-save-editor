@@ -628,7 +628,7 @@ all-data-revert = Remettre l’ancienne
 all-data-wrong-shape = Cette valeur contient { $expected } ; tapes-en une de cette forme (le texte garde ses guillemets).
 all-data-view-values = Valeurs
 all-data-view-text = Texte
-all-data-text-intro = Le fichier de la sauvegarde tel que le jeu le lit, avec les changements pas encore enregistrés. Ctrl+F y cherche ; les valeurs se changent dans Valeurs.
+all-data-text-intro = Le fichier de la sauvegarde tel que le jeu le lit, avec les changements pas encore enregistrés. Modifie-le puis applique, ou cherche dedans avec Ctrl+F.
 all-data-text-game = La sauvegarde elle-même
 all-data-text-info = Le résumé que montre la liste des sauvegardes du jeu : argent, niveau, DLC
 all-data-text-label = { $file } en texte
@@ -636,6 +636,49 @@ all-data-save-copy = Enregistrer une copie…
 all-data-save-copy-tooltip = Enregistre { $file } en fichier texte, à ouvrir dans un éditeur de texte ou à garder. La sauvegarde elle-même ne change pas.
 all-data-copied = Copie de { $file } enregistrée
 all-data-copy-failed = Impossible d’enregistrer une copie de { $file }
+all-data-import-not-a-save = { $file } n’est pas un game.sii, un info.sii ni un profile.sii.
+all-data-import-tooltip = Reprend les changements d’une copie du game.sii, de l’info.sii ou du profile.sii de cette sauvegarde (en texte, ou tel que le jeu l’écrit), à vérifier puis enregistrer.
+all-data-import = Importer…
+all-data-text-problem-login = La connexion World of Trucks ne peut pas être changée ici.
+all-data-text-problem-empty = { $line ->
+    [0] Un élément de { $field } n’a pas de valeur : il manque peut-être une ligne.
+   *[other] Ligne { $line } : un élément de { $field } n’a pas de valeur : il manque peut-être une ligne.
+}
+all-data-text-problem-shape = { $line ->
+    [0] { $field } contient { $expected } ; tape une valeur de ce genre (un texte garde ses guillemets).
+   *[other] Ligne { $line } : { $field } contient { $expected } ; tape une valeur de ce genre (un texte garde ses guillemets).
+}
+all-data-text-problem-list = { $line ->
+    [0] { $field } ne peut pas passer d’une valeur à une liste, ni l’inverse.
+   *[other] Ligne { $line } : { $field } ne peut pas passer d’une valeur à une liste, ni l’inverse.
+}
+all-data-text-problem-fields = { $line ->
+    [0] Les champs de { $unit } ne correspondent pas à la sauvegarde : on ne peut pas en ajouter, en retirer, en renommer ou en déplacer.
+   *[other] Ligne { $line } : les champs de { $unit } ne correspondent pas à la sauvegarde : on ne peut pas en ajouter, en retirer, en renommer ou en déplacer.
+}
+all-data-text-problem-units = { $line ->
+    [0] Les unités ne correspondent pas à celles de cette sauvegarde. On ne peut pas en ajouter, en retirer ou en déplacer ici, et une copie peut venir d’une autre sauvegarde, ou d’avant un nouvel enregistrement du jeu.
+   *[other] Ligne { $line } : les unités ne correspondent pas à celles de cette sauvegarde. On ne peut pas en ajouter, en retirer ou en déplacer ici, et une copie peut venir d’une autre sauvegarde, ou d’avant un nouvel enregistrement du jeu.
+}
+all-data-text-problem-unreadable = { $line ->
+    [0] Le texte ne se lit pas comme une sauvegarde : il manque peut-être une accolade, deux-points ou un guillemet.
+   *[other] La ligne { $line } ne se lit pas comme une partie de sauvegarde : il manque peut-être une accolade, deux-points ou un guillemet.
+}
+all-data-text-overridden = { $count ->
+    [one] Une valeur que tu as tapée est aussi fixée par un autre changement (comme Tout au max), qui l’emporte. Annule ce changement pour garder la tienne.
+   *[other] { $count } valeurs que tu as tapées sont aussi fixées par d’autres changements (comme Tout au max), qui l’emportent. Annule ces changements pour garder les tiennes.
+}
+all-data-text-applied = { $count ->
+    [one] Un changement tiré du texte, dans la liste des changements à enregistrer.
+   *[other] { $count } changements tirés du texte, dans la liste des changements à enregistrer.
+}
+all-data-text-same = Aucune différence avec la sauvegarde.
+all-data-text-busy = Applique ou annule d’abord tes modifications.
+all-data-text-apply-tooltip = Transforme ce que tu as changé en changements à enregistrer, vérifiés comme dans Valeurs. Rien n’est écrit avant que tu enregistres.
+all-data-text-discard = Annuler les modifications
+all-data-text-edited = Pas encore appliqué
+all-data-text-profile = Le profil : nom de l’entreprise et du profil, visage, mods. Pour chaque sauvegarde du profil
+all-data-text-intro-profile = Le fichier du profil, pour chaque sauvegarde du profil, sans ta connexion World of Trucks (ici et dans une copie). Modifie-le puis applique, ou cherche dedans avec Ctrl+F.
 shape-bool = true ou false
 shape-number = un nombre
 shape-text = du texte entre guillemets

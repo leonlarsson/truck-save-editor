@@ -649,7 +649,7 @@ all-data-revert = Przywróć poprzednią
 all-data-wrong-shape = Ta wartość przechowuje { $expected }; wpisz coś takiego (tekst zachowuje cudzysłowy).
 all-data-view-values = Wartości
 all-data-view-text = Tekst
-all-data-text-intro = Plik zapisu tak, jak czyta go gra, ze zmianami, których jeszcze nie zapisano. Ctrl+F przeszukuje go; wartości zmienia się w Wartościach.
+all-data-text-intro = Plik zapisu tak, jak czyta go gra, ze zmianami, których jeszcze nie zapisano. Edytuj go i zastosuj albo przeszukaj go przez Ctrl+F.
 all-data-text-game = Sam zapis
 all-data-text-info = Podsumowanie widoczne na liście zapisów w grze: pieniądze, poziom, DLC
 all-data-text-label = Jako tekst: { $file }
@@ -657,6 +657,53 @@ all-data-save-copy = Zapisz kopię…
 all-data-save-copy-tooltip = Zapisuje plik jako tekst, do otwarcia w edytorze tekstu lub zachowania: { $file }. Sam zapis się nie zmienia.
 all-data-copied = Zapisano kopię: { $file }
 all-data-copy-failed = Nie udało się zapisać kopii: { $file }
+all-data-import-not-a-save = To nie jest plik game.sii, info.sii ani profile.sii: { $file }
+all-data-import-tooltip = Bierze zmiany z kopii plików game.sii, info.sii lub profile.sii tego zapisu (jako tekst lub tak, jak zapisuje je gra), do przejrzenia i zapisania.
+all-data-import = Importuj…
+all-data-text-problem-login = Loginu World of Trucks nie można tu zmienić.
+all-data-text-problem-empty = { $line ->
+    [0] Element listy nie ma wartości, może brakować wiersza: { $field }
+   *[other] Wiersz { $line }: element listy nie ma wartości, może brakować wiersza: { $field }
+}
+all-data-text-problem-shape = { $line ->
+    [0] Pole zawiera { $expected }; wpisz coś takiego (tekst zachowuje cudzysłowy): { $field }
+   *[other] Wiersz { $line }: pole zawiera { $expected }; wpisz coś takiego (tekst zachowuje cudzysłowy): { $field }
+}
+all-data-text-problem-list = { $line ->
+    [0] Pole nie może zmienić się z wartości w listę ani odwrotnie: { $field }
+   *[other] Wiersz { $line }: pole nie może zmienić się z wartości w listę ani odwrotnie: { $field }
+}
+all-data-text-problem-fields = { $line ->
+    [0] Pola jednostki nie zgadzają się z zapisem (nie można dodawać, usuwać, zmieniać nazw ani przenosić pól): { $unit }
+   *[other] Wiersz { $line }: pola jednostki nie zgadzają się z zapisem (nie można dodawać, usuwać, zmieniać nazw ani przenosić pól): { $unit }
+}
+all-data-text-problem-units = { $line ->
+    [0] Jednostki nie zgadzają się z tym zapisem. Nie można tu dodawać, usuwać ani przenosić jednostek, a kopia może pochodzić z innego zapisu albo sprzed ponownego zapisu gry.
+   *[other] Wiersz { $line }: jednostki nie zgadzają się z tym zapisem. Nie można tu dodawać, usuwać ani przenosić jednostek, a kopia może pochodzić z innego zapisu albo sprzed ponownego zapisu gry.
+}
+all-data-text-problem-unreadable = { $line ->
+    [0] Tekstu nie da się odczytać jako zapisu: może brakować nawiasu, dwukropka lub cudzysłowu.
+   *[other] Wiersza { $line } nie da się odczytać jako części zapisu: może brakować nawiasu, dwukropka lub cudzysłowu.
+}
+all-data-text-overridden = { $count ->
+    [one] Jedną wpisaną wartość ustawia też inna zmiana (np. Wszystko na maks.), która wygrywa. Cofnij tę zmianę, aby zachować swoją.
+    [few] { $count } wpisane wartości ustawiają też inne zmiany (np. Wszystko na maks.), które wygrywają. Cofnij te zmiany, aby zachować swoje.
+    [many] { $count } wpisanych wartości ustawiają też inne zmiany (np. Wszystko na maks.), które wygrywają. Cofnij te zmiany, aby zachować swoje.
+   *[other] { $count } wpisanej wartości ustawiają też inne zmiany (np. Wszystko na maks.), które wygrywają. Cofnij te zmiany, aby zachować swoje.
+}
+all-data-text-applied = { $count ->
+    [one] Jedna zmiana z tekstu, na liście zmian do zapisania.
+    [few] { $count } zmiany z tekstu, na liście zmian do zapisania.
+    [many] { $count } zmian z tekstu, na liście zmian do zapisania.
+   *[other] { $count } zmiany z tekstu, na liście zmian do zapisania.
+}
+all-data-text-same = Brak różnic względem zapisu.
+all-data-text-busy = Najpierw zastosuj lub odrzuć edycję.
+all-data-text-apply-tooltip = Zamienia to, co zmieniono, na zmiany do zapisania, sprawdzone jak edycje w Wartościach. Nic nie jest zapisywane, dopóki nie zapiszesz.
+all-data-text-discard = Odrzuć edycję
+all-data-text-edited = Jeszcze nie zastosowano
+all-data-text-profile = Profil: nazwa firmy i profilu, twarz, mody. Dla każdego zapisu w nim
+all-data-text-intro-profile = Plik profilu, dla każdego zapisu w nim, bez loginu World of Trucks (tu i w kopii). Edytuj go i zastosuj albo przeszukaj go przez Ctrl+F.
 shape-bool = true lub false
 shape-number = liczbę
 shape-text = tekst w cudzysłowie

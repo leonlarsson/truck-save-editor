@@ -37,6 +37,7 @@ mod screens;
 mod statistics;
 #[cfg(feature = "native")]
 mod store;
+mod text_edits;
 #[cfg(feature = "native")]
 mod time;
 mod vehicle_edits;
@@ -97,8 +98,8 @@ pub use player_vehicle::{
 };
 pub use preview::{Picture, decode_tga};
 pub use profile_file::{
-    company_name, profile_name, set_cached_experience, set_company_name, set_profile_name,
-    world_of_trucks_plate,
+    LOGIN_FIELDS, company_name, profile_name, set_cached_experience, set_company_name,
+    set_profile_name, without_login, world_of_trucks_plate,
 };
 #[cfg(feature = "native")]
 pub use profile_file::{load_profile_file, save_profile_file};
@@ -130,6 +131,7 @@ pub use store::{
     Backup, LoadedSlot, back_up, backups, is_game_running, load, restore, save, save_as_new_slot,
     save_over, verify,
 };
+pub use text_edits::{TextChange, TextProblem, check_shape, compare_documents, compare_text};
 #[cfg(feature = "native")]
 pub use time::{utc_parts, utc_timestamp};
 pub use vehicle_edits::{

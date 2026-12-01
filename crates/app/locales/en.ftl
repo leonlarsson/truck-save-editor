@@ -624,7 +624,7 @@ all-data-revert = Revert
 all-data-wrong-shape = This value holds { $expected }; type one of those (text keeps its quotes).
 all-data-view-values = Values
 all-data-view-text = Text
-all-data-text-intro = The save's file as the game reads it, with the changes you haven't saved. Ctrl+F searches it; values change in Values.
+all-data-text-intro = The save's file as the game reads it, with the changes you haven't saved. Edit it and Apply, or search it with Ctrl+F.
 all-data-text-game = The save itself
 all-data-text-info = The summary the game's list of saves shows: money, level, DLCs
 all-data-text-label = { $file } as text
@@ -632,6 +632,49 @@ all-data-save-copy = Save a copy…
 all-data-save-copy-tooltip = Saves { $file } as a text file, to open in a text editor or keep. The save itself isn't changed.
 all-data-copied = Saved a copy of { $file }
 all-data-copy-failed = Couldn't save a copy of { $file }
+all-data-import-not-a-save = { $file } isn't a game.sii, info.sii or profile.sii.
+all-data-import-tooltip = Takes the changes from a copy of this save's game.sii, info.sii or profile.sii (as text, or as the game writes it), to review and save.
+all-data-import = Import…
+all-data-text-problem-login = The World of Trucks login can't be changed here.
+all-data-text-problem-empty = { $line ->
+    [0] An item of { $field } has no value: a line may be missing.
+   *[other] Line { $line }: an item of { $field } has no value: a line may be missing.
+}
+all-data-text-problem-shape = { $line ->
+    [0] { $field } holds { $expected }; type one of those (text keeps its quotes).
+   *[other] Line { $line }: { $field } holds { $expected }; type one of those (text keeps its quotes).
+}
+all-data-text-problem-list = { $line ->
+    [0] { $field } can't change between one value and a list.
+   *[other] Line { $line }: { $field } can't change between one value and a list.
+}
+all-data-text-problem-fields = { $line ->
+    [0] The fields of { $unit } don't match the save's: fields can't be added, removed, renamed or moved.
+   *[other] Line { $line }: the fields of { $unit } don't match the save's: fields can't be added, removed, renamed or moved.
+}
+all-data-text-problem-units = { $line ->
+    [0] The units don't match this save's. Units can't be added, removed or moved here, and a copy may be of another save, or from before the game saved again.
+   *[other] Line { $line }: the units don't match this save's. Units can't be added, removed or moved here, and a copy may be of another save, or from before the game saved again.
+}
+all-data-text-problem-unreadable = { $line ->
+    [0] The text can't be read as a save: a brace, colon or quote may be missing.
+   *[other] Line { $line } can't be read as part of a save: a brace, colon or quote may be missing.
+}
+all-data-text-overridden = { $count ->
+    [one] One value you typed is also set by another change (such as Max all), which wins. Undo that change to keep yours.
+   *[other] { $count } values you typed are also set by other changes (such as Max all), which win. Undo those changes to keep yours.
+}
+all-data-text-applied = { $count ->
+    [one] One change from the text, in the list of changes to save.
+   *[other] { $count } changes from the text, in the list of changes to save.
+}
+all-data-text-same = No differences from the save.
+all-data-text-busy = Apply or discard your edits first.
+all-data-text-apply-tooltip = Turns what you changed into changes to save, checked like edits in Values. Nothing is written until you save.
+all-data-text-discard = Discard edits
+all-data-text-edited = Not applied yet
+all-data-text-profile = The profile: company and profile name, face, mods. For every save in it
+all-data-text-intro-profile = The profile's file, for every save in it, without your World of Trucks login (here and in a copy). Edit it and Apply, or search it with Ctrl+F.
 shape-bool = true or false
 shape-number = a number
 shape-text = text in quotes

@@ -5,17 +5,15 @@
 //! Edits are checked against the value's shape: a number stays a number, text stays quoted text,
 //! so a typo can't turn into something the game can't read.
 //!
-//! Text shows the save's files as the game reads them (`game.sii`, `info.sii`), read-only, with
-//! the changes not saved yet, and saves a copy of one as a text file. Read-only because typing
-//! into the text would skip the checks above, Undo and the list of changes the save dialog shows.
+//! Text shows the save's files as text instead, to read, edit and apply, import or copy
+//! (`save_text`).
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _, WindowExt as _,
+    ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _,
     button::{ButtonGroup, ButtonVariants as _},
     h_flex,
-    input::{EditorState, InputEvent, InputState},
-    notification::{Notification, NotificationType},
+    input::{InputEvent, InputState},
     table::{DataTable, TableEvent, TableState},
     v_flex,
 };
@@ -23,14 +21,12 @@ use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
     Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, rems,
 };
-use sii::inventory::{Shape, shape_of};
-use std::path::PathBuf;
-use std::sync::Arc;
+use sii::inventory::Shape;
 
 use crate::format::thousands;
 use crate::i18n::t;
+use crate::pages::save_text::SaveText;
 use crate::session::{FieldPath, Session};
-use crate::ui::Tip as _;
 use crate::ui::{RowLook, TextColumn, TextRow, TextTable, fold};
 
 pub struct AllDataPage {
@@ -64,16 +60,8 @@ pub struct AllDataPage {
     problem: Option<SharedString>,
     /// Values (the three lists) or Text (a file as text).
     view: View,
-    /// Which file Text shows.
-    text_file: TextFile,
-    /// The file as text, read-only.
-    text: Entity<EditorState>,
-    /// What `text` holds, for Save a copy… (`None` until it's been written out).
-    shown_text: Option<SharedString>,
-    /// Whether the text needs writing out again (the save changed while Values showed).
-    is_text_stale: bool,
-    /// Counts text writes, so a slow, stale one doesn't replace a newer one.
-    text_generation: usize,
+    /// Text: the save's files as text.
+    text: Entity<SaveText>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -82,34 +70,6 @@ pub struct AllDataPage {
 enum View {
     Values,
     Text,
-}
-
-/// The files Text can show.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum TextFile {
-    /// `game.sii`: the save itself.
-    Game,
-    /// `info.sii`: the summary the game's list of saves shows (money, level, DLCs).
-    Info,
-}
-
-impl TextFile {
-    /// The file's name in the save's folder, as the game names it.
-    fn name(self) -> &'static str {
-        match self {
-            TextFile::Game => "game.sii",
-            TextFile::Info => "info.sii",
-        }
-    }
-
-    /// The name Save a copy… offers: `.txt`, so it opens in a text editor, and so a copy can't
-    /// take a save's place by accident.
-    fn copy_name(self) -> &'static str {
-        match self {
-            TextFile::Game => "game.txt",
-            TextFile::Info => "info.txt",
-        }
-    }
 }
 
 impl AllDataPage {
@@ -195,15 +155,7 @@ impl AllDataPage {
             cx,
         );
         let editor = cx.new(|cx| InputState::new(window, cx));
-        // No wrapping: a save's lines are short, and a long one (a list of ids) reads better
-        // whole, scrolled to.
-        let text = cx.new(|cx| {
-            let mut state = EditorState::new(window, cx).soft_wrap(false);
-            // Read-only in the state as well as in the view: no typing, and the search panel
-            // offers no Replace.
-            state.set_readonly(true, cx);
-            state
-        });
+        let text = cx.new(|cx| SaveText::new(session.clone(), window, cx));
 
         let _subscriptions = vec![
             cx.subscribe_in(&filter, window, |this, _, event: &InputEvent, _, cx| {
@@ -263,13 +215,6 @@ impl AllDataPage {
                     this.run_search(cx);
                 }
             }),
-            // And in the text: now if it's shown, when it's next shown if not.
-            cx.observe_in(&session, window, |this, _, window, cx| {
-                this.is_text_stale = true;
-                if this.view == View::Text {
-                    this.show_text(window, cx);
-                }
-            }),
         ];
 
         let mut page = Self {
@@ -292,11 +237,7 @@ impl AllDataPage {
             selected: None,
             problem: None,
             view: View::Values,
-            text_file: TextFile::Game,
             text,
-            shown_text: None,
-            is_text_stale: true,
-            text_generation: 0,
             _subscriptions,
         };
         page.show_kinds(cx);
@@ -490,7 +431,7 @@ impl AllDataPage {
         };
         let text = self.editor.read(cx).value().trim().to_string();
         let original = self.original_value(&path, cx);
-        match check_shape(&original, &text) {
+        match save::check_shape(&original, &text) {
             Ok(()) => {
                 self.problem = None;
                 self.session
@@ -534,124 +475,22 @@ impl AllDataPage {
         cx: &mut Context<Self>,
     ) {
         self.set_view(View::Text, window, cx);
-        self.text.update(cx, |state, cx| {
-            state.focus(window, cx);
-            state.open_search(false, cx);
-            state.set_search_query(query, true, cx);
-            state.next_search_match(cx);
-        });
+        self.text
+            .update(cx, |text, cx| text.dev_find(query, window, cx));
     }
 
-    /// The text view's state: what it holds, and focus for typing into it.
-    #[cfg(test)]
-    pub(crate) fn text_state(&self) -> Entity<EditorState> {
+    /// Text (`TSE_SCRIPT`'s text steps, and tests).
+    pub(crate) fn save_text(&self) -> Entity<SaveText> {
         self.text.clone()
     }
 
     /// Shows Values or Text.
     fn set_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         self.view = view;
-        if view == View::Text && self.is_text_stale {
-            self.show_text(window, cx);
-        }
+        self.text.update(cx, |text, cx| {
+            text.set_shown(view == View::Text, window, cx)
+        });
         cx.notify();
-    }
-
-    /// Shows another file as text.
-    fn set_text_file(&mut self, file: TextFile, window: &mut Window, cx: &mut Context<Self>) {
-        if self.text_file != file {
-            self.text_file = file;
-            // Save a copy… waits for this file's text: until then it would save the other one's.
-            self.shown_text = None;
-            self.show_text(window, cx);
-        }
-    }
-
-    /// The document of the file Text shows, as it would be written (`None`: the save has no
-    /// readable `info.sii`).
-    fn text_document(&self, cx: &gpui_kit::App) -> Option<Arc<sii::Document>> {
-        let session = self.session.read(cx);
-        match self.text_file {
-            TextFile::Game => Some(session.preview()),
-            TextFile::Info => session.preview_info(),
-        }
-    }
-
-    /// Writes out the file Text shows, in the background (a save is hundreds of thousands of
-    /// lines), and puts it in the text view.
-    fn show_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.is_text_stale = false;
-        self.text_generation += 1;
-        let generation = self.text_generation;
-        let document = self.text_document(cx);
-        cx.spawn_in(window, async move |this, cx| {
-            let text: SharedString = cx
-                .background_spawn(async move {
-                    document
-                        .map(|document| sii::to_text(&document))
-                        .unwrap_or_default()
-                })
-                .await
-                .into();
-            let _ = this.update_in(cx, |this, window, cx| {
-                if generation != this.text_generation {
-                    return;
-                }
-                this.text
-                    .update(cx, |state, cx| state.set_value(text.clone(), window, cx));
-                this.shown_text = Some(text);
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// Asks where to save, and writes the file Text shows there, as text.
-    fn save_copy(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(text) = self.shown_text.clone() else {
-            return;
-        };
-        let file = self.text_file;
-        let folder = crate::settings::get(cx)
-            .text_copy_dir
-            .filter(|folder| folder.is_dir())
-            .or_else(dirs::document_dir)
-            .or_else(dirs::home_dir)
-            .unwrap_or_default();
-        let prompt = cx.prompt_for_new_path(&folder, Some(file.copy_name()));
-        cx.spawn_in(window, async move |_, cx| {
-            let Ok(Ok(Some(path))) = prompt.await else {
-                return;
-            };
-            let written = cx
-                .background_spawn({
-                    let path = path.clone();
-                    async move {
-                        std::fs::write(&path, text.as_bytes()).map_err(|source| save::Error::Io {
-                            action: "couldn't write",
-                            path,
-                            source,
-                        })
-                    }
-                })
-                .await;
-            let _ = cx.update(|window, cx| match written {
-                Ok(()) => {
-                    let folder = path.parent().map(std::path::Path::to_path_buf);
-                    crate::settings::update(cx, |settings| settings.text_copy_dir = folder);
-                    window.push_notification(copied_notification(file, path, cx), cx);
-                }
-                Err(error) => window.push_notification(
-                    crate::report::error_notification(
-                        t!(cx, "all-data-copy-failed", file = file.name()),
-                        &error,
-                        "Couldn't save a copy as text",
-                    ),
-                    cx,
-                ),
-            });
-        })
-        .detach();
     }
 
     /// The value as it is in the save on disk: what Revert goes back to, and the shape an edit
@@ -659,23 +498,6 @@ impl AllDataPage {
     fn original_value(&self, path: &FieldPath, cx: &Context<Self>) -> String {
         self.session.read(cx).saved_value(path).unwrap_or_default()
     }
-}
-
-/// Says a copy was saved, with Show in folder.
-fn copied_notification(file: TextFile, path: PathBuf, cx: &gpui_kit::App) -> Notification {
-    let label = t!(cx, "backup-show");
-    Notification::new()
-        .with_type(NotificationType::Success)
-        .title(t!(cx, "all-data-copied", file = file.name()))
-        .message(path.display().to_string())
-        .action(move |_, _, _| {
-            let path = path.clone();
-            crate::ui::button("show-text-copy")
-                .small()
-                .outline()
-                .label(label.clone())
-                .on_click(move |_, _, cx| cx.reveal_path(&path))
-        })
 }
 
 /// How many search results show at most (the rest are counted as "more").
@@ -738,33 +560,8 @@ fn set_rows(table: &Entity<TableState<TextTable>>, rows: Vec<TextRow>, cx: &mut 
     });
 }
 
-/// `Ok` when `text` holds the same shape of value as `original` (whole numbers and decimals
-/// count as one shape: the game writes floats as whole numbers when they are).
-fn check_shape(original: &str, text: &str) -> Result<(), Shape> {
-    let expected = shape_of(original);
-    let actual = shape_of(text);
-    let numeric = |shape: Shape| matches!(shape, Shape::Integer | Shape::Float);
-    let same =
-        expected == Shape::Unknown || actual == expected || (numeric(expected) && numeric(actual));
-    let quotes_closed = actual != Shape::Text || (text.len() >= 2 && text.ends_with('"'));
-    // A vector keeps its punctuation: `(1, 2, 3)` stays three numbers, and a rotation keeps the
-    // semicolon the game needs after its first number (`(1; 0, 0, 0)`).
-    let same_punctuation = expected != Shape::Vector || punctuation(original) == punctuation(text);
-    if same && quotes_closed && same_punctuation && !text.is_empty() {
-        Ok(())
-    } else {
-        Err(expected)
-    }
-}
-
-/// A vector's brackets, commas and semicolons, without the numbers or spaces.
-fn punctuation(text: &str) -> String {
-    text.chars()
-        .filter(|c| matches!(c, '(' | ')' | ',' | ';'))
-        .collect()
-}
-
-fn shape_name(cx: &gpui_kit::App, shape: Shape) -> SharedString {
+/// A shape of value in words ("a number").
+pub(crate) fn shape_name(cx: &gpui_kit::App, shape: Shape) -> SharedString {
     match shape {
         Shape::Bool => t!(cx, "shape-bool"),
         Shape::Integer | Shape::Float => t!(cx, "shape-number"),
@@ -826,7 +623,7 @@ impl Render for AllDataPage {
                     .gap_y_2()
                     .items_center()
                     .child(view_switch)
-                    .when(is_text, |this| this.children(self.render_text_bar(cx)))
+                    .when(is_text, |this| this.children(SaveText::bar(&self.text, cx)))
                     .when(!is_text, |this| {
                         this.child(
                             div().w(rems(22.)).flex_shrink_0().child(
@@ -863,18 +660,7 @@ impl Render for AllDataPage {
                     }),
             )
             .when(is_text, |this| {
-                this.child(
-                    div().flex_1().min_h_0().child(
-                        crate::ui::editor(&self.text)
-                            .readonly(true)
-                            .h(gpui_kit::relative(1.))
-                            .aria_label(t!(
-                                cx,
-                                "all-data-text-label",
-                                file = self.text_file.name()
-                            )),
-                    ),
-                )
+                this.child(div().flex_1().min_h_0().child(self.text.clone()))
             })
             .when(is_searching, |this| {
                 this.child(
@@ -974,78 +760,5 @@ impl Render for AllDataPage {
                         }),
                 )
             })
-    }
-}
-
-impl AllDataPage {
-    /// Text's part of the top row: which file, what this is, and Save a copy….
-    fn render_text_bar(&self, cx: &mut Context<Self>) -> Vec<gpui_kit::AnyElement> {
-        let has_info = self.session.read(cx).preview_info().is_some();
-        let files = [TextFile::Game, TextFile::Info];
-        // Only when there's a choice: a save without a readable info.sii has just the one.
-        let file_switch = has_info.then(|| {
-            ButtonGroup::new("all-data-text-file")
-                .outline()
-                .small()
-                .children(files.iter().map(|file| {
-                    crate::ui::segment(file.name(), self.text_file == *file, cx)
-                        .label(file.name())
-                        .tip(match file {
-                            TextFile::Game => t!(cx, "all-data-text-game"),
-                            TextFile::Info => t!(cx, "all-data-text-info"),
-                        })
-                }))
-                .on_click(cx.listener(move |this, clicked: &Vec<usize>, window, cx| {
-                    if let Some(file) = clicked.first().and_then(|index| files.get(*index)) {
-                        this.set_text_file(*file, window, cx);
-                    }
-                }))
-                .into_any_element()
-        });
-        let intro = div()
-            .flex_1()
-            .min_w(rems(20.))
-            .text_sm()
-            .text_color(cx.theme().muted_foreground)
-            .child(t!(cx, "all-data-text-intro"))
-            .into_any_element();
-        let save_copy = crate::ui::button("save-text-copy")
-            .small()
-            .outline()
-            .label(t!(cx, "all-data-save-copy"))
-            .tip(t!(
-                cx,
-                "all-data-save-copy-tooltip",
-                file = self.text_file.name()
-            ))
-            .disabled(self.shown_text.is_none())
-            .on_click(cx.listener(|this, _, window, cx| this.save_copy(window, cx)))
-            .into_any_element();
-        file_switch.into_iter().chain([intro, save_copy]).collect()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keeps_values_in_their_shape() {
-        assert!(check_shape("5", "500").is_ok());
-        assert!(check_shape("&3f800000", "2").is_ok());
-        assert!(check_shape("5", "five").is_err());
-        assert!(check_shape("\"Name\"", "\"Other\"").is_ok());
-        assert!(check_shape("\"Name\"", "\"Unclosed").is_err());
-        assert!(check_shape("\"Name\"", "Bare").is_err());
-        assert!(check_shape("true", "false").is_ok());
-        assert!(check_shape("true", "1").is_err());
-        // Vectors keep their punctuation: the count of numbers, and a rotation's semicolon.
-        assert!(check_shape("(1, 2, 3)", "(4, 5, 6)").is_ok());
-        assert!(check_shape("(1, 2, 3)", "(4, 5)").is_err());
-        assert!(check_shape("(0, 0, 0) (1; 0, 0, 0)", "(5, 0, 5) (1; 0, 0, 0)").is_ok());
-        assert!(check_shape("(0, 0, 0) (1; 0, 0, 0)", "(5, 0, 5) (1, 0, 0, 0)").is_err());
-        assert!(check_shape("(1, 2, 3)", "(4, 5, 6)").is_ok());
-        assert!(check_shape("null", "_nameless.1.2").is_ok());
-        assert!(check_shape("5", "").is_err());
     }
 }

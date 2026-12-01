@@ -153,22 +153,13 @@ fn the_undo_button_is_off_until_there_is_something_to_undo(cx: &mut TestAppConte
     assert_eq!(change_count(&workspace, cx), 0);
 }
 
-/// All data's Text: the file as text, read-only, following the changes not saved yet.
+/// All data's Text: the save's file as text, following the changes not saved yet.
 #[gpui_kit::test]
-fn the_save_shows_as_text_with_its_changes_and_cant_be_typed_into(cx: &mut TestAppContext) {
+fn the_save_shows_as_text_with_its_changes(cx: &mut TestAppContext) {
     let slot = TempSlot::new("as-text");
-    let info = "SiiNunit\r\n{\r\nsave_container : _nameless.1 {\r\n name: \"Before the trip\"\r\n}\r\n\r\n}\r\n";
-    std::fs::write(slot.0.join("info.sii"), info).expect("writes the summary");
     let (handle, workspace) = open(cx, &slot);
-    let state = cx.update(|cx| {
-        workspace
-            .read(cx)
-            .all_data()
-            .expect("a save is open")
-            .read(cx)
-            .text_state()
-    });
-    let text = |cx: &mut TestAppContext| cx.update(|cx| state.read(cx).value().to_string());
+    let editor = text_editor(&workspace, cx);
+    let text = |cx: &mut TestAppContext| cx.update(|cx| editor.read(cx).value().to_string());
 
     run_command(cx, handle, "save as text");
     assert!(
@@ -182,20 +173,238 @@ fn the_save_shows_as_text_with_its_changes_and_cant_be_typed_into(cx: &mut TestA
         text(cx).contains("long_dist: 6"),
         "a change not saved yet shows in the text"
     );
+}
 
-    // Typing changes nothing: the text is read-only.
-    let before = text(cx);
-    act(cx, handle, |window, cx| {
-        state.update(cx, |state, cx| state.focus(window, cx))
-    });
-    act(cx, handle, |window, cx| window.input("oops", cx));
-    act(cx, handle, |window, cx| window.press("backspace", cx));
-    assert_eq!(text(cx), before);
-    assert_eq!(change_count(&workspace, cx), 5, "only the skills changed");
+/// Typed into Text and applied: a change like any other, in the list, undone in one step.
+#[gpui_kit::test]
+fn text_typed_and_applied_is_a_change_to_save(cx: &mut TestAppContext) {
+    let slot = TempSlot::new("text-apply");
+    let (handle, workspace) = open(cx, &slot);
+    let editor = text_editor(&workspace, cx);
+    run_command(cx, handle, "save as text");
 
-    // The other file.
+    type_over(
+        cx,
+        handle,
+        &editor,
+        "money_account: 1000",
+        "money_account: 2500000",
+    );
+    type_over(
+        cx,
+        handle,
+        &editor,
+        "visited_cities[0]: lyon",
+        "visited_cities[0]: lyon\r\n visited_cities[1]: paris",
+    );
+    act(cx, handle, |window, cx| window.click("apply-text", cx));
+    assert_eq!(change_count(&workspace, cx), 2, "the money and the list");
+    let session = cx.update(|cx| workspace.read(cx).session().expect("a save is open"));
+    let preview = cx.update(|cx| session.read(cx).preview());
+    let economy = preview.first_of_kind("economy").expect("has an economy");
+    assert_eq!(economy.items("visited_cities"), ["lyon", "paris"]);
+    let bank = preview.first_of_kind("bank").expect("has a bank");
+    assert_eq!(bank.single("money_account"), Some("2500000"));
+    let listed = cx.update(|cx| session.read(cx).changes(cx));
+    assert!(
+        listed
+            .iter()
+            .any(|change| change.what.contains("visited_cities")),
+        "the list's change is in the save dialog"
+    );
+
+    act(cx, handle, |window, cx| window.press("ctrl-z", cx));
+    assert_eq!(change_count(&workspace, cx), 0, "one step of Undo");
+}
+
+/// A typed value another change also sets (Max all) is said to be overridden, not lost quietly;
+/// and info.sii's values can be edited too.
+#[gpui_kit::test]
+fn text_says_when_another_change_wins_and_edits_info(cx: &mut TestAppContext) {
+    let slot = TempSlot::new("text-override");
+    let info = "SiiNunit\r\n{\r\nsave_container : _nameless.1 {\r\n name: \"Before the trip\"\r\n}\r\n\r\n}\r\n";
+    std::fs::write(slot.0.join("info.sii"), info).expect("writes the summary");
+    let (handle, workspace) = open(cx, &slot);
+    let editor = text_editor(&workspace, cx);
+    run_command(cx, handle, "max all truck");
+    run_command(cx, handle, "save as text");
+
+    type_over(cx, handle, &editor, "long_dist: 6", "long_dist: 3");
+    act(cx, handle, |window, cx| window.click("apply-text", cx));
+    let notice = save_text_notice(&workspace, cx).expect("says what happened");
+    assert!(notice.contains("Max all"), "{notice}");
+
     act(cx, handle, |window, cx| window.click("info.sii", cx));
-    assert!(text(cx).contains("Before the trip"), "info.sii, as text");
+    type_over(
+        cx,
+        handle,
+        &editor,
+        "\"Before the trip\"",
+        "\"After the trip\"",
+    );
+    act(cx, handle, |window, cx| window.click("apply-text", cx));
+    let session = cx.update(|cx| workspace.read(cx).session().expect("a save is open"));
+    let prepared = cx
+        .update(|cx| session.read(cx).prepared())
+        .expect("prepares");
+    let summary = prepared.info.expect("has a summary");
+    let container = summary
+        .first_of_kind("save_container")
+        .expect("has the unit");
+    assert_eq!(container.single("name"), Some("\"After the trip\""));
+}
+
+/// Text that can't be taken changes nothing, says why, and can be put back.
+#[gpui_kit::test]
+fn text_that_cant_be_applied_changes_nothing(cx: &mut TestAppContext) {
+    let slot = TempSlot::new("text-refused");
+    let (handle, workspace) = open(cx, &slot);
+    let editor = text_editor(&workspace, cx);
+    let text = |cx: &mut TestAppContext| cx.update(|cx| editor.read(cx).value().to_string());
+    run_command(cx, handle, "save as text");
+    let before = text(cx);
+
+    type_over(
+        cx,
+        handle,
+        &editor,
+        "money_account: 1000",
+        "money_account: lots",
+    );
+    act(cx, handle, |window, cx| window.click("apply-text", cx));
+    assert_eq!(change_count(&workspace, cx), 0);
+    let notice = save_text_notice(&workspace, cx).expect("says why");
+    assert!(notice.contains("money_account"), "{notice}");
+
+    act(cx, handle, |window, cx| window.click("discard-text", cx));
+    assert_eq!(text(cx), before, "Discard edits puts the save's text back");
+}
+
+/// profile.sii shows without the World of Trucks login, and an edit to it leaves the login alone.
+#[gpui_kit::test]
+fn the_profile_shows_without_its_login(cx: &mut TestAppContext) {
+    let slot = TempSlot::new("text-profile");
+    let (handle, workspace) = open(cx, &slot);
+    let editor = text_editor(&workspace, cx);
+    let text = |cx: &mut TestAppContext| cx.update(|cx| editor.read(cx).value().to_string());
+    run_command(cx, handle, "save as text");
+    act(cx, handle, |window, cx| window.click("profile.sii", cx));
+    assert!(
+        text(cx).contains("Northwind Haulage"),
+        "profile.sii, as text"
+    );
+    assert!(!text(cx).contains("placeholder"), "never the login");
+
+    type_over(
+        cx,
+        handle,
+        &editor,
+        "\"Northwind Haulage\"",
+        "\"Southwind Haulage\"",
+    );
+    act(cx, handle, |window, cx| window.click("apply-text", cx));
+    assert_eq!(change_count(&workspace, cx), 1);
+    let session = cx.update(|cx| workspace.read(cx).session().expect("a save is open"));
+    let profile = cx
+        .update(|cx| session.read(cx).prepared_profile())
+        .expect("the profile changes");
+    let unit = profile.first_of_kind("user_profile").expect("has the unit");
+    assert_eq!(unit.single("company_name"), Some("\"Southwind Haulage\""));
+    assert_eq!(
+        unit.single("online_password"),
+        Some("\"placeholder\""),
+        "the login is written as it was"
+    );
+
+    // Typing a login in is refused.
+    type_over(
+        cx,
+        handle,
+        &editor,
+        "online_user_name: \"\"",
+        "online_user_name: \"someone\"",
+    );
+    act(cx, handle, |window, cx| window.click("apply-text", cx));
+    assert_eq!(change_count(&workspace, cx), 1);
+    assert!(save_text_notice(&workspace, cx).is_some());
+}
+
+/// A copy edited elsewhere comes back in as changes; a file of another save doesn't.
+#[gpui_kit::test]
+fn an_imported_copy_comes_in_as_changes(cx: &mut TestAppContext) {
+    let slot = TempSlot::new("text-import");
+    let (handle, workspace) = open(cx, &slot);
+    run_command(cx, handle, "save as text");
+    let page = cx.update(|cx| workspace.read(cx).all_data().expect("a save is open"));
+    let save_text = cx.update(|cx| page.read(cx).save_text());
+
+    let copy = slot.0.join("copy.txt");
+    std::fs::write(
+        &copy,
+        SAVE.replace("money_account: 1000", "money_account: 777"),
+    )
+    .expect("writes");
+    act(cx, handle, |window, cx| {
+        save_text.update(cx, |text, cx| {
+            let read = crate::pages::save_text::read_import(&copy);
+            text.finish_import(&copy, read, window, cx)
+        })
+    });
+    assert_eq!(change_count(&workspace, cx), 1, "the money, from the copy");
+
+    let other = slot.0.join("other.txt");
+    std::fs::write(&other, SAVE.replace("_nameless.4", "_nameless.44")).expect("writes");
+    act(cx, handle, |window, cx| {
+        save_text.update(cx, |text, cx| {
+            let read = crate::pages::save_text::read_import(&other);
+            text.finish_import(&other, read, window, cx)
+        })
+    });
+    assert_eq!(
+        change_count(&workspace, cx),
+        1,
+        "another save's units are refused"
+    );
+    assert!(save_text_notice(&workspace, cx).is_some());
+}
+
+/// All data's Text editor.
+fn text_editor(
+    workspace: &Entity<Workspace>,
+    cx: &mut TestAppContext,
+) -> Entity<gpui_kit::component::input::EditorState> {
+    cx.update(|cx| {
+        let page = workspace.read(cx).all_data().expect("a save is open");
+        let text = page.read(cx).save_text();
+        text.read(cx).editor()
+    })
+}
+
+/// What Text says under the text after Apply or Import.
+fn save_text_notice(workspace: &Entity<Workspace>, cx: &mut TestAppContext) -> Option<String> {
+    cx.update(|cx| {
+        let page = workspace.read(cx).all_data().expect("a save is open");
+        let text = page.read(cx).save_text();
+        text.read(cx).notice_text()
+    })
+}
+
+/// Selects `find` in the editor and types `with` over it, as a player would.
+fn type_over(
+    cx: &mut TestAppContext,
+    handle: AnyWindowHandle,
+    editor: &Entity<gpui_kit::component::input::EditorState>,
+    find: &str,
+    with: &'static str,
+) {
+    act(cx, handle, |window, cx| {
+        editor.update(cx, |editor, cx| {
+            editor.focus(window, cx);
+            let at = editor.value().find(find).expect("the text holds it");
+            editor.set_selected_range(at..at + find.len(), cx);
+        })
+    });
+    act(cx, handle, |window, cx| window.input(with, cx));
 }
 
 /// Runs a palette command by typing part of its name.

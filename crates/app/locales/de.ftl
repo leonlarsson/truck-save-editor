@@ -627,7 +627,7 @@ all-data-revert = Zurücksetzen
 all-data-wrong-shape = Dieser Wert enthält { $expected }; gib so etwas ein (Text behält seine Anführungszeichen).
 all-data-view-values = Werte
 all-data-view-text = Text
-all-data-text-intro = Die Datei des Spielstands, wie das Spiel sie liest, mit den Änderungen, die du noch nicht gespeichert hast. Strg+F durchsucht sie; Werte änderst du unter Werte.
+all-data-text-intro = Die Datei des Spielstands, wie das Spiel sie liest, mit den Änderungen, die du noch nicht gespeichert hast. Bearbeite sie und übernimm sie, oder durchsuche sie mit Strg+F.
 all-data-text-game = Der Spielstand selbst
 all-data-text-info = Die Zusammenfassung, die die Liste der Spielstände im Spiel zeigt: Geld, Stufe, DLCs
 all-data-text-label = { $file } als Text
@@ -635,6 +635,49 @@ all-data-save-copy = Kopie speichern…
 all-data-save-copy-tooltip = Speichert { $file } als Textdatei, zum Öffnen in einem Texteditor oder zum Aufbewahren. Der Spielstand selbst bleibt unverändert.
 all-data-copied = Kopie von { $file } gespeichert
 all-data-copy-failed = Kopie von { $file } konnte nicht gespeichert werden
+all-data-import-not-a-save = { $file } ist keine game.sii, info.sii oder profile.sii.
+all-data-import-tooltip = Übernimmt die Änderungen aus einer Kopie von game.sii, info.sii oder profile.sii dieses Spielstands (als Text oder so, wie das Spiel sie schreibt), zum Prüfen und Speichern.
+all-data-import = Importieren…
+all-data-text-problem-login = Das World-of-Trucks-Login lässt sich hier nicht ändern.
+all-data-text-problem-empty = { $line ->
+    [0] Ein Eintrag von { $field } hat keinen Wert: Vielleicht fehlt eine Zeile.
+   *[other] Zeile { $line }: Ein Eintrag von { $field } hat keinen Wert: Vielleicht fehlt eine Zeile.
+}
+all-data-text-problem-shape = { $line ->
+    [0] { $field } enthält { $expected }; gib so etwas ein (Text behält seine Anführungszeichen).
+   *[other] Zeile { $line }: { $field } enthält { $expected }; gib so etwas ein (Text behält seine Anführungszeichen).
+}
+all-data-text-problem-list = { $line ->
+    [0] { $field } kann nicht zwischen einem Wert und einer Liste wechseln.
+   *[other] Zeile { $line }: { $field } kann nicht zwischen einem Wert und einer Liste wechseln.
+}
+all-data-text-problem-fields = { $line ->
+    [0] Die Felder von { $unit } passen nicht zum Spielstand: Felder lassen sich nicht hinzufügen, entfernen, umbenennen oder verschieben.
+   *[other] Zeile { $line }: Die Felder von { $unit } passen nicht zum Spielstand: Felder lassen sich nicht hinzufügen, entfernen, umbenennen oder verschieben.
+}
+all-data-text-problem-units = { $line ->
+    [0] Die Einheiten passen nicht zu diesem Spielstand. Einheiten lassen sich hier nicht hinzufügen, entfernen oder verschieben, und eine Kopie kann von einem anderen Spielstand sein oder von vor dem letzten Speichern des Spiels.
+   *[other] Zeile { $line }: Die Einheiten passen nicht zu diesem Spielstand. Einheiten lassen sich hier nicht hinzufügen, entfernen oder verschieben, und eine Kopie kann von einem anderen Spielstand sein oder von vor dem letzten Speichern des Spiels.
+}
+all-data-text-problem-unreadable = { $line ->
+    [0] Der Text lässt sich nicht als Spielstand lesen: Vielleicht fehlt eine Klammer, ein Doppelpunkt oder ein Anführungszeichen.
+   *[other] Zeile { $line } lässt sich nicht als Teil eines Spielstands lesen: Vielleicht fehlt eine Klammer, ein Doppelpunkt oder ein Anführungszeichen.
+}
+all-data-text-overridden = { $count ->
+    [one] Ein Wert, den du eingegeben hast, wird auch von einer anderen Änderung gesetzt (etwa Alle maximieren), und die gewinnt. Mach diese Änderung rückgängig, um deinen zu behalten.
+   *[other] { $count } Werte, die du eingegeben hast, werden auch von anderen Änderungen gesetzt (etwa Alle maximieren), und die gewinnen. Mach diese Änderungen rückgängig, um deine zu behalten.
+}
+all-data-text-applied = { $count ->
+    [one] Eine Änderung aus dem Text, in der Liste der Änderungen zum Speichern.
+   *[other] { $count } Änderungen aus dem Text, in der Liste der Änderungen zum Speichern.
+}
+all-data-text-same = Keine Unterschiede zum Spielstand.
+all-data-text-busy = Übernimm oder verwirf zuerst deine Bearbeitung.
+all-data-text-apply-tooltip = Macht aus dem, was du geändert hast, Änderungen zum Speichern, geprüft wie Änderungen unter Werte. Nichts wird geschrieben, bis du speicherst.
+all-data-text-discard = Bearbeitung verwerfen
+all-data-text-edited = Noch nicht übernommen
+all-data-text-profile = Das Profil: Firmen- und Profilname, Gesicht, Mods. Für jeden Spielstand darin
+all-data-text-intro-profile = Die Datei des Profils, für jeden Spielstand darin, ohne dein World-of-Trucks-Login (hier und in einer Kopie). Bearbeite sie und übernimm sie, oder durchsuche sie mit Strg+F.
 shape-bool = true oder false
 shape-number = eine Zahl
 shape-text = Text in Anführungszeichen
