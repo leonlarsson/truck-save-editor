@@ -177,6 +177,7 @@ save-confirm-note = Primero se hace una copia de seguridad de la ranura, y la pa
 save-confirm-running = El juego está abierto. Después de guardar, carga esta partida desde el menú del juego, y no la sobrescribas antes en el juego.
 save-running-game-slot = El juego está abierto, y escribe esta partida por su cuenta mientras juegas. Cierra el juego para guardar aquí, o usa Guardar sobre otra… para conservar los cambios en una de tus partidas.
 save-running-profile = El juego está abierto, y algunos de estos cambios son del perfil (como el nombre de la empresa), que el juego escribe al salir. Cierra el juego para guardarlos.
+save-running-cloud = El juego está abierto, y este perfil está en Steam Cloud: el juego lee sus partidas a través de Steam, así que solo ve un cambio después de reiniciarse. Cierra el juego para guardar.
 save-confirm-cloud = Este perfil está en Steam Cloud: si Steam pregunta qué copia conservar, elige la de este PC. Guardar en una ranura nueva está desactivado, porque el juego solo lista las partidas que ha hecho él mismo; para conservar esta partida como está, guarda sobre otra.
 save-prepare-failed = No se ha podido preparar la partida
 save-no-backup-folder-title = No se ha podido guardar

@@ -177,6 +177,7 @@ save-confirm-note = Zuerst wird eine Sicherung des Speicherplatzes angelegt, und
 save-confirm-running = Das Spiel läuft. Lade diesen Spielstand nach dem Speichern über das Menü des Spiels, und überschreibe ihn vorher nicht im Spiel.
 save-running-game-slot = Das Spiel läuft und schreibt diesen Spielstand beim Spielen selbst. Schließe das Spiel, um hier zu speichern, oder behalte die Änderungen mit Anderen überschreiben… in einem deiner eigenen Spielstände.
 save-running-profile = Das Spiel läuft, und einige dieser Änderungen betreffen das Profil (etwa den Unternehmensnamen), das das Spiel beim Beenden schreibt. Schließe das Spiel, um sie zu speichern.
+save-running-cloud = Das Spiel läuft, und dieses Profil liegt in Steam Cloud: Das Spiel liest seine Spielstände über Steam und sieht eine Änderung erst nach einem Neustart. Schließe das Spiel, um zu speichern.
 save-confirm-cloud = Dieses Profil liegt in Steam Cloud: Fragt Steam, welche Kopie behalten werden soll, wähle die auf diesem PC. „Als neuen Speicherplatz speichern“ ist aus, weil das Spiel nur Spielstände anzeigt, die es selbst angelegt hat. Um diesen Spielstand zu behalten, überschreibe stattdessen einen anderen.
 save-prepare-failed = Der Spielstand konnte nicht vorbereitet werden
 save-no-backup-folder-title = Speichern nicht möglich

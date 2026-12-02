@@ -874,6 +874,8 @@ Chinese has no spaces to break lines at, so where a line may break is worked out
 
 **Considered:** keeping the refusal for everything (safe, but the issue's workflow is common and the reason didn't hold); allowing the profile file too (the game writes it when it exits, so the change would be lost without a word).
 
+**Tried in the game (owner, 2026-12-02), and narrowed to profiles on this PC:** in a Steam Cloud profile, a save written while the game ran was missing from the game's list until the game restarted (then it was there, with the change). The running game reads its saves through Steam, and Steam's record of the files (`remotecache.vdf`: size and checksum) still described them as the game wrote them; Steam takes the new files when the game starts. So while the game runs, nothing in a Steam Cloud profile is saved (Save and Save over another… are off, with the reason; restoring a backup is refused), and only profiles on this PC (`Location::Local`) get the change above.
+
 ## 2026-12-02: Experience or a skill opens the Skills screen
 
 **Decided:** `save::unlock_earned_screens` also takes the Skills screen off `economy.screen_access_list` (`screen.skills`) once the truck career has any experience or any skill, and the coach career's (`screen.bus.skills`) once it has any coach experience or coach skill. It adds to the 2026-11-25 entry, "Earned screens open when a save is written".

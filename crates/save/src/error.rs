@@ -32,6 +32,11 @@ pub enum Error {
     #[error("the game is running, and it would write over this itself. Close it first")]
     GameRunning,
 
+    #[error(
+        "the game is running, and this save is in Steam Cloud: the game only sees a change after it restarts. Close it first"
+    )]
+    GameRunningCloud,
+
     #[error("{} isn't a save slot (it has no game.sii)", .0.display())]
     NotASlot(PathBuf),
 

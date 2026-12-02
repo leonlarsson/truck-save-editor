@@ -174,6 +174,7 @@ save-confirm-note = A backup of the slot is made first, and the save is read bac
 save-confirm-running = The game is running. After saving, load this save from the game's menu, and don't save over it in the game first.
 save-running-game-slot = The game is running, and it writes this save itself as you play. Close the game to save it here, or use Save over another… to keep the changes in one of your own saves.
 save-running-profile = The game is running, and some of these changes are to the profile (such as the company name), which the game writes when it exits. Close the game to save them.
+save-running-cloud = The game is running, and this profile is in Steam Cloud: the game reads its saves through Steam, so it only sees a change after it restarts. Close the game to save.
 save-confirm-cloud = This profile is in Steam Cloud: if Steam asks which copy to keep, choose the one on this PC. Save as new slot is off, because the game only lists saves it made itself; to keep this save as it is, save over another one instead.
 save-prepare-failed = Couldn't prepare the save
 save-no-backup-folder-title = Couldn't save

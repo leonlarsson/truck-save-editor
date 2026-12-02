@@ -174,6 +174,7 @@ save-confirm-note = Först görs en säkerhetskopia av platsen, och efter skrivn
 save-confirm-running = Spelet är igång. Läs in den här sparfilen från spelets meny när du har sparat, och spara inte över den i spelet först.
 save-running-game-slot = Spelet är igång, och det skriver den här sparfilen själv medan du spelar. Stäng spelet för att spara här, eller använd Spara över ett annat… för att behålla ändringarna i en av dina egna sparfiler.
 save-running-profile = Spelet är igång, och några av ändringarna gäller profilen (till exempel företagsnamnet), som spelet skriver när det avslutas. Stäng spelet för att spara dem.
+save-running-cloud = Spelet är igång, och profilen ligger i Steam Cloud: spelet läser sina sparfiler genom Steam, så det ser en ändring först när det startas om. Stäng spelet för att spara.
 save-confirm-cloud = Den här profilen ligger i Steam Cloud: om Steam frågar vilken kopia som ska behållas, välj den på den här datorn. Spara som ny plats är avstängt, eftersom spelet bara visar sparfiler som det har gjort själv. Spara över ett annat sparat spel för att behålla det här som det är.
 save-prepare-failed = Kunde inte förbereda sparningen
 save-no-backup-folder-title = Kunde inte spara

@@ -19,7 +19,7 @@ The bar: **the best save editor anyone has used.** Polish, safety and ease of us
 ## Product principles
 
 1. **Simple first, everything reachable.** The first screen has the big levers: money, level and XP, skills, ADR, HQ city. Then sections (Fleet, Trailers, Garages, Drivers, Map, Jobs). Then **All data**, a searchable view of every unit and field in the save, so nothing is out of reach.
-2. **Never lose a save.** Back up before every write, refuse to write what the running game will write over (its autosaves, the profile, its settings), show what changed before saving, and make restoring a backup one click. Steam Cloud uploads broken saves too, so trust is the product.
+2. **Never lose a save.** Back up before every write, refuse to write what the running game will write over (its autosaves, the profile, its settings) or won't see (anything in Steam Cloud), show what changed before saving, and make restoring a backup one click. Steam Cloud uploads broken saves too, so trust is the product.
 3. **Speak the game's language.** Labels say what the game says ("High value cargo", not `heavy`; "Level 42", not 812,400 points; "€ 2,500,000", not a bare number). Raw field names only show in All data.
 4. **Don't make people hunt for files.** Find Steam Cloud and local profiles by themselves, show profile names (decoded from the hex folder name) and slots with their in-game preview, date and money.
 5. **Never freeze.** Loading, decoding and saving run in the background with progress. Long lists are virtualized.

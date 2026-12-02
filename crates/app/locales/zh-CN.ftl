@@ -131,6 +131,7 @@ save-confirm-note = 会先备份这个存档，写入后还会重新读取并检
 save-confirm-running = 游戏正在运行。保存后，请从游戏菜单中载入这个存档，并且不要先在游戏中覆盖它。
 save-running-game-slot = 游戏正在运行，而这个存档是游戏在你游玩时自己写入的。关闭游戏后才能保存到这里，或者使用“覆盖另一个存档…”，把更改保存到你自己的某个存档中。
 save-running-profile = 游戏正在运行，而其中一些更改属于档案（例如公司名称），游戏退出时会写入档案。关闭游戏后才能保存这些更改。
+save-running-cloud = 游戏正在运行，而这个档案在 Steam 云中：游戏通过 Steam 读取存档，重启后才能看到更改。关闭游戏后再保存。
 save-confirm-cloud = 这个档案在 Steam 云中：如果 Steam 问你保留哪个副本，请选择这台电脑上的那个。“另存为新存档”不可用，因为游戏只列出它自己创建的存档；如果想保留这个存档不变，请改为覆盖另一个存档。
 save-prepare-failed = 无法准备存档
 save-no-backup-folder-title = 无法保存

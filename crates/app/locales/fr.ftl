@@ -178,6 +178,7 @@ save-confirm-note = Une copie de sécurité de l’emplacement est faite d’abo
 save-confirm-running = Le jeu est lancé. Après l’enregistrement, charge cette sauvegarde depuis le menu du jeu, et ne l’écrase pas dans le jeu avant.
 save-running-game-slot = Le jeu est lancé, et il écrit lui-même cette sauvegarde pendant que tu joues. Ferme le jeu pour enregistrer ici, ou utilise Enregistrer sur une autre… pour garder les modifications dans une de tes sauvegardes.
 save-running-profile = Le jeu est lancé, et certaines de ces modifications concernent le profil (comme le nom de l’entreprise), que le jeu écrit quand il se ferme. Ferme le jeu pour les enregistrer.
+save-running-cloud = Le jeu est lancé, et ce profil est dans Steam Cloud : le jeu lit ses sauvegardes par Steam, il ne verra donc une modification qu’après avoir redémarré. Ferme le jeu pour enregistrer.
 save-confirm-cloud = Ce profil est dans Steam Cloud : si Steam demande quelle copie garder, choisis celle de ce PC. Enregistrer dans un nouvel emplacement est désactivé, car le jeu ne liste que les sauvegardes qu’il a faites lui-même ; pour garder cette sauvegarde telle quelle, enregistre plutôt sur une autre.
 save-prepare-failed = Impossible de préparer la sauvegarde
 save-no-backup-folder-title = Impossible d’enregistrer

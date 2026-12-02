@@ -185,6 +185,7 @@ save-confirm-note = Najpierw powstaje kopia zapasowa slotu, a po zapisaniu zapis
 save-confirm-running = Gra jest uruchomiona. Po zapisaniu wczytaj ten zapis z menu gry i nie nadpisuj go wcześniej w grze.
 save-running-game-slot = Gra jest uruchomiona i sama zapisuje ten zapis podczas gry. Zamknij grę, aby zapisać tutaj, albo zachowaj zmiany w jednym z własnych zapisów przyciskiem: Zapisz na innym…
 save-running-profile = Gra jest uruchomiona, a część tych zmian dotyczy profilu (na przykład nazwy firmy), który gra zapisuje przy wyjściu. Zamknij grę, aby je zapisać.
+save-running-cloud = Gra jest uruchomiona, a ten profil jest w Steam Cloud: gra czyta zapisy przez Steam, więc zobaczy zmianę dopiero po ponownym uruchomieniu. Zamknij grę, aby zapisać.
 save-confirm-cloud = Ten profil jest w Steam Cloud: jeśli Steam zapyta, którą kopię zachować, wybierz tę z tego komputera. Zapisz jako nowy slot jest wyłączone, bo gra pokazuje tylko zapisy, które sama utworzyła. Aby zachować ten zapis bez zmian, zapisz na innym.
 save-prepare-failed = Nie udało się przygotować zapisu
 save-no-backup-folder-title = Nie udało się zapisać
