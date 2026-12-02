@@ -7,9 +7,15 @@
 //! 2026-11-25, by comparing saves before and after the game sold a truck and a trailer and
 //! discovered an agency.
 //!
+//! The Skills screen works the same way (`screen.skills`, and `screen.bus.skills` for the coach
+//! career): the game opens it when the career first levels up while driving. A new career given
+//! experience or skills in the editor never levels up in the game, so its Skills screen stayed
+//! shut (issue #3).
+//!
 //! So when a save is prepared for writing, the screens the career has earned by what it holds
-//! (an own truck, an own trailer, a hired driver, an unlocked agency) come off the list, as the game would have
-//! taken them off: whatever the editor added, and saves an earlier edit left that way.
+//! (an own truck, an own trailer, a hired driver, an unlocked agency, experience or a skill) come
+//! off the list, as the game would have taken them off: whatever the editor added, and saves an
+//! earlier edit left that way.
 
 use sii::{Document, Value};
 
@@ -30,6 +36,28 @@ const AGENCY_SCREENS: [&str; 1] = ["screen.recruit"];
 
 /// The screen a first hired driver unlocks: Driver Manager.
 const DRIVER_SCREENS: [&str; 1] = ["screen.driverman"];
+
+/// The truck career's Skills screen, and the fields that show the career has earned it: any
+/// experience, or any skill (ADR is a set of classes, the others levels).
+const TRUCK_SKILL_SCREENS: [&str; 1] = ["screen.skills"];
+const TRUCK_CAREER_FIELDS: [&str; 7] = [
+    "experience_points",
+    "adr",
+    "long_dist",
+    "heavy",
+    "fragile",
+    "urgent",
+    "mechanical",
+];
+
+/// The coach career's Skills screen (Coaches DLC), and its experience and skills.
+const COACH_SKILL_SCREENS: [&str; 1] = ["screen.bus.skills"];
+const COACH_CAREER_FIELDS: [&str; 4] = [
+    "bus_experience_points",
+    "long_duty",
+    "tight_schedule",
+    "satisfaction_decrease",
+];
 
 /// The screens still locked (`screen.bank` …), unquoted.
 pub fn locked_screens(document: &Document) -> Vec<String> {
@@ -75,6 +103,21 @@ pub fn unlock_earned_screens(document: &mut Document) -> usize {
     if !economy.items("unlocked_recruitments").is_empty() {
         earned.extend(AGENCY_SCREENS);
     }
+    // A field missing (a save from before coaches) or not a number counts as nothing earned.
+    let has_any = |fields: &[&str]| {
+        fields.iter().any(|field| {
+            economy
+                .single(field)
+                .and_then(sii::value::parse_i64)
+                .is_some_and(|amount| amount > 0)
+        })
+    };
+    if has_any(&TRUCK_CAREER_FIELDS) {
+        earned.extend(TRUCK_SKILL_SCREENS);
+    }
+    if has_any(&COACH_CAREER_FIELDS) {
+        earned.extend(COACH_SKILL_SCREENS);
+    }
     let locked = economy.items("screen_access_list");
     let kept: Vec<String> = locked
         .iter()
@@ -108,6 +151,62 @@ mod tests {
         );
         // Nothing more to do the second time.
         assert_eq!(unlock_earned_screens(&mut document), 0);
+    }
+
+    /// A new career: no experience, no skills, both Skills screens shut.
+    const NEW_CAREER: &str = "SiiNunit\r\n{\r\neconomy : e {\r\n player: p\r\n screen_access_list: 3\r\n screen_access_list[0]: \"screen.skills\"\r\n screen_access_list[1]: \"screen.bus.skills\"\r\n screen_access_list[2]: \"screen.bank\"\r\n experience_points: 0\r\n adr: 0\r\n long_dist: 0\r\n heavy: 0\r\n fragile: 0\r\n urgent: 0\r\n mechanical: 0\r\n bus_experience_points: 0\r\n long_duty: 0\r\n tight_schedule: 0\r\n satisfaction_decrease: 0\r\n}\r\n\r\nplayer : p {\r\n}\r\n\r\n}\r\n";
+
+    #[test]
+    fn a_new_career_keeps_its_skills_screens_shut() {
+        let mut document = sii::parse_text(NEW_CAREER).expect("parses");
+        assert_eq!(unlock_earned_screens(&mut document), 0);
+    }
+
+    #[test]
+    fn experience_or_a_skill_opens_the_skills_screen() {
+        for earned in [
+            " experience_points: 1200\r\n",
+            " adr: 2\r\n",
+            " mechanical: 1\r\n",
+        ] {
+            let field = earned.split(':').next().expect("has a name");
+            let text = NEW_CAREER.replace(&format!("{field}: 0\r\n"), earned);
+            let mut document = sii::parse_text(&text).expect("parses");
+            assert_eq!(unlock_earned_screens(&mut document), 1, "{field}");
+            assert_eq!(
+                locked_screens(&document),
+                ["screen.bus.skills", "screen.bank"],
+                "{field}"
+            );
+        }
+    }
+
+    #[test]
+    fn coach_experience_or_a_coach_skill_opens_the_coach_skills_screen() {
+        for earned in [" bus_experience_points: 800\r\n", " long_duty: 1\r\n"] {
+            let field = earned.split(':').next().expect("has a name");
+            let text = NEW_CAREER.replace(&format!("{field}: 0\r\n"), earned);
+            let mut document = sii::parse_text(&text).expect("parses");
+            assert_eq!(unlock_earned_screens(&mut document), 1, "{field}");
+            assert_eq!(
+                locked_screens(&document),
+                ["screen.skills", "screen.bank"],
+                "{field}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_save_from_before_coaches_still_opens_the_truck_skills_screen() {
+        let text = NEW_CAREER
+            .replace(" bus_experience_points: 0\r\n long_duty: 0\r\n tight_schedule: 0\r\n satisfaction_decrease: 0\r\n", "")
+            .replace(" experience_points: 0\r\n", " experience_points: 300\r\n");
+        let mut document = sii::parse_text(&text).expect("parses");
+        assert_eq!(unlock_earned_screens(&mut document), 1);
+        assert_eq!(
+            locked_screens(&document),
+            ["screen.bus.skills", "screen.bank"]
+        );
     }
 
     #[test]

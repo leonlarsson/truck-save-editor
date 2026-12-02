@@ -863,3 +863,11 @@ Chinese has no spaces to break lines at, so where a line may break is worked out
 **profile.sii never shows its World of Trucks login** (`save::without_login`, shared with the profile copy): the user name and encrypted password are emptied in the text and in a copy, since copies are what people post when asking for help, and Apply refuses a change to them, so the login is written as it was. Considered: a confirmation each time the profile is shown (it gets clicked through, and then the login is on screen and in copies anyway).
 
 **Considered:** the text read-only (the first version, the same day); the game's own `g_save_format "2"` setting (it makes the game write text saves itself), which could be a switch on Game settings later.
+
+## 2026-12-02: Experience or a skill opens the Skills screen
+
+**Decided:** `save::unlock_earned_screens` also takes the Skills screen off `economy.screen_access_list` (`screen.skills`) once the truck career has any experience or any skill, and the coach career's (`screen.bus.skills`) once it has any coach experience or coach skill. It adds to the 2026-11-25 entry, "Earned screens open when a save is written".
+
+**Why:** issue #3: Skills couldn't be clicked in the game. The game opens the screen when a career first levels up while driving; a new career given experience or skills in the editor never does, so the screen stayed locked with points to spend.
+
+**Considered:** opening it only from the first level (needs the game's level table, which the save crate doesn't have; a career with some experience but below level 1 just sees the screen with nothing to spend); emptying the two entries (`""`), as the issue suggests (leaves blank names in the list; removing them is what the game does).
