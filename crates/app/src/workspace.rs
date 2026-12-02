@@ -479,6 +479,22 @@ impl Workspace {
         }
     }
 
+    /// Shows Settings and takes a folder for backups there (`TSE_SCRIPT`'s `backups-folder`).
+    pub(crate) fn dev_backups_folder(
+        &mut self,
+        dir: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.page = Page::Settings;
+        if let Some(opened) = &self.opened {
+            opened
+                .settings
+                .update(cx, |page, cx| page.take_backups_folder(dir, window, cx));
+        }
+        cx.notify();
+    }
+
     pub(crate) fn dev_find_text(
         &mut self,
         query: String,
@@ -767,7 +783,7 @@ impl Workspace {
             let session = session.read(cx);
             (session.profile_folder(), session.slot().folder.clone())
         };
-        let backups = backups_root()
+        let backups = backups_root(cx)
             .map(|root| save::backups(&root, &profile_folder, &slot_folder))
             .unwrap_or_default();
         let this = cx.entity().downgrade();
@@ -1740,7 +1756,7 @@ fn start_save(session: Entity<Session>, window: &mut Window, cx: &mut App) {
             return;
         }
     };
-    let Some(backups_root) = backups_root() else {
+    let Some(backups_root) = backups_root(cx) else {
         window.push_notification(
             Notification::new()
                 .with_type(NotificationType::Error)
@@ -1833,7 +1849,7 @@ fn start_save_as_new_slot(session: Entity<Session>, window: &mut Window, cx: &mu
             session.profile_folder(),
         )
     };
-    let backups_root = backups_root();
+    let backups_root = backups_root(cx);
     let new_name = t!(cx, "new-slot-name", name = &original_name).to_string();
     session.update(cx, |session, cx| session.set_saving(true, cx));
 
@@ -1977,7 +1993,7 @@ fn start_save_over(
             return;
         }
     };
-    let Some(backups_root) = backups_root() else {
+    let Some(backups_root) = backups_root(cx) else {
         window.push_notification(
             Notification::new()
                 .with_type(NotificationType::Error)
@@ -2092,7 +2108,7 @@ fn start_restore(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let Some(root) = backups_root() else {
+    let Some(root) = backups_root(cx) else {
         return;
     };
     let (game, profile_folder, slot_dir, name) = {
@@ -2136,9 +2152,36 @@ fn start_restore(
         .detach();
 }
 
-/// Where backups go: the app's own data folder (outside the game's folders, which Steam Cloud
-/// uploads).
-pub(crate) fn backups_root() -> Option<PathBuf> {
+/// Where backups go: a folder of the editor's own in the folder the player chose in Settings
+/// (`backups_in`), or else in the app's own data folder (outside the game's folders, which Steam
+/// Cloud uploads).
+pub(crate) fn backups_root(cx: &App) -> Option<PathBuf> {
+    crate::settings::get(cx)
+        .backups_dir
+        .map(|chosen| backups_in(&chosen))
+        .or_else(default_backups_root)
+}
+
+/// The folder backups go in when the player chose `chosen`: never `chosen` itself, which may be a
+/// drive or Documents with the player's own files in it, but a folder of the editor's own inside
+/// it (`D:\Truck Save Editor backups`), so listing and moving backups only ever touch backups.
+/// Picking that folder itself means it, not one more inside it. The name is a path, so it's
+/// the same in every language.
+pub(crate) fn backups_in(chosen: &std::path::Path) -> PathBuf {
+    let name = format!("{APP_NAME} backups");
+    if chosen
+        .file_name()
+        .is_some_and(|folder| folder.to_string_lossy().eq_ignore_ascii_case(&name))
+    {
+        chosen.to_path_buf()
+    } else {
+        chosen.join(name)
+    }
+}
+
+/// The backups folder when the player hasn't chosen one: `backups` in the app's data folder
+/// (`%AppData%\Truck Save Editor\backups` on Windows).
+pub(crate) fn default_backups_root() -> Option<PathBuf> {
     dirs::data_dir().map(|dir| dir.join(APP_NAME).join("backups"))
 }
 

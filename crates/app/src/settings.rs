@@ -64,6 +64,9 @@ pub struct Settings {
     pub wrapped_film_dir: Option<PathBuf>,
     /// All data's Text: the folder a copy was last saved to (`None`: Documents).
     pub text_copy_dir: Option<PathBuf>,
+    /// The folder the player chose for backups (`None`: the app's own data folder). Backups go in
+    /// a folder of the editor's own inside it (`workspace::backups_in`), never straight into it.
+    pub backups_dir: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -98,6 +101,7 @@ impl Default for Settings {
             wrapped_picture_dir: None,
             wrapped_film_dir: None,
             text_copy_dir: None,
+            backups_dir: None,
         }
     }
 }
@@ -234,6 +238,9 @@ impl Settings {
                 "wrapped_film_dir" if !value.is_empty() => {
                     settings.wrapped_film_dir = Some(PathBuf::from(value))
                 }
+                "backups_dir" if !value.is_empty() => {
+                    settings.backups_dir = Some(PathBuf::from(value))
+                }
                 "text_copy_dir" if !value.is_empty() => {
                     settings.text_copy_dir = Some(PathBuf::from(value))
                 }
@@ -355,7 +362,7 @@ impl Settings {
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}text_copy_dir = {}\n",
+            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}text_copy_dir = {}\nbackups_dir = {}\n",
             self.language.code(),
             if self.follow_system {
                 "system"
@@ -379,7 +386,8 @@ impl Settings {
             self.wrapped_hide_bank,
             path(&self.wrapped_picture_dir),
             path(&self.wrapped_film_dir),
-            path(&self.text_copy_dir)
+            path(&self.text_copy_dir),
+            path(&self.backups_dir)
         )
     }
 }
@@ -407,7 +415,8 @@ pub fn get(cx: &App) -> Settings {
 
 /// Puts every setting back as on the first start (language, appearance, the game's folder,
 /// folders added on the start screen, the update check), and applies them. Saves and backups
-/// aren't settings and stay as they are.
+/// aren't settings and stay as they are, and so does the backups folder: put back, the backups in
+/// it would no longer show in Backups.
 ///
 /// The player's own themes stay too, unless `with_themes`: they're things made, like a save, not
 /// choices, so only Reset settings and themes deletes them.
@@ -419,6 +428,7 @@ pub fn reset(with_themes: bool, window: &mut gpui_kit::Window, cx: &mut App) {
     };
     let defaults = Settings {
         own_themes,
+        backups_dir: get(cx).backups_dir,
         ..Settings::default()
     };
     update(cx, |settings| *settings = defaults.clone());
@@ -493,6 +503,7 @@ mod tests {
             wrapped_picture_dir: Some(PathBuf::from("D:/pictures/wrapped")),
             wrapped_film_dir: Some(PathBuf::from("/home/someone/films")),
             text_copy_dir: Some(PathBuf::from("E:/sii")),
+            backups_dir: Some(PathBuf::from("D:/Truck backups")),
         };
         assert_eq!(Settings::parse(&settings.to_text()), settings);
         let odd = Settings::parse("language = klingon\nwhatever\nappearance=light\n");

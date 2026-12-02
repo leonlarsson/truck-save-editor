@@ -4,6 +4,8 @@
 //!
 //! Without `native` it has no disk access, so the same code can run in a browser later.
 
+#[cfg(feature = "native")]
+mod backup_folder;
 mod career;
 mod coach;
 mod copies;
@@ -42,6 +44,10 @@ mod text_edits;
 mod time;
 mod vehicle_edits;
 
+#[cfg(feature = "native")]
+pub use backup_folder::{
+    BackupFolderProblem, backup_folder_problem, has_backups, is_within, move_backups, save_folders,
+};
 pub use career::{ADR_ALL, Career, CoachSkills, MAX_COACH_SKILL_LEVEL, MAX_SKILL_LEVEL, Skills};
 pub use coach::{
     CoachService, CoachStats, CurrentCoachService, coach_services, coach_stats,

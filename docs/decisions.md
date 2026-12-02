@@ -874,3 +874,18 @@ Chinese has no spaces to break lines at, so where a line may break is worked out
 
 **Considered:** keeping the refusal for everything (safe, but the issue's workflow is common and the reason didn't hold); allowing the profile file too (the game writes it when it exits, so the change would be lost without a word).
 
+## 2026-12-02: Experience or a skill opens the Skills screen
+
+**Decided:** `save::unlock_earned_screens` also takes the Skills screen off `economy.screen_access_list` (`screen.skills`) once the truck career has any experience or any skill, and the coach career's (`screen.bus.skills`) once it has any coach experience or coach skill. It adds to the 2026-11-25 entry, "Earned screens open when a save is written".
+
+**Why:** issue #3: Skills couldn't be clicked in the game. The game opens the screen when a career first levels up while driving; a new career given experience or skills in the editor never does, so the screen stayed locked with points to spend.
+
+**Considered:** opening it only from the first level (needs the game's level table, which the save crate doesn't have; a career with some experience but below level 1 just sees the screen with nothing to spend); emptying the two entries (`""`), as the issue suggests (leaves blank names in the list; removing them is what the game does).
+
+## 2026-12-02: The backups folder can be chosen
+
+**Decided:** Settings' Backups section has Choose folder… beside Open folder (issue #5), and Use the usual folder once one is chosen. The folder picked is a setting (`backups_dir`; none means `%AppData%\Truck Save Editor\backups`, as before), but backups never go straight into it: they go in a folder of the editor's own inside it, `Truck Save Editor backups` (`workspace::backups_in`; the same name in every language, as it's a path, and picking that folder itself means it). `workspace::backups_root` gives that folder wherever a backup is made, listed or restored, and Settings shows it, so the player sees where backups really go. A folder whose backups folder would be inside any place the game or Steam keeps saves (each Steam account's cloud folder `…\remote`, the game's folder in Documents, folders of profiles the player added; `save::save_folders`) is refused, saying why, as is one that can't be written. The checks apply to the folder backups would really go in. When the backups folder used until now holds any, a dialog asks whether to move them or leave them; moving (`save::move_backups`) copies every file first and deletes the originals only once all are copied, and a move that fails takes back its copies and changes nothing. Reset settings keeps the folder.
+
+**Why:** some players keep their saves' backups on another drive, or want them out of a small system drive. A picked folder may be a drive or Documents, full of the player's own files: with a folder of the editor's own, moving and listing backups only ever touch backups, and backups aren't mixed in among the player's files; one already there (a reinstall, switching back) is simply used again. Steam Cloud uploads whatever is in a profile's cloud folder and the game reads every folder in `profiles` as a profile, so backups must stay out of both. Backups left behind are found again by choosing that folder.
+
+**Considered:** keeping backups straight in the folder picked (moving them would move everything in it, the player's files too); always moving the backups (a slow drive or a full one turns a setting into a long wait); never moving them (the list empties with no word why); listing backups from every folder used before (more to explain than it helps); resetting the folder with the other settings (its backups would disappear from Backups).
