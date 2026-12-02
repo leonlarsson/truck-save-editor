@@ -11,27 +11,39 @@ use gpui_kit::component::{
     spinner::Spinner,
     v_flex,
 };
+use std::path::PathBuf;
+
+use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::{
-    AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, Window, div,
-    rems,
+    AppContext as _, Context, IntoElement, ParentElement as _, PathPromptOptions, Render,
+    SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px, rems,
 };
 
 use crate::i18n::{Language, set_language, t};
 use crate::settings;
 use crate::ui::{Divided, Section, Tip as _, page_body, path_text};
 use crate::updates::{self, UpdateState};
-use crate::workspace::backups_root;
+use crate::workspace::{backups_in, backups_root, default_backups_root};
 
-pub struct SettingsPage;
+pub struct SettingsPage {
+    /// Why the folder just chosen for backups wasn't taken (inside the game's saves, or not
+    /// writable), shown under the Backups buttons until another is chosen.
+    backups_problem: Option<SharedString>,
+    /// Whether backups are being moved to a new folder (the buttons are off meanwhile).
+    is_moving_backups: bool,
+}
 
 impl SettingsPage {
     pub fn new(_: &mut Window, _: &mut Context<Self>) -> Self {
-        Self
+        Self {
+            backups_problem: None,
+            is_moving_backups: false,
+        }
     }
 }
 
 impl Render for SettingsPage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let current = settings::get(cx);
         let muted = cx.theme().muted_foreground;
 
@@ -52,7 +64,6 @@ impl Render for SettingsPage {
                 })
             });
 
-        let backups = backups_root();
         page_body().child(
             Divided::sections()
                 .max_w(rems(60.))
@@ -68,32 +79,7 @@ impl Render for SettingsPage {
                         .description(t!(cx, "settings-appearance-description"))
                         .child(self.render_appearance(cx)),
                 )
-                .child(
-                    Section::new(t!(cx, "settings-backups"))
-                        .aside()
-                        .description(t!(cx, "settings-backups-description"))
-                        .child(
-                            v_flex()
-                                .gap_2()
-                                .child(path_text(backups.as_deref(), cx))
-                                .child(
-                                    h_flex().child(
-                                        crate::ui::button("open-backups")
-                                            .small()
-                                            .outline()
-                                            .label(t!(cx, "settings-backups-open"))
-                                            .on_click(move |_, _, cx| {
-                                                if let Some(dir) = &backups {
-                                                    // Made on the first save; make it now so there's
-                                                    // a folder to open.
-                                                    let _ = std::fs::create_dir_all(dir);
-                                                    cx.reveal_path(dir);
-                                                }
-                                            }),
-                                    ),
-                                ),
-                        ),
-                )
+                .child(self.render_backups(window, cx))
                 .child(self.render_updates(cx))
                 .child(
                     Section::new(t!(cx, "settings-reset"))
@@ -215,6 +201,287 @@ fn confirm_reset(with_themes: bool, window: &mut Window, cx: &mut gpui_kit::App)
 }
 
 impl SettingsPage {
+    /// Where backups go: the folder, opening it, choosing another, and going back to the usual
+    /// one.
+    fn render_backups(&self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let backups = backups_root(cx);
+        let usual = default_backups_root();
+        let is_chosen = settings::get(cx).backups_dir.is_some();
+        let is_moving = self.is_moving_backups;
+        let buttons = h_flex()
+            .gap_2()
+            .flex_wrap()
+            .child(
+                crate::ui::button("open-backups")
+                    .small()
+                    .outline()
+                    .label(t!(cx, "settings-backups-open"))
+                    .on_click({
+                        let backups = backups.clone();
+                        move |_, _, cx| {
+                            if let Some(dir) = &backups {
+                                // Made on the first save; make it now so there's a folder to open.
+                                let _ = std::fs::create_dir_all(dir);
+                                cx.reveal_path(dir);
+                            }
+                        }
+                    }),
+            )
+            .child(
+                crate::ui::button("change-backups")
+                    .small()
+                    .outline()
+                    .label(t!(cx, "settings-backups-change"))
+                    .tip(t!(cx, "settings-backups-change-tooltip"))
+                    .disabled(is_moving)
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.choose_backups_folder(window, cx)),
+                    ),
+            )
+            // Only once a folder was chosen: otherwise backups are in the usual one already.
+            .when(is_chosen, |this| {
+                let folder = usual
+                    .as_deref()
+                    .map(|dir| save::plain_path(dir).display().to_string())
+                    .unwrap_or_default();
+                this.child(
+                    crate::ui::button("default-backups")
+                        .small()
+                        .ghost()
+                        .label(t!(cx, "settings-backups-default"))
+                        .tip(t!(cx, "settings-backups-default-tooltip", folder = folder))
+                        .disabled(is_moving || usual.is_none())
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            if let Some(usual) = default_backups_root() {
+                                this.switch_backups_folder(usual, None, window, cx);
+                            }
+                        })),
+                )
+            });
+        let status = if is_moving {
+            Some(
+                h_flex()
+                    .gap_2()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(Spinner::new().small())
+                    .child(t!(cx, "settings-backups-moving"))
+                    .into_any_element(),
+            )
+        } else {
+            self.backups_problem.clone().map(|problem| {
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().danger)
+                    .child(problem)
+                    .into_any_element()
+            })
+        };
+        Section::new(t!(cx, "settings-backups"))
+            .aside()
+            .description(t!(cx, "settings-backups-description"))
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(path_text(backups.as_deref(), cx))
+                    .child(buttons)
+                    .children(status),
+            )
+    }
+
+    /// Asks for a folder for backups, and takes it unless it's inside the game's saves or can't
+    /// be written (saying why).
+    fn choose_backups_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let prompt = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(t!(cx, "settings-backups-choose")),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = prompt.await else {
+                return;
+            };
+            let Some(dir) = paths.into_iter().next() else {
+                return;
+            };
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.take_backups_folder(dir, window, cx)
+            });
+        })
+        .detach();
+    }
+
+    /// Takes `dir` for backups unless the editor's folder in it (`backups_in`, where they'd
+    /// really go) is inside the game's saves or can't be written (saying why), once Choose
+    /// folder… has picked it.
+    pub(crate) fn take_backups_folder(
+        &mut self,
+        dir: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let added = settings::get(cx).profile_dirs;
+        let target = backups_in(&dir);
+        cx.spawn_in(window, async move |this, cx| {
+            // Looking through the game's folders reads the disk: off the UI's thread.
+            let problem = cx
+                .background_spawn({
+                    let target = target.clone();
+                    async move { save::backup_folder_problem(&target, &save::save_folders(&added)) }
+                })
+                .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.backups_problem = problem.map(|problem| match problem {
+                    save::BackupFolderProblem::InsideSaves(folder) => t!(
+                        cx,
+                        "settings-backups-inside-saves",
+                        folder = save::plain_path(&folder).display().to_string()
+                    ),
+                    save::BackupFolderProblem::NotWritable => {
+                        t!(cx, "settings-backups-not-writable")
+                    }
+                });
+                if this.backups_problem.is_none() {
+                    this.switch_backups_folder(target.clone(), Some(dir.clone()), window, cx);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Makes `to` the backups folder (`chosen`: the folder picked, which `to` is the editor's
+    /// folder in; `None` for the usual folder). When the folder used until now holds backups,
+    /// asks first whether to move them along. Both are the editor's own folders, so nothing but
+    /// backups is ever moved.
+    fn switch_backups_folder(
+        &mut self,
+        to: PathBuf,
+        chosen: Option<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.backups_problem = None;
+        let from = backups_root(cx);
+        let Some(from) = from.filter(|from| {
+            save::has_backups(from) && !save::is_within(from, &to) && !save::is_within(&to, from)
+        }) else {
+            // Nothing to move (or one folder holds the other): just the setting.
+            settings::update(cx, |settings| settings.backups_dir = chosen);
+            cx.notify();
+            return;
+        };
+        let this = cx.entity().downgrade();
+        let folder = save::plain_path(&from).display().to_string();
+        window.open_dialog(cx, move |dialog, _, cx| {
+            let leave = {
+                let (this, chosen) = (this.clone(), chosen.clone());
+                move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut gpui_kit::App| {
+                    window.close_dialog(cx);
+                    settings::update(cx, |settings| settings.backups_dir = chosen.clone());
+                    let _ = this.update(cx, |_, cx| cx.notify());
+                }
+            };
+            dialog
+                .title(t!(cx, "backups-move-title"))
+                .width(px(480.))
+                .child(
+                    div()
+                        .text_sm()
+                        .child(t!(cx, "backups-move-body", folder = folder.clone())),
+                )
+                // Enter moves them, like clicking Move backups (the dialog's own Confirm).
+                .on_ok({
+                    let (this, from, to, chosen) =
+                        (this.clone(), from.clone(), to.clone(), chosen.clone());
+                    move |_, window, cx| {
+                        let _ = this.update(cx, |this, cx| {
+                            this.move_backups(from.clone(), to.clone(), chosen.clone(), window, cx)
+                        });
+                        true
+                    }
+                })
+                .footer(
+                    crate::ui::dialog_footer()
+                        .child(crate::ui::dialog_cancel(cx))
+                        .child(
+                            crate::ui::button("leave-backups")
+                                .outline()
+                                .label(t!(cx, "backups-leave"))
+                                .on_click(leave),
+                        )
+                        .child(
+                            crate::ui::button("move-backups")
+                                .primary()
+                                .label(t!(cx, "backups-move"))
+                                .on_click(|_, window, cx| {
+                                    window.dispatch_action(
+                                        Box::new(gpui_kit::component::dialog::Confirm {
+                                            secondary: false,
+                                        }),
+                                        cx,
+                                    )
+                                }),
+                        ),
+                )
+        });
+    }
+
+    /// Moves the backups from `from` to `to` in the background, then makes `to` the folder. If
+    /// the move fails, the backups and the folder stay as they were, and a notification says so.
+    fn move_backups(
+        &mut self,
+        from: PathBuf,
+        to: PathBuf,
+        chosen: Option<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.is_moving_backups = true;
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| {
+            let moved = cx
+                .background_spawn({
+                    let (from, to) = (from.clone(), to.clone());
+                    async move { save::move_backups(&from, &to) }
+                })
+                .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.is_moving_backups = false;
+                match moved {
+                    Ok(_) => {
+                        settings::update(cx, |settings| settings.backups_dir = chosen);
+                        window.push_notification(
+                            Notification::new()
+                                .with_type(NotificationType::Success)
+                                .title(t!(
+                                    cx,
+                                    "backups-moved",
+                                    folder = save::plain_path(&to).display().to_string()
+                                )),
+                            cx,
+                        );
+                    }
+                    Err(error) => window.push_notification(
+                        crate::report::error_notification(
+                            t!(
+                                cx,
+                                "backups-move-failed",
+                                folder = save::plain_path(&from).display().to_string()
+                            ),
+                            &error,
+                            "Couldn't move the backups",
+                        ),
+                        cx,
+                    ),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// The theme: Same as the system (with a theme for light and one for dark) or one always,
     /// and what can be done with the one shown.
     fn render_appearance(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -346,4 +613,176 @@ pub fn open_sheet(window: &mut Window, cx: &mut gpui_kit::App) {
             .size(gpui_kit::px(520.))
             .child(view.clone())
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{AnyWindowHandle, Bounds, Entity, TestAppContext, WindowBounds, WindowOptions};
+
+    /// Two folders a player might pick, under a folder of their own in the system's temporary
+    /// folder (deleted when dropped): `old`, with one made-up backup in the editor's folder in it
+    /// and a file of the player's own beside that, and `new`, empty.
+    struct Folders {
+        root: PathBuf,
+        old: PathBuf,
+        new: PathBuf,
+    }
+
+    impl Folders {
+        fn new(name: &str) -> Self {
+            let root = std::env::temp_dir()
+                .join(format!("tse-test-backups-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let (old, new) = (root.join("old"), root.join("new"));
+            let backup = Self::backup(&old);
+            std::fs::create_dir_all(backup.parent().expect("has a folder"))
+                .expect("makes the backup folder");
+            std::fs::write(&backup, "made up").expect("writes the backup");
+            std::fs::write(old.join("notes.txt"), "the player's own").expect("writes a file");
+            Self { root, old, new }
+        }
+
+        /// Where the made-up backup is when `chosen` is the folder picked.
+        fn backup(chosen: &std::path::Path) -> PathBuf {
+            backups_in(chosen).join("416E6E61/1/2026-01-02 03-04-05/game.sii")
+        }
+    }
+
+    impl Drop for Folders {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    /// Settings in a window, with `chosen` picked for backups so far.
+    fn open(cx: &mut TestAppContext, chosen: PathBuf) -> (AnyWindowHandle, Entity<SettingsPage>) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::i18n::init(cx);
+            crate::theme::init(cx);
+            crate::bind_keys(cx);
+            settings::update(cx, |settings| settings.backups_dir = Some(chosen));
+        });
+        let (handle, page) = cx.update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        gpui_kit::size(px(900.), px(700.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                |window, cx| cx.new(|cx| SettingsPage::new(window, cx)),
+            )
+            .expect("opens the window")
+        });
+        cx.update_window(handle, |_, window, _| window.activate_window())
+            .expect("the window is open");
+        cx.run_until_parked();
+        (handle, page)
+    }
+
+    /// Picks `chosen`, as Choose folder… does once the folder is picked (the native picker can't
+    /// run in a test).
+    fn pick(
+        cx: &mut TestAppContext,
+        handle: AnyWindowHandle,
+        page: &Entity<SettingsPage>,
+        chosen: PathBuf,
+    ) {
+        cx.update_window(handle, |_, window, cx| {
+            page.update(cx, |page, cx| page.take_backups_folder(chosen, window, cx))
+        })
+        .expect("the window is open");
+        cx.run_until_parked();
+    }
+
+    /// Clicks `button` in the dialog that asks about the backups.
+    fn answer(cx: &mut TestAppContext, handle: AnyWindowHandle, button: &'static str) {
+        cx.update_window(handle, |_, window, cx| {
+            assert!(window.has_active_dialog(cx), "asks about the backups");
+            window.render_frame(cx);
+            window.click(button, cx);
+        })
+        .expect("the window is open");
+        cx.run_until_parked();
+    }
+
+    fn backups_dir(cx: &mut TestAppContext) -> Option<PathBuf> {
+        cx.update(|cx| settings::get(cx).backups_dir)
+    }
+
+    #[gpui_kit::test]
+    fn backups_go_in_a_folder_of_their_own_in_the_one_picked(cx: &mut TestAppContext) {
+        let folders = Folders::new("own");
+        let (_, _) = open(cx, folders.old.clone());
+        assert_eq!(
+            cx.update(|cx| backups_root(cx)),
+            Some(folders.old.join("Truck Save Editor backups"))
+        );
+        // Picking that folder itself means it, not one more inside it.
+        let own = folders.old.join("Truck Save Editor backups");
+        assert_eq!(backups_in(&own), own);
+    }
+
+    #[gpui_kit::test]
+    fn moving_backups_takes_only_backups_to_the_new_folder(cx: &mut TestAppContext) {
+        let folders = Folders::new("move");
+        let (handle, page) = open(cx, folders.old.clone());
+
+        pick(cx, handle, &page, folders.new.clone());
+        answer(cx, handle, "move-backups");
+
+        assert_eq!(backups_dir(cx), Some(folders.new.clone()));
+        assert!(Folders::backup(&folders.new).is_file(), "the backup moved");
+        assert!(
+            !Folders::backup(&folders.old).exists(),
+            "and left the old folder"
+        );
+        assert_eq!(
+            std::fs::read_to_string(folders.old.join("notes.txt"))
+                .ok()
+                .as_deref(),
+            Some("the player's own"),
+            "the player's own file is where it was"
+        );
+        assert!(!folders.new.join("notes.txt").exists());
+    }
+
+    #[gpui_kit::test]
+    fn leaving_backups_keeps_them_where_they_were(cx: &mut TestAppContext) {
+        let folders = Folders::new("leave");
+        let (handle, page) = open(cx, folders.old.clone());
+
+        pick(cx, handle, &page, folders.new.clone());
+        answer(cx, handle, "leave-backups");
+
+        assert_eq!(backups_dir(cx), Some(folders.new.clone()));
+        assert!(Folders::backup(&folders.old).is_file(), "the backup stayed");
+        assert!(!Folders::backup(&folders.new).exists());
+    }
+
+    #[gpui_kit::test]
+    fn a_folder_without_backups_switches_without_asking(cx: &mut TestAppContext) {
+        let folders = Folders::new("empty");
+        // Files of the player's own, but no backups: nothing to move, nothing to ask.
+        let picked = folders.root.join("documents");
+        std::fs::create_dir_all(&picked).expect("makes the folder");
+        std::fs::write(picked.join("letter.txt"), "the player's own").expect("writes a file");
+        let (handle, page) = open(cx, picked.clone());
+
+        pick(cx, handle, &page, folders.new.clone());
+        cx.update_window(handle, |_, window, cx| {
+            assert!(
+                !window.has_active_dialog(cx),
+                "nothing to move, nothing to ask"
+            );
+        })
+        .expect("the window is open");
+        assert_eq!(backups_dir(cx), Some(folders.new.clone()));
+        assert!(picked.join("letter.txt").is_file());
+    }
 }
