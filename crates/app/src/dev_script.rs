@@ -63,6 +63,9 @@ pub enum Step {
     EditText(String, String),
     /// Presses Text's Apply.
     ApplyText,
+    /// Takes a folder for backups on Settings, as Choose folder… does once it's picked
+    /// (`backups-folder /tmp/elsewhere`): refused with a reason, or asking about the backups.
+    BackupsFolder(std::path::PathBuf),
     /// Shows (`true`) or hides the roads a truck can't drive on every map: the setting Live's
     /// settings and World map's legend change.
     Undrivable(bool),
@@ -99,6 +102,9 @@ pub fn parse(text: &str) -> Vec<Step> {
                 .split_once(" => ")
                 .map(|(find, with)| Step::EditText(find.to_string(), with.to_string())),
             "apply-text" => Some(Step::ApplyText),
+            "backups-folder" if !rest.is_empty() => {
+                Some(Step::BackupsFolder(std::path::PathBuf::from(rest)))
+            }
             "undrivable" => match rest {
                 "shown" => Some(Step::Undrivable(true)),
                 "hidden" => Some(Step::Undrivable(false)),
@@ -308,6 +314,7 @@ pub fn act(
         Step::ApplyText => {
             workspace.dev_text(window, cx, |text, window, cx| text.dev_apply(window, cx))
         }
+        Step::BackupsFolder(dir) => workspace.dev_backups_folder(dir, window, cx),
         Step::Find(token) => {
             workspace.go_to(Page::WorldMap, cx);
             crate::workspace::show_on_world_map(crate::pages::world_map::MapSpot::City(token), cx);
