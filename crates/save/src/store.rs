@@ -53,6 +53,34 @@ pub fn is_game_running(game: Game) -> bool {
     })
 }
 
+/// Whether the running game would write over this slot by itself (an autosave, the quicksave):
+/// see `SlotKind::is_written_by_game`. Any other slot can be written while the game runs: the
+/// game reads it again when the player loads it from its menu.
+pub fn game_writes_slot(slot_dir: &Path) -> bool {
+    let folder = slot_dir
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    crate::profiles::SlotKind::from_folder(&folder).is_written_by_game()
+}
+
+/// Refuses to write a slot the running game writes by itself (`game_writes_slot`).
+fn refuse_if_game_writes(game: Game, slot_dir: &Path) -> Result<()> {
+    // The slot first: looking for the game's process takes a moment, and isn't needed for a
+    // slot the player made.
+    refuse_if(game_writes_slot(slot_dir) && is_game_running(game))
+}
+
+/// `Err(GameRunning)` when `is_refused`, kept apart so tests can check which slots are refused
+/// without a running game.
+fn refuse_if(is_refused: bool) -> Result<()> {
+    if is_refused {
+        Err(Error::GameRunning)
+    } else {
+        Ok(())
+    }
+}
+
 /// A backup of a slot, made before writing it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Backup {
@@ -66,9 +94,7 @@ pub struct Backup {
 /// `backups_root` is where backups go (the app's own data folder); `profile` names the
 /// profile's folder in it.
 pub fn save(game: Game, slot: &LoadedSlot, backups_root: &Path, profile: &str) -> Result<Backup> {
-    if is_game_running(game) {
-        return Err(Error::GameRunning);
-    }
+    refuse_if_game_writes(game, &slot.dir)?;
     let backup = back_up(&slot.dir, backups_root, profile)?;
     let written = write_slot(&slot.dir, &slot.game, slot.info.as_ref())
         .and_then(|()| verify(&slot.dir, &slot.game, slot.info.as_ref()));
@@ -115,6 +141,9 @@ pub fn verify(dir: &Path, game: &sii::Document, info: Option<&sii::Document>) ->
 /// folder), named `name`, leaving the original untouched. The original's other files (the preview
 /// pictures) are copied along. Returns the new slot's folder.
 pub fn save_as_new_slot(game: Game, slot: &LoadedSlot, name: &str) -> Result<PathBuf> {
+    // Not while the game runs, unlike writing a slot it already has: whether a running game
+    // lists a save folder that appeared after it started isn't known (docs/decisions.md,
+    // 2026-12-02).
     if is_game_running(game) {
         return Err(Error::GameRunning);
     }
@@ -168,9 +197,7 @@ pub fn save_over(
     backups_root: &Path,
     profile: &str,
 ) -> Result<Backup> {
-    if is_game_running(game) {
-        return Err(Error::GameRunning);
-    }
+    refuse_if_game_writes(game, target)?;
     if !target.join("game.sii").is_file() {
         return Err(Error::NotASlot(target.to_path_buf()));
     }
@@ -281,9 +308,7 @@ pub fn restore(
     backups_root: &Path,
     profile: &str,
 ) -> Result<Backup> {
-    if is_game_running(game) {
-        return Err(Error::GameRunning);
-    }
+    refuse_if_game_writes(game, slot_dir)?;
     let before = back_up(slot_dir, backups_root, profile)?;
     copy_files(&backup.dir, slot_dir)?;
     Ok(before)
@@ -327,6 +352,34 @@ pub(crate) fn write_atomically(path: &Path, bytes: &[u8]) -> Result<()> {
 mod tests {
     use super::*;
     use crate::career::Career;
+
+    #[test]
+    fn the_running_game_keeps_only_its_own_slots() {
+        for folder in [
+            "autosave",
+            "autosave_drive",
+            "autosave_job_3",
+            "quicksave",
+            "multiplayer_backup",
+        ] {
+            assert!(
+                game_writes_slot(Path::new("save").join(folder).as_path()),
+                "{folder}"
+            );
+        }
+        for folder in ["1", "12", "my copy"] {
+            assert!(
+                !game_writes_slot(Path::new("save").join(folder).as_path()),
+                "{folder}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_refused_write_is_the_game_running() {
+        assert!(matches!(refuse_if(true), Err(Error::GameRunning)));
+        assert!(refuse_if(false).is_ok());
+    }
 
     const SAVE: &str = "SiiNunit\r\n{\r\neconomy : _nameless.1 {\r\n bank: _nameless.2\r\n player: _nameless.3\r\n experience_points: 10\r\n adr: 0\r\n long_dist: 0\r\n heavy: 0\r\n fragile: 0\r\n urgent: 0\r\n mechanical: 0\r\n}\r\n\r\nbank : _nameless.2 {\r\n money_account: 100\r\n}\r\n\r\nplayer : _nameless.3 {\r\n hq_city: berlin\r\n}\r\n\r\n}\r\n";
 

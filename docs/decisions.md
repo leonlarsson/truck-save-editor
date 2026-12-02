@@ -863,3 +863,14 @@ Chinese has no spaces to break lines at, so where a line may break is worked out
 **profile.sii never shows its World of Trucks login** (`save::without_login`, shared with the profile copy): the user name and encrypted password are emptied in the text and in a copy, since copies are what people post when asking for help, and Apply refuses a change to them, so the login is written as it was. Considered: a confirmation each time the profile is shown (it gets clicked through, and then the login is on screen and in copies anyway).
 
 **Considered:** the text read-only (the first version, the same day); the game's own `g_save_format "2"` setting (it makes the game write text saves itself), which could be a switch on Game settings later.
+
+## 2026-12-02: The player's own saves can be saved while the game runs
+
+**Decided:** replaces the running-game part of "2026-11-21: Safe saving is part of the product". While the game runs, a slot the player made can be saved, saved over, and restored from a backup; the save dialog says to load it from the game's menu afterwards, and not to save over it in the game first. Still refused while the game runs: the slots the game writes itself (the autosaves, the quicksave, the save before a convoy: `SlotKind::is_written_by_game`, `save::game_writes_slot`), the profile file (company and profile name, its text edits, Profile tools), and the game's settings. When the changes include the profile, nothing is saved (Save and Save over another… are off, with the reason): they go with every way of saving, and a slot written without them would be half the save. Save as new slot stays off while the game runs too.
+
+**Why:** issue #4. Saving in the game, editing, then loading the save is how many players work, and closing the game in between was a step the editor asked for without a reason that held for the player's own slots: the game writes its autosaves as it plays and the profile and settings when it exits, but a save the player made only when the player saves over it. The game reads a slot again when it's loaded from its menu.
+
+**Open:** not yet tried in the game: that the game leaves an edited slot alone when it exits, and that loading it from the running game's menu shows the changes. Whether a running game lists a save folder that appeared after it started isn't known either, so Save as new slot waits for that.
+
+**Considered:** keeping the refusal for everything (safe, but the issue's workflow is common and the reason didn't hold); allowing the profile file too (the game writes it when it exits, so the change would be lost without a word).
+

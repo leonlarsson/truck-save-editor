@@ -29,7 +29,7 @@ pub enum Error {
         source: std::io::Error,
     },
 
-    #[error("the game is running. Close it first: it overwrites saves when it exits")]
+    #[error("the game is running, and it would write over this itself. Close it first")]
     GameRunning,
 
     #[error("{} isn't a save slot (it has no game.sii)", .0.display())]

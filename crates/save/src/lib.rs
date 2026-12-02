@@ -128,8 +128,8 @@ pub use statistics::{
 };
 #[cfg(feature = "native")]
 pub use store::{
-    Backup, LoadedSlot, back_up, backups, is_game_running, load, restore, save, save_as_new_slot,
-    save_over, verify,
+    Backup, LoadedSlot, back_up, backups, game_writes_slot, is_game_running, load, restore, save,
+    save_as_new_slot, save_over, verify,
 };
 pub use text_edits::{TextChange, TextProblem, check_shape, compare_documents, compare_text};
 #[cfg(feature = "native")]
