@@ -61,7 +61,7 @@ pub fn is_within(dir: &Path, folder: &Path) -> bool {
 
 /// Why `dir` can't hold backups, if it can't: inside one of `save_folders` (compared as they
 /// are and resolved on disk, so a link or a drive written two ways is caught), or not writable.
-/// Makes the folder when it isn't there yet, as a save would.
+/// Leaves no folder behind that wasn't there: the first backup makes it.
 pub fn backup_folder_problem(dir: &Path, save_folders: &[PathBuf]) -> Option<BackupFolderProblem> {
     let resolved = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     for folder in save_folders {
@@ -75,15 +75,20 @@ pub fn backup_folder_problem(dir: &Path, save_folders: &[PathBuf]) -> Option<Bac
     None
 }
 
-/// Whether a file can be made in `dir` (made first if it isn't there), tried with a small one
-/// that's deleted again.
+/// Whether a file can be made in `dir`, tried with a small one that's deleted again. A folder
+/// made for the try is deleted again too (only `dir` itself: the folder it's in was picked, so
+/// it's there).
 fn is_writable(dir: &Path) -> bool {
+    let was_there = dir.is_dir();
     if std::fs::create_dir_all(dir).is_err() {
         return false;
     }
     let probe = dir.join(".truck-save-editor-write-test");
     let is_written = std::fs::write(&probe, b"").is_ok();
     let _ = std::fs::remove_file(&probe);
+    if !was_there {
+        let _ = std::fs::remove_dir(dir);
+    }
     is_written
 }
 
@@ -239,9 +244,18 @@ mod tests {
             Some(BackupFolderProblem::InsideSaves(saves.clone()))
         );
         let elsewhere = scratch.0.join("Backups");
+        assert_eq!(
+            backup_folder_problem(&elsewhere, std::slice::from_ref(&saves)),
+            None
+        );
+        assert!(
+            !elsewhere.exists(),
+            "the folder made for the try is gone again"
+        );
+        // One that's there already stays, without the test file.
+        std::fs::create_dir_all(&elsewhere).expect("makes the folder");
         assert_eq!(backup_folder_problem(&elsewhere, &[saves]), None);
-        assert!(elsewhere.is_dir(), "the folder is made, as a save would");
-        assert!(!has_backups(&elsewhere), "and the test file is gone again");
+        assert!(elsewhere.is_dir() && !has_backups(&elsewhere));
     }
 
     #[test]

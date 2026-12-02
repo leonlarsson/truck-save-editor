@@ -23,7 +23,7 @@ use crate::i18n::{Language, set_language, t};
 use crate::settings;
 use crate::ui::{Divided, Section, Tip as _, page_body, path_text};
 use crate::updates::{self, UpdateState};
-use crate::workspace::{backups_root, default_backups_root};
+use crate::workspace::{backups_in, backups_root, default_backups_root};
 
 pub struct SettingsPage {
     /// Why the folder just chosen for backups wasn't taken (inside the game's saves, or not
@@ -312,8 +312,9 @@ impl SettingsPage {
         .detach();
     }
 
-    /// Takes `dir` for backups unless it's inside the game's saves or can't be written (saying
-    /// why), once Choose folder… has picked it.
+    /// Takes `dir` for backups unless the editor's folder in it (`backups_in`, where they'd
+    /// really go) is inside the game's saves or can't be written (saying why), once Choose
+    /// folder… has picked it.
     pub(crate) fn take_backups_folder(
         &mut self,
         dir: PathBuf,
@@ -321,12 +322,13 @@ impl SettingsPage {
         cx: &mut Context<Self>,
     ) {
         let added = settings::get(cx).profile_dirs;
+        let target = backups_in(&dir);
         cx.spawn_in(window, async move |this, cx| {
             // Looking through the game's folders reads the disk: off the UI's thread.
             let problem = cx
                 .background_spawn({
-                    let dir = dir.clone();
-                    async move { save::backup_folder_problem(&dir, &save::save_folders(&added)) }
+                    let target = target.clone();
+                    async move { save::backup_folder_problem(&target, &save::save_folders(&added)) }
                 })
                 .await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -341,7 +343,7 @@ impl SettingsPage {
                     }
                 });
                 if this.backups_problem.is_none() {
-                    this.switch_backups_folder(dir.clone(), Some(dir), window, cx);
+                    this.switch_backups_folder(target.clone(), Some(dir.clone()), window, cx);
                 }
                 cx.notify();
             });
@@ -349,8 +351,10 @@ impl SettingsPage {
         .detach();
     }
 
-    /// Makes `to` the backups folder (`chosen`: the setting, `None` for the usual folder). When
-    /// the folder used until now holds backups, asks first whether to move them along.
+    /// Makes `to` the backups folder (`chosen`: the folder picked, which `to` is the editor's
+    /// folder in; `None` for the usual folder). When the folder used until now holds backups,
+    /// asks first whether to move them along. Both are the editor's own folders, so nothing but
+    /// backups is ever moved.
     fn switch_backups_folder(
         &mut self,
         to: PathBuf,
@@ -617,8 +621,9 @@ mod tests {
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{AnyWindowHandle, Bounds, Entity, TestAppContext, WindowBounds, WindowOptions};
 
-    /// A backups folder with one made-up backup in it, and an empty place for a new one, in a
-    /// folder of their own under the system's temporary folder (deleted when dropped).
+    /// Two folders a player might pick, under a folder of their own in the system's temporary
+    /// folder (deleted when dropped): `old`, with one made-up backup in the editor's folder in it
+    /// and a file of the player's own beside that, and `new`, empty.
     struct Folders {
         root: PathBuf,
         old: PathBuf,
@@ -631,14 +636,17 @@ mod tests {
                 .join(format!("tse-test-backups-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             let (old, new) = (root.join("old"), root.join("new"));
-            let backup = old.join("416E6E61").join("1").join("2026-01-02 03-04-05");
-            std::fs::create_dir_all(&backup).expect("makes the backup folder");
-            std::fs::write(backup.join("game.sii"), "made up").expect("writes the backup");
+            let backup = Self::backup(&old);
+            std::fs::create_dir_all(backup.parent().expect("has a folder"))
+                .expect("makes the backup folder");
+            std::fs::write(&backup, "made up").expect("writes the backup");
+            std::fs::write(old.join("notes.txt"), "the player's own").expect("writes a file");
             Self { root, old, new }
         }
 
-        fn backup(&self, root: &std::path::Path) -> PathBuf {
-            root.join("416E6E61/1/2026-01-02 03-04-05/game.sii")
+        /// Where the made-up backup is when `chosen` is the folder picked.
+        fn backup(chosen: &std::path::Path) -> PathBuf {
+            backups_in(chosen).join("416E6E61/1/2026-01-02 03-04-05/game.sii")
         }
     }
 
@@ -648,14 +656,14 @@ mod tests {
         }
     }
 
-    /// Settings in a window, with backups kept in `backups` so far.
-    fn open(cx: &mut TestAppContext, backups: PathBuf) -> (AnyWindowHandle, Entity<SettingsPage>) {
+    /// Settings in a window, with `chosen` picked for backups so far.
+    fn open(cx: &mut TestAppContext, chosen: PathBuf) -> (AnyWindowHandle, Entity<SettingsPage>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             crate::i18n::init(cx);
             crate::theme::init(cx);
             crate::bind_keys(cx);
-            settings::update(cx, |settings| settings.backups_dir = Some(backups));
+            settings::update(cx, |settings| settings.backups_dir = Some(chosen));
         });
         let (handle, page) = cx.update(|cx| {
             gpui_kit::open_window(
@@ -677,22 +685,23 @@ mod tests {
         (handle, page)
     }
 
-    /// Switches to `to` as Choose folder… would once a folder is picked (the native picker
-    /// can't run in a test), then clicks `button` in the dialog that asks about the backups.
-    fn switch_and_click(
+    /// Picks `chosen`, as Choose folder… does once the folder is picked (the native picker can't
+    /// run in a test).
+    fn pick(
         cx: &mut TestAppContext,
         handle: AnyWindowHandle,
         page: &Entity<SettingsPage>,
-        to: PathBuf,
-        button: &'static str,
+        chosen: PathBuf,
     ) {
         cx.update_window(handle, |_, window, cx| {
-            page.update(cx, |page, cx| {
-                page.switch_backups_folder(to.clone(), Some(to), window, cx)
-            })
+            page.update(cx, |page, cx| page.take_backups_folder(chosen, window, cx))
         })
         .expect("the window is open");
         cx.run_until_parked();
+    }
+
+    /// Clicks `button` in the dialog that asks about the backups.
+    fn answer(cx: &mut TestAppContext, handle: AnyWindowHandle, button: &'static str) {
         cx.update_window(handle, |_, window, cx| {
             assert!(window.has_active_dialog(cx), "asks about the backups");
             window.render_frame(cx);
@@ -707,18 +716,40 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn moving_backups_takes_them_to_the_new_folder(cx: &mut TestAppContext) {
+    fn backups_go_in_a_folder_of_their_own_in_the_one_picked(cx: &mut TestAppContext) {
+        let folders = Folders::new("own");
+        let (_, _) = open(cx, folders.old.clone());
+        assert_eq!(
+            cx.update(|cx| backups_root(cx)),
+            Some(folders.old.join("Truck Save Editor backups"))
+        );
+        // Picking that folder itself means it, not one more inside it.
+        let own = folders.old.join("Truck Save Editor backups");
+        assert_eq!(backups_in(&own), own);
+    }
+
+    #[gpui_kit::test]
+    fn moving_backups_takes_only_backups_to_the_new_folder(cx: &mut TestAppContext) {
         let folders = Folders::new("move");
         let (handle, page) = open(cx, folders.old.clone());
 
-        switch_and_click(cx, handle, &page, folders.new.clone(), "move-backups");
+        pick(cx, handle, &page, folders.new.clone());
+        answer(cx, handle, "move-backups");
 
         assert_eq!(backups_dir(cx), Some(folders.new.clone()));
-        assert!(folders.backup(&folders.new).is_file(), "the backup moved");
+        assert!(Folders::backup(&folders.new).is_file(), "the backup moved");
         assert!(
-            !folders.backup(&folders.old).exists(),
+            !Folders::backup(&folders.old).exists(),
             "and left the old folder"
         );
+        assert_eq!(
+            std::fs::read_to_string(folders.old.join("notes.txt"))
+                .ok()
+                .as_deref(),
+            Some("the player's own"),
+            "the player's own file is where it was"
+        );
+        assert!(!folders.new.join("notes.txt").exists());
     }
 
     #[gpui_kit::test]
@@ -726,24 +757,25 @@ mod tests {
         let folders = Folders::new("leave");
         let (handle, page) = open(cx, folders.old.clone());
 
-        switch_and_click(cx, handle, &page, folders.new.clone(), "leave-backups");
+        pick(cx, handle, &page, folders.new.clone());
+        answer(cx, handle, "leave-backups");
 
         assert_eq!(backups_dir(cx), Some(folders.new.clone()));
-        assert!(folders.backup(&folders.old).is_file(), "the backup stayed");
-        assert!(!folders.backup(&folders.new).exists());
+        assert!(Folders::backup(&folders.old).is_file(), "the backup stayed");
+        assert!(!Folders::backup(&folders.new).exists());
     }
 
     #[gpui_kit::test]
-    fn an_empty_folder_switches_without_asking(cx: &mut TestAppContext) {
+    fn a_folder_without_backups_switches_without_asking(cx: &mut TestAppContext) {
         let folders = Folders::new("empty");
-        let empty = folders.root.join("empty");
-        let (handle, page) = open(cx, empty);
+        // Files of the player's own, but no backups: nothing to move, nothing to ask.
+        let picked = folders.root.join("documents");
+        std::fs::create_dir_all(&picked).expect("makes the folder");
+        std::fs::write(picked.join("letter.txt"), "the player's own").expect("writes a file");
+        let (handle, page) = open(cx, picked.clone());
 
+        pick(cx, handle, &page, folders.new.clone());
         cx.update_window(handle, |_, window, cx| {
-            let to = folders.new.clone();
-            page.update(cx, |page, cx| {
-                page.switch_backups_folder(to.clone(), Some(to), window, cx)
-            });
             assert!(
                 !window.has_active_dialog(cx),
                 "nothing to move, nothing to ask"
@@ -751,5 +783,6 @@ mod tests {
         })
         .expect("the window is open");
         assert_eq!(backups_dir(cx), Some(folders.new.clone()));
+        assert!(picked.join("letter.txt").is_file());
     }
 }

@@ -64,8 +64,8 @@ pub struct Settings {
     pub wrapped_film_dir: Option<PathBuf>,
     /// All data's Text: the folder a copy was last saved to (`None`: Documents).
     pub text_copy_dir: Option<PathBuf>,
-    /// Where backups go, when the player chose a folder (`None`: the app's own data folder; see
-    /// `workspace::backups_root`).
+    /// The folder the player chose for backups (`None`: the app's own data folder). Backups go in
+    /// a folder of the editor's own inside it (`workspace::backups_in`), never straight into it.
     pub backups_dir: Option<PathBuf>,
 }
 

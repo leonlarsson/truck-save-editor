@@ -2035,12 +2035,31 @@ fn start_restore(
         .detach();
 }
 
-/// Where backups go: the folder the player chose in Settings, or else the app's own data folder
-/// (outside the game's folders, which Steam Cloud uploads).
+/// Where backups go: a folder of the editor's own in the folder the player chose in Settings
+/// (`backups_in`), or else in the app's own data folder (outside the game's folders, which Steam
+/// Cloud uploads).
 pub(crate) fn backups_root(cx: &App) -> Option<PathBuf> {
     crate::settings::get(cx)
         .backups_dir
+        .map(|chosen| backups_in(&chosen))
         .or_else(default_backups_root)
+}
+
+/// The folder backups go in when the player chose `chosen`: never `chosen` itself, which may be a
+/// drive or Documents with the player's own files in it, but a folder of the editor's own inside
+/// it (`D:\Truck Save Editor backups`), so listing and moving backups only ever touch backups.
+/// Picking that folder itself means it, not one more inside it. The name is a path, so it's
+/// the same in every language.
+pub(crate) fn backups_in(chosen: &std::path::Path) -> PathBuf {
+    let name = format!("{APP_NAME} backups");
+    if chosen
+        .file_name()
+        .is_some_and(|folder| folder.to_string_lossy().eq_ignore_ascii_case(&name))
+    {
+        chosen.to_path_buf()
+    } else {
+        chosen.join(name)
+    }
 }
 
 /// The backups folder when the player hasn't chosen one: `backups` in the app's data folder

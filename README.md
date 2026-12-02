@@ -156,7 +156,7 @@ A page of its own, for saves with a coach career:
     <img alt="The save dialog: every change grouped, before and after" src="docs/screenshots/save-light.png">
   </picture>
 
-- A backup of the save before every write, kept outside the game's folders (in a folder you can choose, such as one on another drive); restoring one is a click (and backs up what's there first).
+- A backup of the save before every write, kept outside the game's folders (in a folder of their own wherever you choose, such as another drive); restoring one is a click (and backs up what's there first).
 - The save is read back and checked after writing, and nothing is written while the game is running (it overwrites saves when it exits).
 - **Save as new slot** keeps the original as it is (local profiles); **Save over another** writes your changes into another save of the profile, which works with Steam Cloud too.
 - Undo and redo for every change (Ctrl+Z, Ctrl+Shift+Z), Discard to start over.
