@@ -879,3 +879,15 @@ Chinese has no spaces to break lines at, so where a line may break is worked out
 **Why:** some players keep their saves' backups on another drive, or want them out of a small system drive. A picked folder may be a drive or Documents, full of the player's own files: with a folder of the editor's own, moving and listing backups only ever touch backups, and backups aren't mixed in among the player's files; one already there (a reinstall, switching back) is simply used again. Steam Cloud uploads whatever is in a profile's cloud folder and the game reads every folder in `profiles` as a profile, so backups must stay out of both. Backups left behind are found again by choosing that folder.
 
 **Considered:** keeping backups straight in the folder picked (moving them would move everything in it, the player's files too); always moving the backups (a slow drive or a full one turns a setting into a long wait); never moving them (the list empties with no word why); listing backups from every folder used before (more to explain than it helps); resetting the folder with the other settings (its backups would disappear from Backups).
+
+## 2026-12-02: Saving still waits for the game to close (tried, and why)
+
+**Decided:** the editor keeps refusing to write while the game runs, as "2026-11-21: Safe saving is part of the product" says. Issue #4 asked to drop that for the player's own saves; it was built (PR #8) and tried in the game (owner, game 1.62.3.3), and closed unmerged.
+
+**What the game does:**
+- **Steam Cloud profile:** a save the game had just made, written by the editor while the game ran, was missing from the game's load list until the game restarted (then it was there, with the change). The running game reads saves through Steam, and Steam's record of the files (`remotecache.vdf`: size and checksum) still described them as the game wrote them.
+- **Profile on this PC:** the first load of the edited save showed the change; after a second edit of the same save, loading it again (from the pause menu, from the main menu, and after picking the profile again) kept giving the first version, while the file on disk had the new one. `game.log.txt` shows every load as `<MEMFILE><UFS>/home/profiles/…/save/<slot>/game.sii`: the game keeps a copy of each save file it has read, by its path, until it restarts. The one load that worked was the first read of that path in the session (the profile had just moved out of Steam Cloud, so the path had changed).
+
+So an edit made while the game runs reaches it only by chance, and a save the game makes from its old copy throws the edit away without a word. That's exactly what "never lose a save" is there to prevent.
+
+**Considered:** allowing it for profiles on this PC with "load it from the game's menu" (works only for a save the game hasn't read yet in the session); telling the player to pick the profile again first (tried: doesn't clear the copy); writing into a new save folder the game hasn't read (untried, and the game's list may not show it until it rescans).
