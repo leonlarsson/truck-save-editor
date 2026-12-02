@@ -10,7 +10,8 @@
 //! The Skills screen works the same way (`screen.skills`, and `screen.bus.skills` for the coach
 //! career): the game opens it when the career first levels up while driving. A new career given
 //! experience or skills in the editor never levels up in the game, so its Skills screen stayed
-//! shut (issue #3).
+//! shut (issue #3). Coach Mode (`screen.bus_mode`) opens after the first job, so a new career
+//! given coach levels couldn't reach them either.
 //!
 //! So when a save is prepared for writing, the screens the career has earned by what it holds
 //! (an own truck, an own trailer, a hired driver, an unlocked agency, experience or a skill) come
@@ -50,8 +51,10 @@ const TRUCK_CAREER_FIELDS: [&str; 7] = [
     "mechanical",
 ];
 
-/// The coach career's Skills screen (Coaches DLC), and its experience and skills.
-const COACH_SKILL_SCREENS: [&str; 1] = ["screen.bus.skills"];
+/// The coach career's screens (Coaches DLC): Coach Mode itself, which the game opens after the
+/// first job ("To access Coach Mode you must finish your first job"), and its Skills screen; and
+/// the coach career's experience and skills, which show it has earned them.
+const COACH_SKILL_SCREENS: [&str; 2] = ["screen.bus_mode", "screen.bus.skills"];
 const COACH_CAREER_FIELDS: [&str; 4] = [
     "bus_experience_points",
     "long_duty",
@@ -154,7 +157,7 @@ mod tests {
     }
 
     /// A new career: no experience, no skills, both Skills screens shut.
-    const NEW_CAREER: &str = "SiiNunit\r\n{\r\neconomy : e {\r\n player: p\r\n screen_access_list: 3\r\n screen_access_list[0]: \"screen.skills\"\r\n screen_access_list[1]: \"screen.bus.skills\"\r\n screen_access_list[2]: \"screen.bank\"\r\n experience_points: 0\r\n adr: 0\r\n long_dist: 0\r\n heavy: 0\r\n fragile: 0\r\n urgent: 0\r\n mechanical: 0\r\n bus_experience_points: 0\r\n long_duty: 0\r\n tight_schedule: 0\r\n satisfaction_decrease: 0\r\n}\r\n\r\nplayer : p {\r\n}\r\n\r\n}\r\n";
+    const NEW_CAREER: &str = "SiiNunit\r\n{\r\neconomy : e {\r\n player: p\r\n screen_access_list: 4\r\n screen_access_list[0]: \"screen.skills\"\r\n screen_access_list[1]: \"screen.bus_mode\"\r\n screen_access_list[2]: \"screen.bus.skills\"\r\n screen_access_list[3]: \"screen.bank\"\r\n experience_points: 0\r\n adr: 0\r\n long_dist: 0\r\n heavy: 0\r\n fragile: 0\r\n urgent: 0\r\n mechanical: 0\r\n bus_experience_points: 0\r\n long_duty: 0\r\n tight_schedule: 0\r\n satisfaction_decrease: 0\r\n}\r\n\r\nplayer : p {\r\n}\r\n\r\n}\r\n";
 
     #[test]
     fn a_new_career_keeps_its_skills_screens_shut() {
@@ -175,19 +178,19 @@ mod tests {
             assert_eq!(unlock_earned_screens(&mut document), 1, "{field}");
             assert_eq!(
                 locked_screens(&document),
-                ["screen.bus.skills", "screen.bank"],
+                ["screen.bus_mode", "screen.bus.skills", "screen.bank"],
                 "{field}"
             );
         }
     }
 
     #[test]
-    fn coach_experience_or_a_coach_skill_opens_the_coach_skills_screen() {
+    fn coach_experience_or_a_coach_skill_opens_coach_mode_and_its_skills_screen() {
         for earned in [" bus_experience_points: 800\r\n", " long_duty: 1\r\n"] {
             let field = earned.split(':').next().expect("has a name");
             let text = NEW_CAREER.replace(&format!("{field}: 0\r\n"), earned);
             let mut document = sii::parse_text(&text).expect("parses");
-            assert_eq!(unlock_earned_screens(&mut document), 1, "{field}");
+            assert_eq!(unlock_earned_screens(&mut document), 2, "{field}");
             assert_eq!(
                 locked_screens(&document),
                 ["screen.skills", "screen.bank"],
@@ -205,7 +208,7 @@ mod tests {
         assert_eq!(unlock_earned_screens(&mut document), 1);
         assert_eq!(
             locked_screens(&document),
-            ["screen.bus.skills", "screen.bank"]
+            ["screen.bus_mode", "screen.bus.skills", "screen.bank"]
         );
     }
 

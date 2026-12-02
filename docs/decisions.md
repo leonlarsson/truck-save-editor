@@ -866,7 +866,7 @@ Chinese has no spaces to break lines at, so where a line may break is worked out
 
 ## 2026-12-02: Experience or a skill opens the Skills screen
 
-**Decided:** `save::unlock_earned_screens` also takes the Skills screen off `economy.screen_access_list` (`screen.skills`) once the truck career has any experience or any skill, and the coach career's (`screen.bus.skills`) once it has any coach experience or coach skill. It adds to the 2026-11-25 entry, "Earned screens open when a save is written".
+**Decided:** `save::unlock_earned_screens` also takes the Skills screen off `economy.screen_access_list` (`screen.skills`) once the truck career has any experience or any skill, and the coach career's (`screen.bus.skills`), with Coach Mode itself (`screen.bus_mode`, which the game opens after the first job), once it has any coach experience or coach skill. It adds to the 2026-11-25 entry, "Earned screens open when a save is written".
 
 **Why:** issue #3: Skills couldn't be clicked in the game. The game opens the screen when a career first levels up while driving; a new career given experience or skills in the editor never does, so the screen stayed locked with points to spend.
 
