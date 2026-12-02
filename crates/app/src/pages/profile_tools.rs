@@ -100,7 +100,7 @@ impl ProfileTools {
     }
 
     fn back_up(&mut self, cx: &mut Context<Self>) {
-        let Some(backups) = backups_root() else {
+        let Some(backups) = backups_root(cx) else {
             return;
         };
         let (dir, name) = (self.profile.dir.clone(), self.profile.name.clone());
@@ -175,7 +175,7 @@ impl ProfileTools {
     }
 
     fn copy_settings(&mut self, cx: &mut Context<Self>) {
-        let Some(backups) = backups_root() else {
+        let Some(backups) = backups_root(cx) else {
             return;
         };
         let Some(target) = self

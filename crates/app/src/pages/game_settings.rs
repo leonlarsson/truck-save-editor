@@ -104,7 +104,7 @@ impl GameSettingsPage {
             return;
         };
         let changed = change(&text);
-        let Some(backups) = backups_root() else {
+        let Some(backups) = backups_root(cx) else {
             return;
         };
         self.game_config_problem =
