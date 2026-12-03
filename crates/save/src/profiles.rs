@@ -68,7 +68,7 @@ pub enum SlotKind {
 }
 
 impl SlotKind {
-    fn from_folder(folder: &str) -> Self {
+    pub(crate) fn from_folder(folder: &str) -> Self {
         if let Ok(number) = folder.parse() {
             return SlotKind::Manual(number);
         }
@@ -85,6 +85,21 @@ impl SlotKind {
     /// Whether the player made this save (rather than the game).
     pub fn is_manual(self) -> bool {
         matches!(self, SlotKind::Manual(_))
+    }
+
+    /// Whether the game writes this slot by itself as it plays (and when it exits): its
+    /// autosaves, the quicksave, and the save it makes before a convoy. A running game would
+    /// write over an edit to one of these. A save the player made, it writes only when the
+    /// player saves over it.
+    pub fn is_written_by_game(self) -> bool {
+        matches!(
+            self,
+            SlotKind::Autosave
+                | SlotKind::AutosaveDrive
+                | SlotKind::AutosaveJob
+                | SlotKind::Quicksave
+                | SlotKind::MultiplayerBackup
+        )
     }
 }
 

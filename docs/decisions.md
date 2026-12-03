@@ -891,3 +891,38 @@ Chinese has no spaces to break lines at, so where a line may break is worked out
 So an edit made while the game runs reaches it only by chance, and a save the game makes from its old copy throws the edit away without a word. That's exactly what "never lose a save" is there to prevent.
 
 **Considered:** allowing it for profiles on this PC with "load it from the game's menu" (works only for a save the game hasn't read yet in the session); telling the player to pick the profile again first (tried: doesn't clear the copy); writing into a new save folder the game hasn't read (untried, and the game's list may not show it until it rescans).
+
+## 2026-12-02: Saving while the game runs, when the game will read it
+
+**Decided:** replaces "Saving still waits for the game to close (tried, and why)" above, and the running-game part of "2026-11-21: Safe saving is part of the product". While the game runs, a save the player made, in a profile on this PC, can be saved (and saved over, and restored from a backup) **when the game hasn't loaded it since it last saved it**. Each case is refused with its reason, and Save is off, saying why:
+- **The game has the save loaded** (`save::game_has_loaded`): "Save over this save in the game, then open it here again". In Save over another…'s list the save shows, but off, with the reason.
+- **Slots the game writes itself** (autosaves, the quicksave, the save before a convoy: `save::game_writes_slot`): the game would write over them.
+- **Profile changes** (company or profile name, its text edits, Profile tools), and the game's settings: the game writes those when it exits. When the changes include the profile, nothing is saved, since a slot written without them would be half the save.
+- **Anything in Steam Cloud**: the game's list follows Steam's record of the files until it restarts.
+- **Save as new slot**: whether a running game lists a new folder is untried.
+
+After saving, the dialog says to load the save from the game's menu, and that changing it again means saving over it in the game first.
+
+New, and true with the game closed too: a save that changed on disk since it was opened (the game saved over it) isn't written over (`save::changed_on_disk`, from `game.sii`'s time as read, or as the editor last wrote it). Every way of saving is off with the reason, "Open it again".
+
+**How the game behaves:**
+- Since 1.50 it keeps every file it reads in a cache by path, until it restarts. SCS staff said so on their forum, adding that changes made with the game running weren't considered, "aside of saving".
+- A save the game makes clears its copy, so the next load reads the file. That's the workflow issue #10 describes: save in the game, edit, load, and save in the game again before the next edit.
+- The editor can tell whether that order held, from two things:
+  - `game.log.txt` (beside `profiles`, new every start) logs every load with the slot's path and the time since start (`Loading save. Type: 5, slot: 2, path: <MEMFILE><UFS>/home/profiles/<profile>/save/2/game.sii`).
+  - The slot's `preview.tga` is written by the game with every save and never by the editor.
+- The game has the save loaded when the log shows a load of it later than its last save (`crates/save/src/running.rs`).
+- The game's start time comes from its process, so the log's times are known to a few seconds. A save must come at least 10 seconds after a load to count as after it. Anything that can't be told (no log, or an older one) counts as loaded.
+
+**Why:** issue #10 (and #4 before it). Restarting the game for every edit is the biggest annoyance in the editor, and the reason for it holds only in the cases still refused. PR #8 allowed it without knowing about the cache, and its in-game test found the second edit lost. Knowing when the game re-reads a save turns "by chance" into a rule the editor checks before writing.
+
+**Considered:**
+- A tip ("save in the game before each edit") with no check: it relies on players reading it, and gets it wrong without a word.
+- A plugin that clears the game's cache by patching it in memory: fragile across game versions, and not ours to do to the game.
+- Making every write change the file's size: the cache is by path, so size doesn't matter.
+
+**Tried in the game (owner, 2026-12-03, game 1.62.3.3, a profile on this PC):**
+1. The game saved a slot; the editor changed its money and saved; loading it in the game showed the change.
+2. A second change without saving in the game: Save was off, with the reason.
+3. After the game saved over the slot, the editor refused the old changes ("changed since you opened it"). The game had rewritten `preview.tga` with that save.
+4. Opened again, changed and saved; loading it in the game showed the new change.

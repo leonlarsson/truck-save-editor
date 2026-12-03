@@ -157,7 +157,7 @@ A page of its own, for saves with a coach career:
   </picture>
 
 - A backup of the save before every write, kept outside the game's folders (in a folder of their own wherever you choose, such as another drive); restoring one is a click (and backs up what's there first).
-- The save is read back and checked after writing, and nothing is written while the game is running (it overwrites saves when it exits).
+- The save is read back and checked after writing. In a profile on this PC (not in Steam Cloud), your own saves can be saved while the game is running: save in the game, change the save here, then load it from the game's menu (to change it again, save in the game first: the game keeps the save it loaded until then, and the editor checks). What the game writes itself (autosaves, the profile, its settings), and anything in Steam Cloud, waits until it's closed.
 - **Save as new slot** keeps the original as it is (local profiles); **Save over another** writes your changes into another save of the profile, which works with Steam Cloud too.
 - Undo and redo for every change (Ctrl+Z, Ctrl+Shift+Z), Discard to start over.
 - Everything the save doesn't need changed stays exactly as it was, so it keeps working when the game updates.

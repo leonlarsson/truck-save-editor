@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use gpui_kit::component::{
-    ActiveTheme as _, WindowExt as _, button::ButtonVariants as _, h_flex, v_flex,
+    ActiveTheme as _, Disableable as _, WindowExt as _, button::ButtonVariants as _, h_flex, v_flex,
 };
 use gpui_kit::{
     App, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -18,13 +18,15 @@ use crate::labels;
 /// What to do with the picked save: it and its name as the list shows it.
 pub type OnPick = Rc<dyn Fn(save::Slot, SharedString, &mut Window, &mut App)>;
 
-/// A slot with its place in the list it came from (for its button's id).
-type NumberedSlot<'a> = (usize, &'a save::Slot);
+/// A slot with its place in the list it came from (for its button's id), and why it can't be
+/// picked, if it can't.
+type NumberedSlot<'a> = (usize, &'a (save::Slot, Option<SharedString>));
 
-/// Opens the dialog. `slots` are the saves to choose from, `body` says what happens to the one
-/// picked; picking closes the dialog and calls `on_pick`.
+/// Opens the dialog. `slots` are the saves to choose from, each with why it can't be picked, if
+/// it can't (shown, but off, with the reason in place of its money and date: principle 7). `body`
+/// says what happens to the one picked; picking closes the dialog and calls `on_pick`.
 pub fn pick(
-    slots: Vec<save::Slot>,
+    slots: Vec<(save::Slot, Option<SharedString>)>,
     currency: &'static str,
     title: SharedString,
     body: SharedString,
@@ -36,55 +38,61 @@ pub fn pick(
         let (own, game_made): (Vec<NumberedSlot>, Vec<NumberedSlot>) = slots
             .iter()
             .enumerate()
-            .partition(|(_, slot)| slot.kind.is_manual());
+            .partition(|(_, (slot, _))| slot.kind.is_manual());
         let muted = cx.theme().muted_foreground;
-        let row = |index: usize, slot: &save::Slot, cx: &mut App| {
-            let name = labels::slot_name(cx, slot);
-            let mut detail: Vec<String> = Vec::new();
-            if let Some(money) = slot.info.money {
-                detail.push(format!("{currency} {}", crate::format::thousands(money)));
-            }
-            if let Some(modified) = slot.modified {
-                detail.push(labels::ago(cx, modified).to_string());
-            }
-            let number = match slot.kind {
-                save::SlotKind::Manual(number) => {
-                    Some(t!(cx, "start-slot-number", number = number))
+        let row =
+            |index: usize, (slot, refusal): &(save::Slot, Option<SharedString>), cx: &mut App| {
+                let name = labels::slot_name(cx, slot);
+                let mut detail: Vec<String> = Vec::new();
+                if let Some(refusal) = refusal {
+                    detail.push(refusal.to_string());
+                } else {
+                    if let Some(money) = slot.info.money {
+                        detail.push(format!("{currency} {}", crate::format::thousands(money)));
+                    }
+                    if let Some(modified) = slot.modified {
+                        detail.push(labels::ago(cx, modified).to_string());
+                    }
                 }
-                _ => None,
+                let number = match slot.kind {
+                    save::SlotKind::Manual(number) => {
+                        Some(t!(cx, "start-slot-number", number = number))
+                    }
+                    _ => None,
+                };
+                let slot = slot.clone();
+                let on_pick = on_pick.clone();
+                crate::ui::button(("pick-slot", index))
+                    .ghost()
+                    .w_full()
+                    .disabled(refusal.is_some())
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .justify_between()
+                            .gap_4()
+                            .child(
+                                h_flex()
+                                    .min_w_0()
+                                    .gap_2()
+                                    .child(div().truncate().child(name.clone()))
+                                    .children(number.map(|number| {
+                                        div().flex_shrink_0().text_color(muted).child(number)
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .flex_shrink_0()
+                                    .text_color(muted)
+                                    .child(detail.join(" · ")),
+                            ),
+                    )
+                    .on_click(move |_, window, cx| {
+                        window.close_dialog(cx);
+                        on_pick(slot.clone(), name.clone(), window, cx);
+                    })
+                    .into_any_element()
             };
-            let slot = slot.clone();
-            let on_pick = on_pick.clone();
-            crate::ui::button(("pick-slot", index))
-                .ghost()
-                .w_full()
-                .child(
-                    h_flex()
-                        .w_full()
-                        .justify_between()
-                        .gap_4()
-                        .child(
-                            h_flex()
-                                .min_w_0()
-                                .gap_2()
-                                .child(div().truncate().child(name.clone()))
-                                .children(number.map(|number| {
-                                    div().flex_shrink_0().text_color(muted).child(number)
-                                })),
-                        )
-                        .child(
-                            div()
-                                .flex_shrink_0()
-                                .text_color(muted)
-                                .child(detail.join(" · ")),
-                        ),
-                )
-                .on_click(move |_, window, cx| {
-                    window.close_dialog(cx);
-                    on_pick(slot.clone(), name.clone(), window, cx);
-                })
-                .into_any_element()
-        };
         let heading = |title: SharedString| {
             div()
                 .px_3()

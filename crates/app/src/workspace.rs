@@ -479,6 +479,15 @@ impl Workspace {
         }
     }
 
+    /// Opens Save over another…'s list of saves (`TSE_SCRIPT`'s `save-over`), closing the save
+    /// dialog if it's open, as the button does.
+    pub(crate) fn dev_save_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(opened) = &self.opened {
+            window.close_dialog(cx);
+            choose_slot_to_save_over(opened.session.clone(), window, cx);
+        }
+    }
+
     /// Shows Settings and takes a folder for backups there (`TSE_SCRIPT`'s `backups-folder`).
     pub(crate) fn dev_backups_folder(
         &mut self,
@@ -1009,6 +1018,7 @@ impl Workspace {
                 session.profile().location == save::Location::Loose,
             )
         };
+        let running = RunningGame::of(&session, cx);
         let has_other_slots = !other_slots(&session, cx).is_empty();
 
         window.open_alert_dialog(cx, move |alert, _, cx| {
@@ -1047,6 +1057,17 @@ impl Workspace {
                                 .text_color(cx.theme().muted_foreground)
                                 .child(t!(cx, "save-confirm-note")),
                         )
+                        // The game is running: what to do in it, or what has to wait for it to
+                        // close (in the body's own colour: it's why Save is off).
+                        .when(running.has_note(), |this| {
+                            this.child(match running.reason(cx) {
+                                Some(reason) => div().text_sm().child(reason),
+                                None => div()
+                                    .text_sm()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(t!(cx, "save-confirm-running")),
+                            })
+                        })
                         // Steam Cloud keeps its own copy: say which one to keep when it asks.
                         .when(is_cloud, |this| {
                             this.child(
@@ -1062,6 +1083,10 @@ impl Workspace {
                 .on_ok({
                     let session = session.clone();
                     move |_, window, cx| {
+                        // Save is off while the game is running and would undo it: Enter too.
+                        if running.blocks_this_slot() {
+                            return false;
+                        }
                         start_save(session.clone(), window, cx);
                         true
                     }
@@ -1079,9 +1104,18 @@ impl Workspace {
                             crate::ui::button("save-as-new")
                                 .outline()
                                 .label(t!(cx, "save-as-new-slot"))
-                                .disabled(is_cloud || is_loose)
+                                .disabled(
+                                    is_cloud
+                                        || is_loose
+                                        || running.is_running
+                                        || running.has_changed_on_disk,
+                                )
                                 .tip(if is_loose {
                                     t!(cx, "save-as-new-slot-loose")
+                                } else if running.has_changed_on_disk {
+                                    t!(cx, "save-changed-on-disk")
+                                } else if running.is_running {
+                                    t!(cx, "save-as-new-slot-running")
                                 } else {
                                     t!(cx, "save-as-new-slot-tooltip")
                                 })
@@ -1095,8 +1129,12 @@ impl Workspace {
                             crate::ui::button("save-over-other")
                                 .outline()
                                 .label(t!(cx, "save-over-other"))
-                                .disabled(!has_other_slots)
-                                .tip(t!(cx, "save-over-other-tooltip"))
+                                .disabled(!has_other_slots || running.blocks_all())
+                                .tip(if running.blocks_all() {
+                                    running.reason(cx).unwrap_or_default()
+                                } else {
+                                    t!(cx, "save-over-other-tooltip")
+                                })
                                 .on_click(move |_, window, cx| {
                                     window.close_dialog(cx);
                                     choose_slot_to_save_over(over_other.clone(), window, cx);
@@ -1106,6 +1144,14 @@ impl Workspace {
                             crate::ui::button("save-over")
                                 .primary()
                                 .label(t!(cx, "save"))
+                                .disabled(running.blocks_this_slot())
+                                .when_some(
+                                    running
+                                        .blocks_this_slot()
+                                        .then(|| running.reason(cx))
+                                        .flatten(),
+                                    |button, reason| button.tip(reason),
+                                )
                                 .on_click(move |_, window, cx| {
                                     window.close_dialog(cx);
                                     start_save(over.clone(), window, cx);
@@ -1597,6 +1643,156 @@ fn newer_game_warning(session: &Entity<Session>, cx: &App) -> Option<Alert> {
     })
 }
 
+/// What the running game (and a save it made since the slot was opened) means for saving, worked
+/// out when the save dialog opens. The game writes its autosaves as it plays and the profile file
+/// when it exits, so it would undo an edit to either. A save the player made it leaves alone
+/// until the player saves over it, but it keeps a copy of every save it has loaded: a change
+/// reaches it only when it hasn't loaded the save since it last saved it (docs/decisions.md,
+/// 2026-12-02).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct RunningGame {
+    is_running: bool,
+    /// The open slot is one the game writes itself (an autosave, the quicksave).
+    is_games_own_slot: bool,
+    /// Some changes are to the profile file (the company's name …).
+    has_profile_changes: bool,
+    /// The profile is in Steam Cloud. The running game reads its saves through Steam, which
+    /// still has the files as the game wrote them, so a save written now is left out of the
+    /// game's list until the game restarts (tried in the game, 2026-12-02).
+    is_cloud: bool,
+    /// The game has loaded the open slot since it last saved it, so it would load its own copy
+    /// and not the changes.
+    has_slot_loaded: bool,
+    /// The open slot changed on disk since it was opened: the game saved over it. Saving would
+    /// throw that save away, whether the game is still running or not.
+    has_changed_on_disk: bool,
+}
+
+impl RunningGame {
+    fn of(session: &Entity<Session>, cx: &App) -> Self {
+        let session = session.read(cx);
+        let running = running_game(session.game());
+        let is_cloud = session.profile().location == save::Location::SteamCloud;
+        let is_games_own_slot = save::game_writes_slot(&session.slot().dir);
+        RunningGame {
+            is_running: running.is_some(),
+            is_games_own_slot,
+            has_profile_changes: session.prepared_profile().is_some(),
+            is_cloud,
+            // Only asked where it matters: reading the game's log takes a moment.
+            has_slot_loaded: !is_cloud
+                && !is_games_own_slot
+                && running.is_some_and(|running| running.has_loaded(&session.slot().dir)),
+            has_changed_on_disk: session.has_changed_on_disk(),
+        }
+    }
+
+    /// Nothing can be saved: the save changed on disk, the profile is in Steam Cloud, or the
+    /// profile changes go with every way of saving.
+    fn blocks_all(self) -> bool {
+        self.has_changed_on_disk || (self.is_running && (self.is_cloud || self.has_profile_changes))
+    }
+
+    /// The open slot can't be saved (another of the player's slots may still be saved over).
+    fn blocks_this_slot(self) -> bool {
+        self.blocks_all() || (self.is_running && (self.is_games_own_slot || self.has_slot_loaded))
+    }
+
+    /// Why saving waits (for the game to close, or to save in the game first), if it does.
+    fn reason(self, cx: &App) -> Option<SharedString> {
+        if self.has_changed_on_disk {
+            Some(t!(cx, "save-changed-on-disk"))
+        } else if self.is_running && self.is_cloud {
+            Some(t!(cx, "save-running-cloud"))
+        } else if self.blocks_all() {
+            Some(t!(cx, "save-running-profile"))
+        } else if self.is_running && self.is_games_own_slot {
+            Some(t!(cx, "save-running-game-slot"))
+        } else if self.blocks_this_slot() {
+            Some(t!(cx, "save-running-loaded"))
+        } else {
+            None
+        }
+    }
+
+    /// Whether there's anything to say about the game in the save dialog.
+    fn has_note(self) -> bool {
+        self.is_running || self.has_changed_on_disk
+    }
+}
+
+/// The running game, for the save dialog: when it started, or that it's faked.
+#[derive(Clone, Copy, Debug)]
+enum Running {
+    Started(std::time::SystemTime),
+    /// Development builds can pretend the game is running (`TSE_FAKE_GAME_RUNNING=1`), and has
+    /// every save loaded (`TSE_FAKE_GAME_RUNNING=loaded`), to see the dialogs as they are then.
+    Faked {
+        has_loaded: bool,
+    },
+}
+
+impl Running {
+    /// Whether the game has this slot loaded since it last saved it (`save::game_has_loaded`).
+    fn has_loaded(self, slot_dir: &std::path::Path) -> bool {
+        match self {
+            Running::Started(started) => save::game_has_loaded(slot_dir, started),
+            Running::Faked { has_loaded } => has_loaded,
+        }
+    }
+}
+
+/// The game, if it's running.
+fn running_game(game: save::Game) -> Option<Running> {
+    if cfg!(debug_assertions) {
+        match std::env::var("TSE_FAKE_GAME_RUNNING").as_deref() {
+            Ok("1") => return Some(Running::Faked { has_loaded: false }),
+            Ok("loaded") => return Some(Running::Faked { has_loaded: true }),
+            _ => {}
+        }
+    }
+    save::game_started(game).map(Running::Started)
+}
+
+/// Why another slot can't be saved over while the game runs, if it can't: the game writes it
+/// itself, or has it loaded (and wouldn't see the change).
+fn save_over_refusal(
+    running: Option<Running>,
+    slot_dir: &std::path::Path,
+    cx: &App,
+) -> Option<SharedString> {
+    let running = running?;
+    if save::game_writes_slot(slot_dir) {
+        Some(t!(cx, "save-over-slot-games-own"))
+    } else if running.has_loaded(slot_dir) {
+        Some(t!(cx, "save-over-slot-loaded"))
+    } else {
+        None
+    }
+}
+
+/// Refuses a save while the game is running, before anything is written, when the profile is in
+/// Steam Cloud (the running game wouldn't see it until it restarts) or the save changes the profile
+/// file (the game writes that file when it exits, and a slot written without it would be half the
+/// save). The save dialog says so first; this catches a game started since it opened.
+fn refuse_while_running(
+    game: save::Game,
+    is_cloud: bool,
+    profile: &Option<sii::Document>,
+) -> save::Result<()> {
+    if !is_cloud && profile.is_none() {
+        return Ok(());
+    }
+    if !save::is_game_running(game) {
+        return Ok(());
+    }
+    if is_cloud {
+        Err(save::Error::GameRunningCloud)
+    } else {
+        Err(save::Error::GameRunning)
+    }
+}
+
 /// Writes the profile file, if it changed (`None` when it didn't). Runs in the background, after
 /// the slot.
 fn write_profile(
@@ -1665,6 +1861,7 @@ fn start_save(session: Entity<Session>, window: &mut Window, cx: &mut App) {
         );
         return;
     };
+    let is_cloud = session.read(cx).profile().location == save::Location::SteamCloud;
     let (game, profile_folder, name, profile, profile_dir) = {
         let session = session.read(cx);
         (
@@ -1681,7 +1878,12 @@ fn start_save(session: Entity<Session>, window: &mut Window, cx: &mut App) {
         .spawn(cx, async move |cx| {
             let result = cx
                 .background_spawn(async move {
-                    let backup = save::save(game, &slot, &backups_root, &profile_folder)?;
+                    // Checked again here: the game may have started since the dialog opened.
+                    refuse_while_running(game, is_cloud, &profile)?;
+                    // `save` notes the time of the file it writes in `slot`, which becomes the
+                    // session's: saving again doesn't take that write for one the game made.
+                    let mut slot = slot;
+                    let backup = save::save(game, &mut slot, &backups_root, &profile_folder)?;
                     // The slot first; then the profile file, only if the company's name changed.
                     let profile =
                         write_profile(game, &profile_dir, profile, &backups_root, &profile_folder);
@@ -1736,6 +1938,7 @@ fn start_save_as_new_slot(session: Entity<Session>, window: &mut Window, cx: &mu
             return;
         }
     };
+    let is_cloud = session.read(cx).profile().location == save::Location::SteamCloud;
     let (game, original_name, profile, profile_dir, profile_folder) = {
         let session = session.read(cx);
         (
@@ -1755,6 +1958,8 @@ fn start_save_as_new_slot(session: Entity<Session>, window: &mut Window, cx: &mu
             let name = new_name.clone();
             let result = cx
                 .background_spawn(async move {
+                    // Checked again here: the game may have started since the dialog opened.
+                    refuse_while_running(game, is_cloud, &profile)?;
                     let dir = save::save_as_new_slot(game, &slot, &name)?;
                     let written = save::load(&dir)?;
                     // The company's name is the profile's, so it's written for this one too.
@@ -1806,6 +2011,16 @@ fn other_slots(session: &Entity<Session>, cx: &App) -> Vec<save::Slot> {
 /// Asks which of the profile's other slots to save over, then to confirm it.
 fn choose_slot_to_save_over(session: Entity<Session>, window: &mut Window, cx: &mut App) {
     let slots = other_slots(&session, cx);
+    // While the game runs, the slots it writes itself or has loaded are in the list, but off,
+    // saying why.
+    let running = running_game(session.read(cx).game());
+    let slots: Vec<(save::Slot, Option<SharedString>)> = slots
+        .into_iter()
+        .map(|slot| {
+            let refusal = save_over_refusal(running, &slot.dir, cx);
+            (slot, refusal)
+        })
+        .collect();
     let original = labels::slot_name(cx, session.read(cx).slot());
     let currency = session.read(cx).game().currency_symbol();
     let title = t!(cx, "save-over-pick-title");
@@ -1888,6 +2103,7 @@ fn start_save_over(
         );
         return;
     };
+    let is_cloud = session.read(cx).profile().location == save::Location::SteamCloud;
     let (game, original_name, profile, profile_dir, profile_folder) = {
         let session = session.read(cx);
         (
@@ -1904,6 +2120,8 @@ fn start_save_over(
         .spawn(cx, async move |cx| {
             let result = cx
                 .background_spawn(async move {
+                    // Checked again here: the game may have started since the dialog opened.
+                    refuse_while_running(game, is_cloud, &profile)?;
                     save::save_over(game, &slot, &dir, &backups_root, &profile_folder)?;
                     let written = save::load(&dir)?;
                     // The company's name is the profile's, so it's written for this one too.
@@ -1994,6 +2212,7 @@ fn start_restore(
     let Some(root) = backups_root(cx) else {
         return;
     };
+    let is_cloud = session.read(cx).profile().location == save::Location::SteamCloud;
     let (game, profile_folder, slot_dir, name) = {
         let session = session.read(cx);
         (
@@ -2007,6 +2226,7 @@ fn start_restore(
         .spawn(cx, async move |cx| {
             let result = cx
                 .background_spawn(async move {
+                    refuse_while_running(game, is_cloud, &None)?;
                     save::restore(game, &backup, &slot_dir, &root, &profile_folder)
                 })
                 .await;
@@ -2149,4 +2369,81 @@ fn new_tag(cx: &App) -> impl IntoElement {
         .outline()
         .small()
         .child(t!(cx, "sidebar-new"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RunningGame;
+
+    fn running(
+        is_running: bool,
+        is_games_own_slot: bool,
+        has_profile_changes: bool,
+    ) -> RunningGame {
+        RunningGame {
+            is_running,
+            is_games_own_slot,
+            has_profile_changes,
+            is_cloud: false,
+            has_slot_loaded: false,
+            has_changed_on_disk: false,
+        }
+    }
+
+    #[test]
+    fn a_closed_game_blocks_nothing() {
+        for (own, profile) in [(false, false), (true, false), (false, true), (true, true)] {
+            let closed = running(false, own, profile);
+            assert!(!closed.blocks_all() && !closed.blocks_this_slot());
+        }
+    }
+
+    #[test]
+    fn a_running_game_blocks_only_what_it_writes_itself() {
+        // The player's own slot, no profile changes: saved while the game runs.
+        let own = running(true, false, false);
+        assert!(!own.blocks_this_slot() && !own.blocks_all());
+        // An autosave: not this slot, but another of the player's can still be saved over.
+        let autosave = running(true, true, false);
+        assert!(autosave.blocks_this_slot() && !autosave.blocks_all());
+        // Profile changes: nothing, since they go with every way of saving.
+        let profile = running(true, false, true);
+        assert!(profile.blocks_this_slot() && profile.blocks_all());
+    }
+
+    #[test]
+    fn a_running_game_blocks_every_save_in_steam_cloud() {
+        let cloud = RunningGame {
+            is_cloud: true,
+            ..running(true, false, false)
+        };
+        assert!(cloud.blocks_all() && cloud.blocks_this_slot());
+        // With the game closed, Steam Cloud is no reason to wait.
+        let closed = RunningGame {
+            is_running: false,
+            ..cloud
+        };
+        assert!(!closed.blocks_all() && !closed.blocks_this_slot());
+    }
+
+    #[test]
+    fn a_save_the_game_has_loaded_waits_for_it_to_save_again() {
+        let loaded = RunningGame {
+            has_slot_loaded: true,
+            ..running(true, false, false)
+        };
+        // Not this slot, but another the game hasn't loaded can still be saved over.
+        assert!(loaded.blocks_this_slot() && !loaded.blocks_all());
+    }
+
+    #[test]
+    fn a_save_changed_on_disk_blocks_everything_even_with_the_game_closed() {
+        for is_running in [false, true] {
+            let changed = RunningGame {
+                has_changed_on_disk: true,
+                ..running(is_running, false, false)
+            };
+            assert!(changed.blocks_all() && changed.blocks_this_slot() && changed.has_note());
+        }
+    }
 }

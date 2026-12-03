@@ -69,6 +69,8 @@ pub enum Step {
     /// Shows (`true`) or hides the roads a truck can't drive on every map: the setting Live's
     /// settings and World map's legend change.
     Undrivable(bool),
+    /// Opens Save over another…'s list of saves, as its button in the save dialog does.
+    SaveOver,
     Close,
     Wait(u64),
     Shot(String),
@@ -124,6 +126,7 @@ pub fn parse(text: &str) -> Vec<Step> {
                 "folder" => Some(Step::Exported(true)),
                 _ => None,
             },
+            "save-over" => Some(Step::SaveOver),
             "close" => Some(Step::Close),
             "wait" => rest.parse().ok().map(Step::Wait),
             "open" => match rest {
@@ -315,6 +318,7 @@ pub fn act(
             workspace.dev_text(window, cx, |text, window, cx| text.dev_apply(window, cx))
         }
         Step::BackupsFolder(dir) => workspace.dev_backups_folder(dir, window, cx),
+        Step::SaveOver => workspace.dev_save_over(window, cx),
         Step::Find(token) => {
             workspace.go_to(Page::WorldMap, cx);
             crate::workspace::show_on_world_map(crate::pages::world_map::MapSpot::City(token), cx);
@@ -338,7 +342,7 @@ mod tests {
     #[test]
     fn reads_a_script() {
         let steps = parse(
-            "# a note\npage gallery\ntheme dark\ntheme night-cab\ntheme no-such-theme\nundrivable shown\nrun Visit every city\nopen trailer\nclose\nwait 500\nshot gallery-dark\nfly away\n",
+            "# a note\npage gallery\ntheme dark\ntheme night-cab\ntheme no-such-theme\nundrivable shown\nrun Visit every city\nopen trailer\nsave-over\nclose\nwait 500\nshot gallery-dark\nfly away\n",
         );
         assert_eq!(
             steps,
@@ -351,6 +355,7 @@ mod tests {
                 Step::Undrivable(true),
                 Step::Run("Visit every city".to_string()),
                 Step::Open(save::VehicleKind::Trailer),
+                Step::SaveOver,
                 Step::Close,
                 Step::Wait(500),
                 Step::Shot("gallery-dark".to_string()),
