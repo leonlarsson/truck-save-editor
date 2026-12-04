@@ -6,6 +6,7 @@
 //! to the old ones and then moved into place, so a crash mid-write can't leave half a save.
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use sii::Document;
 
@@ -19,6 +20,10 @@ pub struct LoadedSlot {
     pub game: Document,
     /// `info.sii`, if the slot has a readable one.
     pub info: Option<Document>,
+    /// When `game.sii` was last written, as it was read (or as the editor wrote it). Writing
+    /// refuses when the file on disk has changed since: the game saved over it, and writing would
+    /// throw that save away. `None` checks nothing (a slot made in memory, for tests).
+    pub modified: Option<SystemTime>,
 }
 
 pub fn load(slot_dir: &Path) -> Result<LoadedSlot> {
@@ -26,6 +31,8 @@ pub fn load(slot_dir: &Path) -> Result<LoadedSlot> {
     if !game_path.is_file() {
         return Err(Error::NotASlot(slot_dir.to_path_buf()));
     }
+    // Before reading: a save made while it's read then shows as a change, never the other way.
+    let modified = modified(&game_path);
     let bytes = std::fs::read(&game_path).map_err(io("couldn't read", &game_path))?;
     let game = sii::read(&bytes)?;
     let info = std::fs::read(slot_dir.join("info.sii"))
@@ -35,22 +42,68 @@ pub fn load(slot_dir: &Path) -> Result<LoadedSlot> {
         dir: slot_dir.to_path_buf(),
         game,
         info,
+        modified,
     })
+}
+
+/// When a file was last written, if that can be read.
+fn modified(path: &Path) -> Option<SystemTime> {
+    std::fs::metadata(path).ok()?.modified().ok()
+}
+
+/// Whether the slot's `game.sii` has changed on disk since it was read (or last written by the
+/// editor): the game saved over it.
+pub fn changed_on_disk(slot: &LoadedSlot) -> bool {
+    slot.modified
+        .is_some_and(|read| modified(&slot.dir.join("game.sii")) != Some(read))
+}
+
+/// Refuses to write over a slot whose `game.sii` changed since it was read.
+fn refuse_if_changed(slot: &LoadedSlot) -> Result<()> {
+    if changed_on_disk(slot) {
+        Err(Error::ChangedOnDisk)
+    } else {
+        Ok(())
+    }
 }
 
 /// Whether the game is running. (Under WSL this only sees Linux processes, so it can't tell.)
 pub fn is_game_running(game: Game) -> bool {
-    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
-    let Ok(mut system) = System::new() else {
-        return false;
+    crate::running::game_started(game).is_some()
+}
+
+/// Whether the running game would write over this slot by itself (an autosave, the quicksave):
+/// see `SlotKind::is_written_by_game`. Any other slot can be written while the game runs, as long
+/// as the game hasn't loaded it since it last saved it (`running::game_has_loaded`).
+pub fn game_writes_slot(slot_dir: &Path) -> bool {
+    let folder = slot_dir
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    crate::profiles::SlotKind::from_folder(&folder).is_written_by_game()
+}
+
+/// Refuses to write a slot while the game runs when the game writes that slot by itself
+/// (`game_writes_slot`), or has it loaded and wouldn't see the change (`game_has_loaded`).
+fn refuse_while_running(game: Game, slot_dir: &Path) -> Result<()> {
+    let Some(started) = crate::running::game_started(game) else {
+        return Ok(());
     };
-    system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
-    game.process_names().iter().any(|name| {
-        system
-            .processes_by_exact_name(std::ffi::OsStr::new(name))
-            .next()
-            .is_some()
-    })
+    refusal(
+        game_writes_slot(slot_dir),
+        crate::running::game_has_loaded(slot_dir, started),
+    )
+}
+
+/// Which refusal, if any, kept apart so tests can check it without a running game.
+fn refusal(game_writes_slot: bool, game_has_loaded: bool) -> Result<()> {
+    if game_writes_slot {
+        Err(Error::GameRunning)
+    } else if game_has_loaded {
+        Err(Error::GameHasSaveLoaded)
+    } else {
+        Ok(())
+    }
 }
 
 /// A backup of a slot, made before writing it.
@@ -65,10 +118,17 @@ pub struct Backup {
 ///
 /// `backups_root` is where backups go (the app's own data folder); `profile` names the
 /// profile's folder in it.
-pub fn save(game: Game, slot: &LoadedSlot, backups_root: &Path, profile: &str) -> Result<Backup> {
-    if is_game_running(game) {
-        return Err(Error::GameRunning);
-    }
+///
+/// On success `slot.modified` is the time of the file just written, so saving again from the same
+/// slot doesn't take the editor's own write for a save the game made.
+pub fn save(
+    game: Game,
+    slot: &mut LoadedSlot,
+    backups_root: &Path,
+    profile: &str,
+) -> Result<Backup> {
+    refuse_if_changed(slot)?;
+    refuse_while_running(game, &slot.dir)?;
     let backup = back_up(&slot.dir, backups_root, profile)?;
     let written = write_slot(&slot.dir, &slot.game, slot.info.as_ref())
         .and_then(|()| verify(&slot.dir, &slot.game, slot.info.as_ref()));
@@ -77,6 +137,7 @@ pub fn save(game: Game, slot: &LoadedSlot, backups_root: &Path, profile: &str) -
         copy_files(&backup.dir, &slot.dir)?;
         return Err(error);
     }
+    slot.modified = modified(&slot.dir.join("game.sii"));
     Ok(backup)
 }
 
@@ -115,6 +176,9 @@ pub fn verify(dir: &Path, game: &sii::Document, info: Option<&sii::Document>) ->
 /// folder), named `name`, leaving the original untouched. The original's other files (the preview
 /// pictures) are copied along. Returns the new slot's folder.
 pub fn save_as_new_slot(game: Game, slot: &LoadedSlot, name: &str) -> Result<PathBuf> {
+    // Not while the game runs, unlike writing a slot it already has: whether a running game
+    // lists a save folder that appeared after it started isn't known (docs/decisions.md,
+    // 2026-12-02).
     if is_game_running(game) {
         return Err(Error::GameRunning);
     }
@@ -168,9 +232,7 @@ pub fn save_over(
     backups_root: &Path,
     profile: &str,
 ) -> Result<Backup> {
-    if is_game_running(game) {
-        return Err(Error::GameRunning);
-    }
+    refuse_while_running(game, target)?;
     if !target.join("game.sii").is_file() {
         return Err(Error::NotASlot(target.to_path_buf()));
     }
@@ -281,9 +343,7 @@ pub fn restore(
     backups_root: &Path,
     profile: &str,
 ) -> Result<Backup> {
-    if is_game_running(game) {
-        return Err(Error::GameRunning);
-    }
+    refuse_while_running(game, slot_dir)?;
     let before = back_up(slot_dir, backups_root, profile)?;
     copy_files(&backup.dir, slot_dir)?;
     Ok(before)
@@ -328,6 +388,39 @@ mod tests {
     use super::*;
     use crate::career::Career;
 
+    #[test]
+    fn the_running_game_keeps_only_its_own_slots() {
+        for folder in [
+            "autosave",
+            "autosave_drive",
+            "autosave_job_3",
+            "quicksave",
+            "multiplayer_backup",
+        ] {
+            assert!(
+                game_writes_slot(Path::new("save").join(folder).as_path()),
+                "{folder}"
+            );
+        }
+        for folder in ["1", "12", "my copy"] {
+            assert!(
+                !game_writes_slot(Path::new("save").join(folder).as_path()),
+                "{folder}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_refusal_says_why() {
+        assert!(matches!(refusal(true, false), Err(Error::GameRunning)));
+        assert!(matches!(refusal(true, true), Err(Error::GameRunning)));
+        assert!(matches!(
+            refusal(false, true),
+            Err(Error::GameHasSaveLoaded)
+        ));
+        assert!(refusal(false, false).is_ok());
+    }
+
     const SAVE: &str = "SiiNunit\r\n{\r\neconomy : _nameless.1 {\r\n bank: _nameless.2\r\n player: _nameless.3\r\n experience_points: 10\r\n adr: 0\r\n long_dist: 0\r\n heavy: 0\r\n fragile: 0\r\n urgent: 0\r\n mechanical: 0\r\n}\r\n\r\nbank : _nameless.2 {\r\n money_account: 100\r\n}\r\n\r\nplayer : _nameless.3 {\r\n hq_city: berlin\r\n}\r\n\r\n}\r\n";
 
     /// A scratch folder for one test, removed when it ends.
@@ -361,7 +454,7 @@ mod tests {
         let mut career = Career::read(&slot.game).expect("reads the career");
         career.money = 5_000;
         career.write(&mut slot.game).expect("changes it");
-        let backup = save(Game::Ets2, &slot, &backups_root, "John").expect("saves");
+        let backup = save(Game::Ets2, &mut slot, &backups_root, "John").expect("saves");
 
         // The slot has the change; the backup has the original, and every other file too.
         let saved = load(&slot_dir).expect("loads again");
@@ -381,6 +474,38 @@ mod tests {
         assert_eq!(Career::read(&restored.game).expect("reads").money, 100);
         assert!(before_restore.dir.join("game.sii").is_file());
         assert_eq!(backups(&backups_root, "John", "9").len(), 2);
+    }
+
+    #[test]
+    fn refuses_to_write_over_a_save_made_since_it_was_read() {
+        let scratch = Scratch::new("changed-on-disk");
+        let slot_dir = scratch.0.join("profile/save/4");
+        let backups_root = scratch.0.join("backups");
+        std::fs::create_dir_all(&slot_dir).expect("creates the slot");
+        std::fs::write(slot_dir.join("game.sii"), SAVE).expect("writes the save");
+
+        // Saving twice from the same slot: the editor's own write isn't a change on disk.
+        let mut slot = load(&slot_dir).expect("loads");
+        assert!(!changed_on_disk(&slot));
+        save(Game::Ets2, &mut slot, &backups_root, "John").expect("saves");
+        assert!(!changed_on_disk(&slot));
+        save(Game::Ets2, &mut slot, &backups_root, "John").expect("saves again");
+
+        // The game saves over it (a later time, set outright: two writes can share a tick).
+        let file = std::fs::File::options()
+            .write(true)
+            .open(slot_dir.join("game.sii"))
+            .expect("opens the save");
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        file.set_modified(later).expect("sets its time");
+        drop(file);
+        assert!(changed_on_disk(&slot));
+        assert!(matches!(
+            save(Game::Ets2, &mut slot, &backups_root, "John"),
+            Err(Error::ChangedOnDisk)
+        ));
+        // Nothing was written, not even a backup.
+        assert_eq!(backups(&backups_root, "John", "4").len(), 2);
     }
 
     #[test]

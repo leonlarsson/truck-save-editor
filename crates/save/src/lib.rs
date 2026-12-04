@@ -35,6 +35,8 @@ mod profiles;
 mod purchases;
 mod removals;
 mod requirements;
+#[cfg(feature = "native")]
+mod running;
 mod screens;
 mod statistics;
 #[cfg(feature = "native")]
@@ -127,6 +129,8 @@ pub use removals::{
     Removal, RemoveProblem, can_remove, discover_roads, discovered_roads, forget_roads, remove,
 };
 pub use requirements::{Requirement, RequirementKind, parse_requirement, requirements};
+#[cfg(feature = "native")]
+pub use running::{game_has_loaded, game_started};
 pub use screens::{locked_screens, unlock_earned_screens};
 pub use statistics::{
     Delivery, DeliveryKind, Earnings, Totals, deliveries, driver_earnings, earnings, totals,
@@ -134,8 +138,8 @@ pub use statistics::{
 };
 #[cfg(feature = "native")]
 pub use store::{
-    Backup, LoadedSlot, back_up, backups, is_game_running, load, restore, save, save_as_new_slot,
-    save_over, verify,
+    Backup, LoadedSlot, back_up, backups, changed_on_disk, game_writes_slot, is_game_running, load,
+    restore, save, save_as_new_slot, save_over, verify,
 };
 pub use text_edits::{TextChange, TextProblem, check_shape, compare_documents, compare_text};
 #[cfg(feature = "native")]

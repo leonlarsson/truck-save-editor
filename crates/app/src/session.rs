@@ -582,6 +582,12 @@ impl Session {
         &self.slot
     }
 
+    /// Whether the open save changed on disk since it was opened (or last saved here): the game
+    /// saved over it, and saving these changes would throw that away.
+    pub fn has_changed_on_disk(&self) -> bool {
+        save::changed_on_disk(&self.loaded)
+    }
+
     pub fn career(&self) -> &Career {
         &self.pending.career
     }
@@ -3180,6 +3186,7 @@ mod tests {
             dir: "slot".into(),
             game: sii::parse_text(text).expect("parses"),
             info: None,
+            modified: None,
         };
         let profile = Profile {
             game: Game::Ets2,

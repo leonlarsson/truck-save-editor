@@ -75,7 +75,13 @@ pub fn error_notification(
         .with_type(NotificationType::Error)
         .title(title)
         .message(details.clone());
-    if matches!(error, save::Error::GameRunning) {
+    if matches!(
+        error,
+        save::Error::GameRunning
+            | save::Error::GameRunningCloud
+            | save::Error::GameHasSaveLoaded
+            | save::Error::ChangedOnDisk
+    ) {
         return notification;
     }
     notification.action(move |_, _, cx| {
