@@ -168,7 +168,7 @@ A page of its own, for saves with a coach career:
 - **Make your own**: change any of the editor's colours, its corners and size, shadows, gradients and raised buttons. Changing a built-in theme makes a copy that's yours to name.
 - **Share them** as one line of text: Copy theme, and Paste theme on one someone shared.
 
-  <img alt="The theme panel over Night cab: its corners, size, shadows and bevels, then every colour" src="docs/screenshots/themes.png">
+  <img alt="Old Steam: Fleet in olive and gold, with square, raised buttons" src="docs/screenshots/themes.png">
 
 ### The app
 

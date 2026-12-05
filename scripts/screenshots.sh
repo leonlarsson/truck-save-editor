@@ -174,20 +174,18 @@ pages="overview statistics wrapped coach-career fleet world-map gallery"
         echo "shot $notes/garage"
         echo "close"
     fi
-    # The themes: the README's one picture (the theme panel over Night cab), and with a version,
-    # a page in each of a few built-in themes. Shown for the picture only: nothing is kept.
-    echo "theme night-cab"
-    echo "page overview"
-    echo "run Edit theme"
-    echo "wait 800"
+    # The themes: the README's one picture (Fleet in Old Steam), and with a version, a page in
+    # each of a few built-in themes. Shown for the picture only: nothing is kept.
+    echo "theme old-steam"
+    echo "page fleet"
+    echo "wait 500"
     echo "shot screenshots/themes"
-    echo "close"
     if [ -n "$version" ]; then
-        echo "shot $notes/theme-night-cab"
-        echo "theme old-steam"
-        echo "page fleet"
-        echo "wait 500"
         echo "shot $notes/theme-old-steam"
+        echo "theme night-cab"
+        echo "page overview"
+        echo "wait 500"
+        echo "shot $notes/theme-night-cab"
         echo "theme xp"
         echo "page overview"
         echo "wait 500"
