@@ -103,19 +103,11 @@ pub fn init(cx: &mut App) {
     if cfg!(test) {
         return;
     }
-    // `TSE_LIVE_LOG`: the timings, a line a second, and every hang on the main thread.
-    crate::live_log::watch_hangs(cx);
-    if crate::live_log::is_on() {
-        cx.spawn(async move |cx| {
-            loop {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_secs(1))
-                    .await;
-                crate::live_log::write_second();
-            }
-        })
+    // Live's log, when it's on in Settings: the timings, a line a second, and every hang on the
+    // main thread. Turned on or off there, it starts or stops at once.
+    crate::live_log::follow_settings(cx);
+    cx.observe_global::<crate::settings::Settings>(crate::live_log::follow_settings)
         .detach();
-    }
     // Development builds: `TSE_LIVE_FAKE=1` shows an invented drive, to see the page and the
     // map's marker without the game.
     if cfg!(debug_assertions) && std::env::var_os("TSE_LIVE_FAKE").is_some() {

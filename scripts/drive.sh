@@ -39,7 +39,10 @@ trap cleanup EXIT
 (cd "$repo" && cargo build -q -p app)
 pkill -x truck-save-edit 2>/dev/null || true
 
-# Every picture is the app's content at 1238 × 758, whichever way it's shown.
+# Every picture is the app's content at 1238 × 758, whichever way it's shown, unless
+# DRIVE_WINDOW names another size (DRIVE_WINDOW=1238x1400: a long page down to its foot).
+window="${DRIVE_WINDOW:-1238x758}"
+screen="$(( ${window%x*} + 62 ))x$(( ${window#*x} + 62 ))"
 if command -v Xvfb >/dev/null; then
     # A screen of its own, a little bigger than the window, kept as a file (`-fbdir`) to take
     # pictures from, on the first display number nothing uses (WSLg has :0; Xvfb's own -displayfd
@@ -51,7 +54,7 @@ if command -v Xvfb >/dev/null; then
     display=":$number"
     # Two screens: the pointer starts on the first, a tiny one, so nothing in the app shows as
     # hovered; the app opens on the second (`$display.1`). No pointer is drawn either way.
-    Xvfb "$display" -screen 0 64x64x24 -screen 1 1300x820x24 -nocursor -fbdir "$talk" \
+    Xvfb "$display" -screen 0 64x64x24 -screen 1 ${screen}x24 -nocursor -fbdir "$talk" \
         -nolisten tcp >"$talk/xvfb.txt" 2>&1 &
     xvfb=$!
     for _ in $(seq 50); do [ -s "$talk/Xvfb_screen1" ] && break; sleep 0.1; done
@@ -61,7 +64,7 @@ if command -v Xvfb >/dev/null; then
         exit 1
     fi
     # With no window manager the window has no frame: a picture is the window, found on the screen.
-    (cd "$repo" && env -u WAYLAND_DISPLAY DISPLAY="$display.1" TSE_SLOT="$slot" TSE_WINDOW=1238x758 \
+    (cd "$repo" && env -u WAYLAND_DISPLAY DISPLAY="$display.1" TSE_SLOT="$slot" TSE_WINDOW="$window" \
         TSE_SCRIPT="$steps" TSE_SHOT_DIR="$talk" "$@" ./target/debug/truck-save-editor \
         >"$talk/log.txt" 2>&1 &)
     take() { python3 -I "$repo/scripts/xwd-to-png.py" "$talk/Xvfb_screen1" "$1" window; }

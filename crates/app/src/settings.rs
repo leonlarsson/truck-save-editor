@@ -30,6 +30,9 @@ pub struct Settings {
     pub profile_dirs: Vec<PathBuf>,
     /// Whether to ask GitHub for the latest version when the editor starts (`updates.rs`).
     pub check_for_updates: bool,
+    /// Whether the editor writes Live's log (`live_log.rs`), for a report about Live: off unless
+    /// the player turns it on in Settings.
+    pub writes_live_log: bool,
     /// Whether maps draw each road as a dot where it is, as they did before they drew roads as
     /// lines (the legend's Roads as dots).
     pub map_roads_as_dots: bool,
@@ -88,6 +91,7 @@ impl Default for Settings {
             profile_dirs: Vec::new(),
             // On unless turned off: a game update can need a new version of the editor.
             check_for_updates: true,
+            writes_live_log: false,
             map_roads_as_dots: false,
             map_hides_undrivable: true,
             // North up, as the map has always been.
@@ -223,6 +227,7 @@ impl Settings {
                     settings.profile_dirs.push(PathBuf::from(value))
                 }
                 "check_for_updates" => settings.check_for_updates = value != "false",
+                "live_log" => settings.writes_live_log = value == "true",
                 "map_roads_as_dots" => settings.map_roads_as_dots = value == "true",
                 "map_hides_undrivable" => settings.map_hides_undrivable = value != "false",
                 "live_north_up" => settings.live_north_up = value != "false",
@@ -394,7 +399,7 @@ impl Settings {
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}map_window_north_up = {}\nmap_window_hidden_chosen = true\n{map_window_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}text_copy_dir = {}\nbackups_dir = {}\n",
+            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nlive_log = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}map_window_north_up = {}\nmap_window_hidden_chosen = true\n{map_window_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}text_copy_dir = {}\nbackups_dir = {}\n",
             self.language.code(),
             if self.follow_system {
                 "system"
@@ -402,6 +407,7 @@ impl Settings {
                 "theme"
             },
             self.check_for_updates,
+            self.writes_live_log,
             self.map_roads_as_dots,
             self.map_hides_undrivable,
             self.live_north_up,
@@ -522,6 +528,7 @@ mod tests {
                 PathBuf::from("/backup/profiles"),
             ],
             check_for_updates: false,
+            writes_live_log: true,
             map_roads_as_dots: true,
             map_hides_undrivable: false,
             live_north_up: false,
@@ -559,6 +566,8 @@ mod tests {
         assert!(odd.map_hides_undrivable);
         // Checking for updates is on unless the file says otherwise.
         assert!(odd.check_for_updates);
+        // Live's log is off unless the player turned it on.
+        assert!(!odd.writes_live_log);
         // Live: north up unless the file says otherwise, and wear and the saved position hidden
         // until the player has chosen; an empty choice stays empty.
         assert!(odd.live_north_up);

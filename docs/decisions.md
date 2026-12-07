@@ -950,3 +950,10 @@ The app builds GPUI Kit with its `profiler` feature. It records the work done on
 - Timing our own code only: done first (the per-second lines), and it showed the stalls are elsewhere.
 - Sampling the main thread's stack from another thread: needs `unsafe` and platform calls, which the app doesn't allow.
 - A separate diagnostic build with the feature: players who see the problem would need a special build. The record's cost is small next to drawing a frame; if that turns out otherwise, it moves behind a build option.
+
+## 2026-12-07: Live's log is a switch in Settings, and GPUI's profiler is off again
+
+Live's log (`live_log.rs`) is turned on in Settings (Live log), not by `TSE_LIVE_LOG`: a player reporting a problem with Live can make one and attach it. It's off unless turned on, starts and stops as the switch changes, and goes to `live-log.txt` next to the settings, the run before's kept as `live-log.old.txt`, so it never holds more than two runs (about 1 MB an hour each). Nothing from a save goes in it.
+
+GPUI Kit's `profiler` feature is off again, and with it the log's hang lines (this replaces the entry before). The hang monitor did its job in testing: it showed that a stall while driving was Windows taking a frame while the game kept the graphics card busy, not the editor's own work. In a release, a record of every piece of work kept all the time for a log that's nearly always off didn't belong. The log still shows a stall: a map's gap between frames, beside how long the editor's own laying out and drawing took. Considered: keeping it (a few clock readings a task; the hang lines name the cause), and asking Windows for a higher graphics priority for the editor (what streaming tools do; a save editor shouldn't take the graphics card from the game).
+

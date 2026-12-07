@@ -81,6 +81,7 @@ impl Render for SettingsPage {
                 )
                 .child(self.render_backups(window, cx))
                 .child(self.render_updates(cx))
+                .child(render_live_log(cx))
                 .child(
                     Section::new(t!(cx, "settings-reset"))
                         .aside()
@@ -603,6 +604,49 @@ impl SettingsPage {
     }
 }
 
+/// Live's log (`live_log.rs`), for a report about Live: turning it on, and opening its folder.
+fn render_live_log(cx: &gpui_kit::App) -> impl IntoElement {
+    let is_on = settings::get(cx).writes_live_log;
+    Section::new(t!(cx, "settings-live-log"))
+        .aside()
+        .description(t!(cx, "settings-live-log-description"))
+        .child(
+            h_flex()
+                .gap_4()
+                .flex_wrap()
+                .items_center()
+                .child(
+                    Checkbox::new("live-log")
+                        .label(t!(cx, "settings-live-log-on"))
+                        .checked(is_on)
+                        .on_change(|checked: &bool, _, cx| {
+                            let checked = *checked;
+                            settings::update(cx, |settings| settings.writes_live_log = checked);
+                            cx.refresh_windows();
+                        }),
+                )
+                .child(
+                    crate::ui::button("open-live-log")
+                        .small()
+                        .outline()
+                        .label(t!(cx, "settings-live-log-open"))
+                        .on_click(|_, _, cx| {
+                            let Some(log) = crate::live_log::file() else {
+                                return;
+                            };
+                            // The log itself, picked out in its folder, once there is one; until
+                            // then the folder (made now, so there's one to open).
+                            if log.exists() {
+                                cx.reveal_path(&log);
+                            } else if let Some(dir) = log.parent() {
+                                let _ = std::fs::create_dir_all(dir);
+                                cx.reveal_path(dir);
+                            }
+                        }),
+                ),
+        )
+}
+
 /// Opens the settings in a side panel (from the start screen, before a save is open).
 pub fn open_sheet(window: &mut Window, cx: &mut gpui_kit::App) {
     use gpui_kit::component::WindowExt as _;
@@ -670,7 +714,8 @@ mod tests {
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::new(
                         Default::default(),
-                        gpui_kit::size(px(900.), px(700.)),
+                        // Tall enough for every section to show, Live log's switch too.
+                        gpui_kit::size(px(900.), px(1600.)),
                     ))),
                     ..Default::default()
                 },
@@ -713,6 +758,23 @@ mod tests {
 
     fn backups_dir(cx: &mut TestAppContext) -> Option<PathBuf> {
         cx.update(|cx| settings::get(cx).backups_dir)
+    }
+
+    #[gpui_kit::test]
+    fn live_log_is_off_until_turned_on_and_turns_off_again(cx: &mut TestAppContext) {
+        let folders = Folders::new("live-log");
+        let (handle, _) = open(cx, folders.old.clone());
+        let is_on = |cx: &mut TestAppContext| cx.update(|cx| settings::get(cx).writes_live_log);
+        assert!(!is_on(cx), "off at first");
+        for expected in [true, false] {
+            cx.update_window(handle, |_, window, cx| {
+                window.render_frame(cx);
+                window.click("live-log", cx);
+            })
+            .expect("the window is open");
+            cx.run_until_parked();
+            assert_eq!(is_on(cx), expected);
+        }
     }
 
     #[gpui_kit::test]

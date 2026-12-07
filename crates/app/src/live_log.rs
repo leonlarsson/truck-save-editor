@@ -1,23 +1,36 @@
 //! Live's timings, written to a file, to find where the map falls behind while driving: the
 //! snapshots arriving from the plugin, the editor picking them up, and each Live map drawing
-//! them. Off unless `TSE_LIVE_LOG` names a file (release builds too, so a player can make one):
-//!
-//! ```text
-//! $env:TSE_LIVE_LOG = "$env:USERPROFILE\Desktop\live-log.txt"; & ".\truck-save-editor.exe"
-//! ```
+//! them. Off unless the player turns
+//! it on in Settings (Live log), for a report: it goes to `live-log.txt` next to the settings, and
+//! the run before's log is kept beside it (`live-log.old.txt`), so a file never holds more than
+//! one run.
 //!
 //! While anything happens, one line a second says how many of each there were and the longest
 //! wait between two, so a stall shows as a long gap on the stage where it starts. The connection
 //! to the game ending (the plugin quiet for two seconds, say) gets a line of its own, as it
-//! happens. English only: it's for finding a problem, not part of the app's interface.
+//! happens. English only: it's for finding a problem, not part of the app's interface. Nothing
+//! from a save goes in it.
+//!
+//! A map that stops while the editor's own work stays quick (each frame laid out and drawn in a
+//! few milliseconds) is held up outside the editor: in a test drive, Windows taking a frame while
+//! the game kept the graphics card busy.
 
 use std::fs::File;
 use std::io::Write as _;
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// The open log, or `None` when it's off. Made on first use.
-static LOG: OnceLock<Option<Mutex<Log>>> = OnceLock::new();
+use crate::APP_NAME;
+
+/// The open log, or `None` while it's off. A `Mutex` because the plugin's snapshots arrive on a
+/// thread of their own.
+static LOG: Mutex<Option<Log>> = Mutex::new(None);
+
+/// Whether the line a second has started: the first time the log is turned on. It then writes only
+/// while the log is on.
+static IS_WRITING_SECONDS: AtomicBool = AtomicBool::new(false);
 
 /// How many times something happened since the last line, and the longest wait between two
 /// (counting from the one before the line, so a stall across lines still shows).
@@ -69,53 +82,94 @@ struct Log {
     maps: Vec<MapTally>,
 }
 
-/// The log, when it's on.
-fn log() -> Option<&'static Mutex<Log>> {
-    LOG.get_or_init(open).as_ref()
+/// Where the log is written: next to the settings. `None` in tests, which never write one.
+pub fn file() -> Option<PathBuf> {
+    if cfg!(test) {
+        return None;
+    }
+    Some(dirs::config_dir()?.join(APP_NAME).join("live-log.txt"))
 }
 
-fn open() -> Option<Mutex<Log>> {
-    let path = std::env::var_os("TSE_LIVE_LOG")?;
-    let mut file = match File::create(&path) {
-        Ok(file) => file,
-        Err(error) => {
-            eprintln!("Couldn't start the Live log ({error})");
-            return None;
+/// The log, locked. A lock poisoned by a panic elsewhere still holds a usable log.
+fn lock() -> MutexGuard<'static, Option<Log>> {
+    LOG.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Starts or stops the log as Settings says (called when the editor starts and whenever the
+/// settings change).
+pub fn follow_settings(cx: &mut gpui_kit::App) {
+    let is_wanted = crate::settings::get(cx).writes_live_log;
+    if is_wanted == is_on() {
+        return;
+    }
+    if !is_wanted {
+        if let Some(mut log) = lock().take() {
+            let line = format!("{}  Log turned off.", log.stamp());
+            log.write(&line);
         }
+        return;
+    }
+    let Some(path) = file() else {
+        return;
     };
-    let _ = writeln!(
+    match open(&path) {
+        Ok(log) => *lock() = Some(log),
+        Err(error) => eprintln!("Couldn't start the Live log ({error})"),
+    }
+    if !IS_WRITING_SECONDS.swap(true, Ordering::SeqCst) {
+        cx.spawn(async move |cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                write_second();
+            }
+        })
+        .detach();
+    }
+}
+
+/// Opens a new log at `path`, keeping the one before as `live-log.old.txt`.
+fn open(path: &std::path::Path) -> std::io::Result<Log> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    if path.exists() {
+        // The run before's log, kept for a report about it; the one before that goes.
+        let _ = std::fs::rename(path, path.with_extension("old.txt"));
+    }
+    let mut file = File::create(path)?;
+    writeln!(
         file,
         "{} {} Live log, started {}. Times are UTC.",
-        crate::APP_NAME,
+        APP_NAME,
         env!("CARGO_PKG_VERSION"),
         clock()
-    );
-    let _ = writeln!(
+    )?;
+    writeln!(
         file,
         "Each line: snapshots received from the plugin, snapshots the editor took in, and each \
          Live map's frames (laid out: the roads worked out; drawn: painted on screen). \"gap\" is \
          the longest wait between two, \"took\" the longest one took."
-    );
-    let _ = file.flush();
-    Some(Mutex::new(Log {
+    )?;
+    file.flush()?;
+    Ok(Log {
         file: Box::new(file),
         started: Instant::now(),
         received: Tally::default(),
         shown: Tally::default(),
         longest_wait: Duration::ZERO,
         maps: Vec::new(),
-    }))
+    })
 }
 
-/// Whether the log is on (`TSE_LIVE_LOG` names a file it could open).
+/// Whether the log is on (turned on in Settings, and its file could be made).
 pub fn is_on() -> bool {
-    log().is_some()
+    lock().is_some()
 }
 
-/// Changes the log, when it's on. A lock poisoned by a panic elsewhere still holds a usable log.
+/// Changes the log, when it's on.
 fn with_log(change: impl FnOnce(&mut Log)) {
-    if let Some(log) = log() {
-        change(&mut log.lock().unwrap_or_else(PoisonError::into_inner));
+    if let Some(log) = lock().as_mut() {
+        change(log);
     }
 }
 
@@ -161,78 +215,8 @@ pub fn drawn(map: &'static str, took: Duration, is_window_active: bool) {
     });
 }
 
-/// Starts GPUI's hang monitor, which writes each hang on the editor's main thread into the log:
-/// any one piece of work there (a task, an input, drawing a window, handing a frame to the
-/// system) that held it for `HANG` or longer, and what that work was. Only while the log is on.
-pub fn watch_hangs(cx: &mut gpui_kit::App) {
-    use gpui_kit::profiler::hang::HangMonitorConfig;
-    if !is_on() {
-        return;
-    }
-    let config = HangMonitorConfig {
-        threshold: HANG,
-        frame_budget: HANG,
-        interval: Duration::from_millis(500),
-    };
-    let started = cx.start_hang_monitor(config, |poll| {
-        for incident in &poll.incidents {
-            // Only where one piece of work held the thread long enough to see: a frame a few
-            // milliseconds late isn't what the log is for.
-            let longest = incident
-                .contributors
-                .iter()
-                .map(|event| event.end_time() - event.start_time())
-                .max()
-                .unwrap_or_default();
-            if longest < HANG {
-                continue;
-            }
-            with_log(|log| {
-                let line = log.hang_line(incident);
-                log.write(&line);
-            });
-        }
-    });
-    if let Err(error) = started {
-        with_log(|log| log.write(&format!("The hang monitor didn't start: {error}")));
-    }
-}
-
-/// How long one piece of work on the main thread holds it before the log calls it a hang: long
-/// enough that the map visibly stops (it moves ten times a second).
-const HANG: Duration = Duration::from_millis(150);
-
-/// What one piece of the main thread's work was, and how long it took.
-fn describe(event: &gpui_kit::profiler::journal::ForegroundEvent) -> String {
-    use gpui_kit::profiler::journal::ForegroundEvent;
-    let took = milliseconds(event.end_time() - event.start_time());
-    match event {
-        ForegroundEvent::TaskPoll(task) => format!(
-            "a task from {}:{} ran {took}",
-            task.location.file(),
-            task.location.line()
-        ),
-        ForegroundEvent::Action(action) => format!("the action {} ran {took}", action.name),
-        ForegroundEvent::Input(input) => format!("handling input ({}) took {took}", input.kind),
-        ForegroundEvent::Draw(frame) => {
-            format!("drawing window {:?} took {took}", frame.window_id)
-        }
-        ForegroundEvent::View(view) => format!(
-            "the view {} ({:?}) took {took} ({} of its own)",
-            view.name,
-            view.phase,
-            milliseconds(view.self_duration)
-        ),
-        ForegroundEvent::Present(present) => format!(
-            "handing window {:?}'s frame to the system took {took}",
-            present.window_id
-        ),
-        ForegroundEvent::SmallPolls(_) => format!("many short tasks took {took} together"),
-    }
-}
-
 /// Writes the last second's line, if anything happened in it (called once a second).
-pub fn write_second() {
+fn write_second() {
     with_log(|log| {
         let anything = log.received.count > 0
             || log.shown.count > 0
@@ -310,19 +294,6 @@ impl Log {
         line
     }
 
-    /// A hang: when, what kind (`Threshold`: one piece of work held the main thread too long),
-    /// and the work that did it, longest first.
-    fn hang_line(&self, incident: &gpui_kit::profiler::hang::HangIncident) -> String {
-        let mut line = format!("{}  HANG ({:?}):", self.stamp(), incident.trigger);
-        for event in incident.contributors.iter().take(6) {
-            line.push_str(&format!(" {};", describe(event)));
-        }
-        if incident.contributors.len() > 6 {
-            line.push_str(&format!(" and {} more", incident.contributors.len() - 6));
-        }
-        line
-    }
-
     /// Writes a line, straight to the disk (the editor may be closed, or crash, at any time).
     fn write(&mut self, line: &str) {
         let _ = writeln!(self.file, "{line}");
@@ -366,6 +337,30 @@ fn clock() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_log_keeps_the_run_before_and_no_more() {
+        let root = std::env::temp_dir().join(format!("tse-test-live-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let path = root.join("live-log.txt");
+        let old = root.join("live-log.old.txt");
+        let read = |path: &std::path::Path| std::fs::read_to_string(path).unwrap_or_default();
+        // The first run: the folder is made, and there's nothing before it.
+        let mut first = open(&path).expect("opens the first log");
+        first.write("the first run");
+        drop(first);
+        assert!(read(&path).contains("the first run"));
+        assert!(!old.exists());
+        // The second run keeps the first beside it, the third keeps only the second.
+        let mut second = open(&path).expect("opens the second log");
+        second.write("the second run");
+        drop(second);
+        assert!(read(&old).contains("the first run"));
+        drop(open(&path).expect("opens the third log"));
+        assert!(read(&old).contains("the second run"));
+        assert!(!read(&path).contains("run"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn a_tally_keeps_the_longest_gap_across_lines() {
