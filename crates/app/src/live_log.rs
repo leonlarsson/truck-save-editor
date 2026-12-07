@@ -1,9 +1,13 @@
 //! Live's timings, written to a file, to find where the map falls behind while driving: the
 //! snapshots arriving from the plugin, the editor picking them up, and each Live map drawing
-//! them. Off unless the player turns
-//! it on in Settings (Live log), for a report: it goes to `live-log.txt` next to the settings, and
-//! the run before's log is kept beside it (`live-log.old.txt`), so a file never holds more than
-//! one run.
+//! them. Off unless the player turns it on in Settings (Live log), for a report.
+//!
+//! The logs go in a folder of their own next to the settings (`Live logs`), one file for each run
+//! of the editor, named by when it started (`2026-12-07 20-41-05.txt`, local time, as backups are
+//! named), so the drive a report is about is easy to find. A file stops at `FILE_LIMIT` and the
+//! log goes on in a new one, named by when it went on; the newest `KEPT` files stay and older
+//! ones are deleted. Never more than a few hundred megabytes, then, even left on for days; a
+//! drive writes about a megabyte an hour.
 //!
 //! While anything happens, one line a second says how many of each there were and the longest
 //! wait between two, so a stall shows as a long gap on the stage where it starts. The connection
@@ -17,10 +21,10 @@
 
 use std::fs::File;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use crate::APP_NAME;
 
@@ -70,9 +74,18 @@ struct MapTally {
     drawn_inactive: u32,
 }
 
+/// How big one file gets before the log goes on in a new one: about eight hours of driving.
+const FILE_LIMIT: u64 = 10 * 1024 * 1024;
+/// How many files are kept: the newest, as the log starts or goes on in a new one.
+const KEPT: usize = 10;
+
 struct Log {
     /// Where the lines go: the file (anything written to, in tests).
     file: Box<dyn std::io::Write + Send>,
+    /// The folder the files are in, to go on in a new one there (`None` in tests: no files).
+    dir: Option<PathBuf>,
+    /// How much was written to this file, to go on in a new one at `FILE_LIMIT`.
+    written: u64,
     started: Instant,
     /// Snapshots read from the plugin (on the thread that listens for it).
     received: Tally,
@@ -82,12 +95,12 @@ struct Log {
     maps: Vec<MapTally>,
 }
 
-/// Where the log is written: next to the settings. `None` in tests, which never write one.
-pub fn file() -> Option<PathBuf> {
+/// The folder the logs are in: next to the settings. `None` in tests, which never write one.
+pub fn folder() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
     }
-    Some(dirs::config_dir()?.join(APP_NAME).join("live-log.txt"))
+    Some(dirs::config_dir()?.join(APP_NAME).join("Live logs"))
 }
 
 /// The log, locked. A lock poisoned by a panic elsewhere still holds a usable log.
@@ -109,10 +122,10 @@ pub fn follow_settings(cx: &mut gpui_kit::App) {
         }
         return;
     }
-    let Some(path) = file() else {
+    let Some(dir) = folder() else {
         return;
     };
-    match open(&path) {
+    match open(&dir, Instant::now(), "started") {
         Ok(log) => *lock() = Some(log),
         Err(error) => eprintln!("Couldn't start the Live log ({error})"),
     }
@@ -127,38 +140,75 @@ pub fn follow_settings(cx: &mut gpui_kit::App) {
     }
 }
 
-/// Opens a new log at `path`, keeping the one before as `live-log.old.txt`.
-fn open(path: &std::path::Path) -> std::io::Result<Log> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    if path.exists() {
-        // The run before's log, kept for a report about it; the one before that goes.
-        let _ = std::fs::rename(path, path.with_extension("old.txt"));
-    }
-    let mut file = File::create(path)?;
-    writeln!(
-        file,
-        "{} {} Live log, started {}. Times are UTC.",
+/// Opens a new file in `dir`, named by the time now, for a log that `started` (now, or earlier
+/// when it goes on from a full file), and deletes all but the newest `KEPT`. `how`: "started", or
+/// "continued" from a full file.
+fn open(dir: &Path, started: Instant, how: &str) -> std::io::Result<Log> {
+    std::fs::create_dir_all(dir)?;
+    let now = chrono::Local::now();
+    let name = now.format("%Y-%m-%d %H-%M-%S").to_string();
+    // Two in one second (turned off and on again): the next gets the number after the highest
+    // there, never one freed by a deleted file, so the order stays the order they started in.
+    let highest = std::fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(|entry| entry.ok())
+                .map(|entry| order(&entry.path()))
+                .filter(|(time, _)| *time == name)
+                .map(|(_, number)| number)
+                .max()
+        })
+        .unwrap_or(None);
+    let path = match highest {
+        None => dir.join(format!("{name}.txt")),
+        Some(number) => dir.join(format!("{name} ({}).txt", number + 1)),
+    };
+    let mut file = File::create(&path)?;
+    let header = format!(
+        "{} {} Live log, {how} {}. Times are this PC's.\n\
+         Each line: snapshots received from the plugin, snapshots the editor took in, and each \
+         Live map's frames (laid out: the roads worked out; drawn: painted on screen). \"gap\" is \
+         the longest wait between two, \"took\" the longest one took.\n",
         APP_NAME,
         env!("CARGO_PKG_VERSION"),
-        clock()
-    )?;
-    writeln!(
-        file,
-        "Each line: snapshots received from the plugin, snapshots the editor took in, and each \
-         Live map's frames (laid out: the roads worked out; drawn: painted on screen). \"gap\" is \
-         the longest wait between two, \"took\" the longest one took."
-    )?;
+        now.format("%Y-%m-%d %H:%M:%S"),
+    );
+    file.write_all(header.as_bytes())?;
     file.flush()?;
+    delete_all_but_newest(dir);
     Ok(Log {
         file: Box::new(file),
-        started: Instant::now(),
+        dir: Some(dir.to_path_buf()),
+        written: header.len() as u64,
+        started,
         received: Tally::default(),
         shown: Tally::default(),
         longest_wait: Duration::ZERO,
         maps: Vec::new(),
     })
+}
+
+/// Deletes the logs in `dir` past the newest `KEPT`. Only the log's own files: named by a date
+/// (they start with a digit) and ending in `.txt`, so nothing else put there goes.
+fn delete_all_but_newest(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut logs: Vec<PathBuf> = entries
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| {
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("");
+            name.starts_with(|first: char| first.is_ascii_digit()) && name.ends_with(".txt")
+        })
+        .collect();
+    logs.sort_by_key(|path| order(path));
+    let too_many = logs.len().saturating_sub(KEPT);
+    for old in &logs[..too_many] {
+        let _ = std::fs::remove_file(old);
+    }
 }
 
 /// Whether the log is on (turned on in Settings, and its file could be made).
@@ -295,9 +345,19 @@ impl Log {
     }
 
     /// Writes a line, straight to the disk (the editor may be closed, or crash, at any time).
+    /// Past `FILE_LIMIT`, the log goes on in a new file.
     fn write(&mut self, line: &str) {
         let _ = writeln!(self.file, "{line}");
         let _ = self.file.flush();
+        self.written += line.len() as u64 + 1;
+        if self.written >= FILE_LIMIT
+            && let Some(dir) = self.dir.clone()
+            && let Ok(next) = open(&dir, self.started, "continued")
+        {
+            // The new file, and the counts so far: a line a second goes on as before.
+            self.file = next.file;
+            self.written = next.written;
+        }
     }
 }
 
@@ -318,48 +378,99 @@ fn milliseconds(duration: Duration) -> String {
     format!("{:.1} ms", duration.as_secs_f32() * 1000.0)
 }
 
-/// The time of day in UTC, to the millisecond: `14:02:31.004`. Worked out by hand, since a
-/// clock that knows time zones would be a dependency for one line.
+/// Where a log goes among the others, oldest first: by its time, then by its number when two
+/// started in one second (`20-41-05.txt` before `20-41-05 (2).txt`, which a plain sort of the
+/// names would turn round).
+fn order(path: &Path) -> (String, u32) {
+    let stem = path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("");
+    if let Some((time, rest)) = stem.split_once(" (")
+        && let Some(number) = rest
+            .strip_suffix(')')
+            .and_then(|number| number.parse().ok())
+    {
+        return (time.to_string(), number);
+    }
+    (stem.to_string(), 1)
+}
+
+/// The time of day on this PC, to the millisecond: `14:02:31.004`.
 fn clock() -> String {
-    let since_epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    let of_day = since_epoch.as_secs() % 86_400;
-    format!(
-        "{:02}:{:02}:{:02}.{:03}",
-        of_day / 3600,
-        of_day / 60 % 60,
-        of_day % 60,
-        since_epoch.subsec_millis()
-    )
+    chrono::Local::now().format("%H:%M:%S%.3f").to_string()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// A folder of its own for each test, gone when the test ends.
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir()
+                .join(format!("tse-test-live-logs-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            Folder(dir)
+        }
+
+        /// The files in it, oldest first.
+        fn files(&self) -> Vec<PathBuf> {
+            let mut files: Vec<PathBuf> = std::fs::read_dir(&self.0)
+                .map(|entries| {
+                    entries
+                        .filter_map(|entry| entry.ok().map(|e| e.path()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            files.sort_by_key(|path| order(path));
+            files
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
-    fn a_new_log_keeps_the_run_before_and_no_more() {
-        let root = std::env::temp_dir().join(format!("tse-test-live-log-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let path = root.join("live-log.txt");
-        let old = root.join("live-log.old.txt");
-        let read = |path: &std::path::Path| std::fs::read_to_string(path).unwrap_or_default();
-        // The first run: the folder is made, and there's nothing before it.
-        let mut first = open(&path).expect("opens the first log");
-        first.write("the first run");
-        drop(first);
-        assert!(read(&path).contains("the first run"));
-        assert!(!old.exists());
-        // The second run keeps the first beside it, the third keeps only the second.
-        let mut second = open(&path).expect("opens the second log");
-        second.write("the second run");
-        drop(second);
-        assert!(read(&old).contains("the first run"));
-        drop(open(&path).expect("opens the third log"));
-        assert!(read(&old).contains("the second run"));
-        assert!(!read(&path).contains("run"));
-        let _ = std::fs::remove_dir_all(&root);
+    fn each_run_has_a_file_and_only_the_newest_stay() {
+        let folder = Folder::new("runs");
+        std::fs::create_dir_all(&folder.0).expect("makes the folder");
+        // Something of the player's own in the folder stays, whatever happens to the logs.
+        let own = folder.0.join("notes.txt");
+        std::fs::write(&own, "mine").expect("writes a file");
+        for run in 0..KEPT + 3 {
+            let mut log = open(&folder.0, Instant::now(), "started").expect("opens a log");
+            log.write(&format!("run {run}"));
+        }
+        let files = folder.files();
+        assert!(own.exists());
+        let logs: Vec<String> = files
+            .iter()
+            .filter(|path| **path != own)
+            .map(|path| std::fs::read_to_string(path).expect("reads a log"))
+            .collect();
+        assert_eq!(logs.len(), KEPT);
+        // The oldest three went; the newest are there, in order.
+        assert!(logs[0].contains("run 3"), "{}", logs[0]);
+        assert!(logs[KEPT - 1].contains(&format!("run {}", KEPT + 2)));
+    }
+
+    #[test]
+    fn a_full_file_goes_on_in_a_new_one() {
+        let folder = Folder::new("full");
+        let mut log = open(&folder.0, Instant::now(), "started").expect("opens a log");
+        log.write(&"x".repeat(FILE_LIMIT as usize));
+        log.write("after");
+        let files = folder.files();
+        assert_eq!(files.len(), 2);
+        let next = std::fs::read_to_string(&files[1]).expect("reads the new file");
+        assert!(next.contains("Live log, continued"), "{next}");
+        assert!(next.contains("after"));
     }
 
     #[test]
@@ -381,6 +492,8 @@ mod tests {
     fn a_line_says_each_stage_and_each_map() {
         let mut log = Log {
             file: Box::new(std::io::sink()),
+            dir: None,
+            written: 0,
             started: Instant::now(),
             received: Tally::default(),
             shown: Tally::default(),

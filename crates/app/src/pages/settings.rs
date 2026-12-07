@@ -631,16 +631,11 @@ fn render_live_log(cx: &gpui_kit::App) -> impl IntoElement {
                         .outline()
                         .label(t!(cx, "settings-live-log-open"))
                         .on_click(|_, _, cx| {
-                            let Some(log) = crate::live_log::file() else {
-                                return;
-                            };
-                            // The log itself, picked out in its folder, once there is one; until
-                            // then the folder (made now, so there's one to open).
-                            if log.exists() {
-                                cx.reveal_path(&log);
-                            } else if let Some(dir) = log.parent() {
-                                let _ = std::fs::create_dir_all(dir);
-                                cx.reveal_path(dir);
+                            if let Some(dir) = crate::live_log::folder() {
+                                // Made when the log first starts; make it now so there's a
+                                // folder to open.
+                                let _ = std::fs::create_dir_all(&dir);
+                                cx.reveal_path(&dir);
                             }
                         }),
                 ),
