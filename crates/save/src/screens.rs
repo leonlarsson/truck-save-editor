@@ -12,21 +12,32 @@
 //! experience or skills in the editor never levels up in the game, so its Skills screen stayed
 //! shut (issue #3).
 //!
+//! The online truck dealer works the same way (`truck.eshop`): the game opens it once the career
+//! has bought five trucks (issue #11). Fill the garages can give a career far more trucks than it
+//! bought, and its online dealer stayed shut.
+//!
 //! So when a save is prepared for writing, the screens the career has earned by what it holds
-//! (an own truck, an own trailer, a hired driver, an unlocked agency, experience or a skill) come
-//! off the list, as the game would have taken them off: whatever the editor added, and saves an
-//! earlier edit left that way.
+//! (an own truck, five of them, an own trailer, a hired driver, an unlocked agency, experience or
+//! a skill) come off the list, as the game would have taken them off: whatever the editor added,
+//! and saves an earlier edit left that way.
 
 use sii::{Document, Value};
 
-/// Screens a truck of its own unlocks: Truck Manager, its upgrades and diagnostics, and the
-/// freight market (which needs a truck of one's own).
-const TRUCK_SCREENS: [&str; 4] = [
+/// Screens a truck of its own unlocks: Truck Manager, its upgrades and diagnostics, the freight
+/// market (which needs a truck of one's own), and the online dealer's used trucks (shut in every
+/// career found with no truck, open in every one with a truck).
+const TRUCK_SCREENS: [&str; 5] = [
     "screen.truckman",
     "truck.upgrades",
     "truck.diag",
     "jobs.company",
+    "truck.eshop.used_trucks",
 ];
+
+/// The online truck dealer, and how many trucks open it: the game's five bought. Counted as owned
+/// here, as that's what a save holds (one sold since doesn't shut it again in the game).
+const ONLINE_DEALER_SCREENS: [&str; 1] = ["truck.eshop"];
+const TRUCKS_FOR_ONLINE_DEALER: usize = 5;
 
 /// Screens a trailer of its own unlocks: Trailer Manager and its upgrades.
 const TRAILER_SCREENS: [&str; 2] = ["screen.trailerman", "trailer.upgrades"];
@@ -81,12 +92,15 @@ pub fn unlock_earned_screens(document: &mut Document) -> usize {
     };
     let economy_id = economy.id.clone();
     let player = economy.single("player").and_then(|id| document.unit(id));
-    let owns = |list: &str| player.is_some_and(|player| !player.items(list).is_empty());
+    let count = |list: &str| player.map_or(0, |player| player.items(list).len());
     let mut earned: Vec<&str> = Vec::new();
-    if owns("trucks") {
+    if count("trucks") > 0 {
         earned.extend(TRUCK_SCREENS);
     }
-    if owns("trailers") {
+    if count("trucks") >= TRUCKS_FOR_ONLINE_DEALER {
+        earned.extend(ONLINE_DEALER_SCREENS);
+    }
+    if count("trailers") > 0 {
         earned.extend(TRAILER_SCREENS);
     }
     // The player's own unit is the list's first entry: a hired driver is any after it.
@@ -207,6 +221,43 @@ mod tests {
             locked_screens(&document),
             ["screen.bus.skills", "screen.bank"]
         );
+    }
+
+    /// A career with `trucks` trucks of its own and both online dealer screens shut.
+    fn with_trucks(trucks: usize) -> String {
+        let list: String = (0..trucks)
+            .map(|index| format!(" trucks[{index}]: truck.{index}\r\n"))
+            .collect();
+        format!(
+            "SiiNunit\r\n{{\r\neconomy : e {{\r\n player: p\r\n screen_access_list: 3\r\n screen_access_list[0]: \"truck.eshop\"\r\n screen_access_list[1]: \"truck.eshop.used_trucks\"\r\n screen_access_list[2]: \"screen.bank\"\r\n}}\r\n\r\nplayer : p {{\r\n trucks: {trucks}\r\n{list}}}\r\n\r\n}}\r\n"
+        )
+    }
+
+    #[test]
+    fn five_trucks_open_the_online_dealer() {
+        // None: both shut.
+        let mut document = sii::parse_text(&with_trucks(0)).expect("parses");
+        assert_eq!(unlock_earned_screens(&mut document), 0);
+        // One to four: used trucks open, the dealer itself still shut.
+        for trucks in [1, 4] {
+            let mut document = sii::parse_text(&with_trucks(trucks)).expect("parses");
+            assert_eq!(unlock_earned_screens(&mut document), 1, "{trucks} trucks");
+            assert_eq!(
+                locked_screens(&document),
+                ["truck.eshop", "screen.bank"],
+                "{trucks} trucks"
+            );
+        }
+        // Five or more: both open, nothing else.
+        for trucks in [5, 40] {
+            let mut document = sii::parse_text(&with_trucks(trucks)).expect("parses");
+            assert_eq!(unlock_earned_screens(&mut document), 2, "{trucks} trucks");
+            assert_eq!(
+                locked_screens(&document),
+                ["screen.bank"],
+                "{trucks} trucks"
+            );
+        }
     }
 
     #[test]
