@@ -9,7 +9,6 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _,
-    alert::Alert,
     button::{Button, ButtonGroup, ButtonVariants as _},
     h_flex,
     list::ListItem,
@@ -35,7 +34,7 @@ use crate::format::thousands;
 use crate::i18n::t;
 use crate::labels;
 use crate::ui::Tip as _;
-use crate::ui::{EmptyState, FilterBar, FilterChanged};
+use crate::ui::{EmptyState, FilterBar, FilterChanged, Notice, NoticeTone};
 
 /// How many of the game's own saves show before "Show more".
 const GAME_SAVES_SHOWN: usize = 3;
@@ -620,85 +619,70 @@ impl OpenSavePage {
     fn render_update(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let (version, url) = crate::updates::reminder(cx)?;
         Some(
-            v_flex()
-                .gap_3()
-                .child(
-                    Alert::info(
-                        "update",
-                        t!(
-                            cx,
-                            "update-dialog-body",
-                            current = crate::updates::CURRENT_VERSION
-                        ),
-                    )
-                    .title(t!(cx, "updates-banner", version = version.clone()))
-                    .text_color(cx.theme().foreground)
-                    // The frame's own colour (info), as the crash notice's icon is its frame's.
-                    .icon(Icon::new(IconName::ArrowDown).text_color(cx.theme().info)),
-                )
-                .child(
-                    h_flex()
-                        .px_3()
-                        .gap_2()
-                        .child(
-                            crate::ui::button("start-update")
-                                .small()
-                                .primary()
-                                .icon(Icon::new(IconName::ArrowDown))
-                                .label(t!(cx, "updates-download"))
-                                .on_click(move |_, _, cx| cx.open_url(&url)),
-                        )
-                        .child(
-                            crate::ui::button("start-update-skip")
-                                .small()
-                                .ghost()
-                                .label(t!(cx, "update-skip"))
-                                .on_click(move |_, _, cx| crate::updates::skip(&version, cx)),
-                        ),
+            Notice::new(
+                "update",
+                NoticeTone::Info,
+                IconName::ArrowDown,
+                t!(cx, "updates-banner", version = version.clone()),
+                t!(
+                    cx,
+                    "update-dialog-body",
+                    current = crate::updates::CURRENT_VERSION
                 ),
+            )
+            .action(
+                crate::ui::button("start-update")
+                    .small()
+                    .primary()
+                    .icon(Icon::new(IconName::ArrowDown))
+                    .label(t!(cx, "updates-download"))
+                    .on_click(move |_, _, cx| cx.open_url(&url)),
+            )
+            .action(
+                crate::ui::button("start-update-skip")
+                    .small()
+                    .ghost()
+                    .label(t!(cx, "update-skip"))
+                    .on_click(move |_, _, cx| crate::updates::skip(&version, cx)),
+            ),
         )
     }
 
+    /// The editor crashed last time: said so, with Report this problem and Dismiss.
     fn render_crash(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let report = self.crash.clone()?;
         Some(
-            v_flex()
-                .gap_3()
-                .child(
-                    Alert::warning("crashed", t!(cx, "crash-body"))
-                        .title(t!(cx, "crash-title"))
-                        .text_color(cx.theme().foreground)
-                        .icon(Icon::new(IconName::TriangleAlert).text_color(cx.theme().warning)),
-                )
-                .child(
-                    h_flex()
-                        .px_3()
-                        .gap_2()
-                        .child(
-                            crate::ui::button("crash-report")
-                                .small()
-                                .primary()
-                                .icon(Icon::new(IconName::ExternalLink))
-                                .label(t!(cx, "report-this"))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    crate::report::open_crash(cx, &report);
-                                    crate::crash::forget();
-                                    this.crash = None;
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            crate::ui::button("crash-dismiss")
-                                .small()
-                                .ghost()
-                                .label(t!(cx, "crash-dismiss"))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    crate::crash::forget();
-                                    this.crash = None;
-                                    cx.notify();
-                                })),
-                        ),
-                ),
+            Notice::new(
+                "crashed",
+                NoticeTone::Warning,
+                IconName::TriangleAlert,
+                t!(cx, "crash-title"),
+                t!(cx, "crash-body"),
+            )
+            .action(
+                crate::ui::button("crash-report")
+                    .small()
+                    .primary()
+                    .icon(Icon::new(IconName::ExternalLink))
+                    .label(t!(cx, "report-this"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        crate::report::open_crash(cx, &report);
+                        crate::crash::forget();
+                        this.crash = None;
+                        cx.notify();
+                    })),
+            )
+            .action(
+                crate::ui::button("crash-dismiss")
+                    .small()
+                    .ghost()
+                    .label(t!(cx, "crash-dismiss"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        crate::crash::forget();
+                        this.crash = None;
+                        cx.notify();
+                    })),
+            ),
         )
     }
 

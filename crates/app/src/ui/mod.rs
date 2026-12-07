@@ -14,6 +14,7 @@ mod game_icon;
 mod level_picker;
 mod map_card;
 mod meter;
+mod notice;
 mod page;
 mod path_text;
 mod picks;
@@ -36,6 +37,7 @@ pub use game_icon::GameIconView;
 pub use level_picker::LevelPicker;
 pub use map_card::MapCard;
 pub use meter::Meter;
+pub use notice::{Notice, NoticeTone};
 pub use page::{PageHeader, page_body};
 pub use path_text::path_text;
 pub use picks::{
