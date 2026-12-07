@@ -44,6 +44,11 @@ pub struct Settings {
     /// chosen, the file holds the whole list (`live_hidden_chosen` says so, as an empty list
     /// writes no lines).
     pub live_hidden: Vec<String>,
+    /// The same two for Live's map window (`pages::live_map_window`), chosen in its own
+    /// settings menu: it can show less than Live (only the map, or the speed over it, for a
+    /// stream). It starts with no panels (`MAP_WINDOW_HIDDEN_AT_FIRST`).
+    pub map_window_north_up: bool,
+    pub map_window_hidden: Vec<String>,
     /// The game of the save opened last: the start screen opens on it. `None` until a save has
     /// been opened (then the start screen opens on the game saved in most recently).
     pub last_game: Option<save::Game>,
@@ -91,6 +96,11 @@ impl Default for Settings {
                 .iter()
                 .map(|part| part.to_string())
                 .collect(),
+            map_window_north_up: true,
+            map_window_hidden: MAP_WINDOW_HIDDEN_AT_FIRST
+                .iter()
+                .map(|part| part.to_string())
+                .collect(),
             last_game: None,
             wrapped_accent: String::new(),
             wrapped_hidden: Vec::new(),
@@ -109,6 +119,10 @@ impl Default for Settings {
 /// What Live hides until the player chooses otherwise: the vehicle's wear, and where the save
 /// left the vehicle (by their names in `pages::live::Part`).
 const LIVE_HIDDEN_AT_FIRST: [&str; 2] = ["truck", "saved_truck"];
+/// The map window starts as the map alone: every panel hidden, and on the map what Live starts
+/// without.
+const MAP_WINDOW_HIDDEN_AT_FIRST: [&str; 6] =
+    ["speed", "drive", "truck", "session", "job", "saved_truck"];
 
 impl Global for Settings {}
 
@@ -121,6 +135,7 @@ impl Settings {
         let mut own_shapes: Vec<(u32, String, String)> = Vec::new();
         // Whether the file has the player's own list of what Live hides yet.
         let mut has_live_hidden = false;
+        let mut has_map_window_hidden = false;
         for line in text.lines() {
             let Some((name, value)) = line.split_once('=') else {
                 continue;
@@ -220,6 +235,18 @@ impl Settings {
                     }
                 }
                 "live_hide" if !value.is_empty() => settings.live_hidden.push(value.to_string()),
+                "map_window_north_up" => settings.map_window_north_up = value != "false",
+                // As Live's: the player's own list replaces the one the window starts with.
+                "map_window_hidden_chosen" | "map_window_hide" if !has_map_window_hidden => {
+                    has_map_window_hidden = true;
+                    settings.map_window_hidden.clear();
+                    if name.trim() == "map_window_hide" && !value.is_empty() {
+                        settings.map_window_hidden.push(value.to_string());
+                    }
+                }
+                "map_window_hide" if !value.is_empty() => {
+                    settings.map_window_hidden.push(value.to_string())
+                }
                 "last_game" => {
                     settings.last_game = match value {
                         "ets2" => Some(save::Game::Ets2),
@@ -327,6 +354,11 @@ impl Settings {
             .iter()
             .map(|part| format!("live_hide = {part}\n"))
             .collect();
+        let map_window_hidden: String = self
+            .map_window_hidden
+            .iter()
+            .map(|part| format!("map_window_hide = {part}\n"))
+            .collect();
         let own_themes: String = self
             .own_themes
             .iter()
@@ -362,7 +394,7 @@ impl Settings {
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}text_copy_dir = {}\nbackups_dir = {}\n",
+            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}map_window_north_up = {}\nmap_window_hidden_chosen = true\n{map_window_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}text_copy_dir = {}\nbackups_dir = {}\n",
             self.language.code(),
             if self.follow_system {
                 "system"
@@ -373,6 +405,7 @@ impl Settings {
             self.map_roads_as_dots,
             self.map_hides_undrivable,
             self.live_north_up,
+            self.map_window_north_up,
             match self.last_game {
                 Some(save::Game::Ets2) => "ets2",
                 Some(save::Game::Ats) => "ats",
@@ -493,6 +526,8 @@ mod tests {
             map_hides_undrivable: false,
             live_north_up: false,
             live_hidden: vec!["speed".to_string(), "trail".to_string()],
+            map_window_north_up: false,
+            map_window_hidden: vec!["names".to_string()],
             last_game: Some(save::Game::Ats),
             wrapped_accent: "mint".to_string(),
             wrapped_hidden: vec!["fines".to_string(), "business".to_string()],
@@ -528,6 +563,9 @@ mod tests {
         // until the player has chosen; an empty choice stays empty.
         assert!(odd.live_north_up);
         assert_eq!(odd.live_hidden, ["truck", "saved_truck"]);
+        // The map window: north up, and only the map until the player has chosen.
+        assert!(odd.map_window_north_up);
+        assert_eq!(odd.map_window_hidden, MAP_WINDOW_HIDDEN_AT_FIRST);
         let nothing_hidden = Settings {
             live_hidden: Vec::new(),
             ..Settings::default()

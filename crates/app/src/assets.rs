@@ -40,7 +40,8 @@ gpui_kit::assets::icon_assets!(
         Building2,
         Bus,
         Radio,
-        Navigation
+        Navigation,
+        PictureInPicture2
     ]
 );
 

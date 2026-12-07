@@ -568,6 +568,13 @@ pub struct MapView {
     /// Only the map, edge to edge, without its legend and frame: for Live, which lays its own
     /// cards and buttons over it (`zoom_in`, `zoom_out`, `fit`).
     is_bare: bool,
+    /// Whether a click on a city, garage, truck or marker opens its panel, and hovering one says
+    /// what it is. Off in Live's map window: no panels there, and nothing under the pointer
+    /// shows up in what a stream captures.
+    opens_panels: bool,
+    /// What the Live log calls this map, for Live's maps (`None`: not in the log, see
+    /// `live_log`).
+    log_name: Option<&'static str>,
     /// The city the running game's job goes to, by token: flagged on the map.
     destination: Option<String>,
     /// While following, whether north stays up instead of the map turning as the running game's
@@ -608,6 +615,8 @@ impl MapView {
             follows_live: false,
             needs_live_zoom: false,
             is_bare: false,
+            opens_panels: true,
+            log_name: None,
             destination: None,
             keeps_north_up: true,
             turned: None,
@@ -1011,12 +1020,29 @@ impl MapView {
         self
     }
 
+    /// Puts the map's frames in the Live log under `name` (see `live_log`).
+    pub fn logged_as(mut self, name: &'static str) -> Self {
+        self.log_name = Some(name);
+        self
+    }
+
+    /// Clicks and hovering do nothing but move the map (see `opens_panels`).
+    pub fn without_panels(mut self) -> Self {
+        self.opens_panels = false;
+        self
+    }
+
     /// Flags the city the running game's job goes to (`None`: no flag).
     pub fn set_destination(&mut self, city: Option<String>, cx: &mut Context<Self>) {
         if self.destination != city {
             self.destination = city;
             cx.notify();
         }
+    }
+
+    /// The city flagged as the job's destination, by token.
+    pub fn destination(&self) -> Option<String> {
+        self.destination.clone()
     }
 
     /// One step closer, or farther out, around the middle (the legend's + and −).
@@ -1038,11 +1064,6 @@ impl MapView {
             }
             cx.notify();
         }
-    }
-
-    /// Whether north stays up while the map follows the running game's vehicle.
-    pub fn keeps_north_up(&self) -> bool {
-        self.keeps_north_up
     }
 
     /// Shows or hides one of the things the map shows (Live's settings).
@@ -1131,6 +1152,9 @@ impl MapView {
 
     /// What's under the pointer, the topmost first.
     fn target_at(&self, at: Point<Pixels>) -> Option<Target> {
+        if !self.opens_panels {
+            return None;
+        }
         self.targets
             .iter()
             .find(|(bounds, _)| bounds.contains(&at))
@@ -1615,6 +1639,11 @@ fn draw_tile(
 
 impl Render for MapView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Logged when laying out ends (see `live_log`).
+        let _logged = self.log_name.map(|name| LaidOutFrame {
+            name,
+            started: std::time::Instant::now(),
+        });
         // The running game's truck: where it is (in the game's metres) and where it points.
         // Only when it's this save's game that runs: the other game's positions are on another
         // map.
@@ -2079,6 +2108,7 @@ impl Render for MapView {
         let garage_colors = (theme.foreground, theme.background, theme.primary);
         let area = self.area.clone();
         let entity = cx.entity().downgrade();
+        let log_name = self.log_name;
         let map = canvas(
             move |bounds, _, cx| {
                 // The area's size decides which tiles show: a new size, a new look.
@@ -2088,6 +2118,12 @@ impl Render for MapView {
                 }
             },
             move |bounds, _, window, _| {
+                // Logged when painting ends, however it ends (see `live_log`).
+                let _logged = log_name.map(|name| DrawnFrame {
+                    name,
+                    started: std::time::Instant::now(),
+                    is_window_active: window.is_window_active(),
+                });
                 // Close in, or turned, the roads as lines: not driven first, the driven on top.
                 for (colour, runs) in &road_lines {
                     paint_lines(window, runs, px(line_width), *colour);
@@ -2450,6 +2486,32 @@ impl Render for MapView {
                             .child(message)
                     })),
             )
+    }
+}
+
+/// A Live map's frame being painted, put in the Live log when painting ends (see `live_log`).
+struct DrawnFrame {
+    name: &'static str,
+    started: std::time::Instant,
+    is_window_active: bool,
+}
+
+impl Drop for DrawnFrame {
+    fn drop(&mut self) {
+        crate::live_log::drawn(self.name, self.started.elapsed(), self.is_window_active);
+    }
+}
+
+/// A Live map's frame being laid out (what to draw worked out), put in the Live log when that
+/// ends (see `live_log`).
+struct LaidOutFrame {
+    name: &'static str,
+    started: std::time::Instant,
+}
+
+impl Drop for LaidOutFrame {
+    fn drop(&mut self) {
+        crate::live_log::laid_out(self.name, self.started.elapsed());
     }
 }
 

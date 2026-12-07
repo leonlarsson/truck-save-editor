@@ -778,6 +778,11 @@ impl Workspace {
                 }
                 cx.notify();
             }
+            PaletteCommand::LiveMapWindow => {
+                if let Some(opened) = &self.opened {
+                    opened.live.update(cx, |page, cx| page.open_map_window(cx));
+                }
+            }
             PaletteCommand::ReportProblem => crate::report::open(cx, None),
         }
     }

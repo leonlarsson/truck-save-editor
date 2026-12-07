@@ -14,6 +14,7 @@ pub mod hire;
 pub mod jobs;
 pub mod licences;
 pub mod live;
+pub mod live_map_window;
 pub mod map_view;
 pub mod new_job;
 pub mod open_save;

@@ -19,7 +19,9 @@ live = { path = "../live" }
 hashfs = { path = "../hashfs" }
 # A career as a story of slides, drawn to pictures (pages/wrapped.rs).
 wrapped = { path = "../wrapped" }
-gpui-kit.workspace = true
+# `profiler`: GPUI's record of the work done on the main thread, for its hang monitor (the Live
+# log's hangs, see `live_log.rs`).
+gpui-kit = { workspace = true, features = ["profiler"] }
 dirs = "7.0.0"
 fluent-bundle = "0.16.0"
 unic-langid = "0.9.6"

@@ -15,6 +15,7 @@ mod game_icons;
 mod i18n;
 mod labels;
 mod live;
+mod live_log;
 mod pages;
 mod palette;
 mod quick_start;
@@ -137,9 +138,22 @@ fn main() {
             let opened = gpui_kit::open_window(options, cx, |window, cx| {
                 cx.new(|cx| Workspace::new(window, cx))
             });
-            if let Err(error) = opened {
-                eprintln!("{APP_NAME} could not open its window: {error}");
-                cx.quit();
+            match opened {
+                // Closing the editor's window closes the editor, also while Live's map window
+                // is still open (it would otherwise keep the app running on its own).
+                Ok((handle, _)) => {
+                    let main_window = handle.window_id();
+                    cx.on_window_closed(move |cx, closed| {
+                        if closed == main_window {
+                            cx.quit();
+                        }
+                    })
+                    .detach();
+                }
+                Err(error) => {
+                    eprintln!("{APP_NAME} could not open its window: {error}");
+                    cx.quit();
+                }
             }
         });
 }

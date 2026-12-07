@@ -926,3 +926,27 @@ New, and true with the game closed too: a save that changed on disk since it was
 2. A second change without saving in the game: Save was off, with the reason.
 3. After the game saved over the slot, the editor refused the old changes ("changed since you opened it"). The game had rewritten `preview.tga` with that save.
 4. Opened again, changed and saved; loading it in the game showed the new change.
+
+## 2026-12-07: Live's map in a window of its own
+
+Live's map can open in a second window (`pages/live_map_window.rs`): its button beside Follow player, or the palette. It's the first window besides the editor's own.
+
+- **It's the same map, with settings of its own.** A second `MapView` on the open save, following the truck. North up, what the map shows and which of Live's panels sit over it are its own (`map_window_*` in the settings file), chosen in the same menu as Live's: a stream may want only the speed over the map while Live shows everything. It starts as the map alone. The panels are Live's, drawn by the Live page (`LivePage::render_panels`), so they look and behave the same.
+- **Its controls show only while it's in use** (the active window, or the pointer over it). Issue #13 asked for the map as an OBS source: a window capture while you drive should show only what was chosen.
+- **Clicks don't open panels there.** No room for them, and nothing should light up under the pointer in a capture. Dragging and the wheel still move and zoom.
+- **It closes with the save** (Live's page goes, and takes the window with it). Closing the editor's own window quits the editor even while it's open: GPUI would otherwise keep the app running on the map window alone.
+
+**Considered:**
+- NDI output (what #13 first asked for), and a local web page for a browser source. Both need the map drawn without a window, since GPUI can't read back what it drew: a second renderer. The reporter said a window works for OBS.
+- Hiding the controls behind a setting: one more setting. Showing them only while the window is in use does the same without one.
+
+## 2026-12-07: GPUI's profiler is on, for the Live log's hangs
+
+The app builds GPUI Kit with its `profiler` feature. It records the work done on the main thread (task polls with where they were spawned, input, each window's draw and each view's part in it, handing frames to the system), and `App::start_hang_monitor` reports any piece of it that held the thread too long. The Live log (`TSE_LIVE_LOG`, `live_log.rs`) starts the monitor and writes each hang of 150 ms or more, with what did it. Without the log, nothing reads the record.
+
+**Why:** issue #13's map "only updating a couple of times a minute". The owner's logs showed the editor's main thread stalling for up to a second while it sat behind the game, with the plugin sending on time. The code that runs there is quick, so only a record of everything on the thread can say what held it. A test on Windows with a stand-in for the game (`crates/live/examples/fake_game.rs`) and media keys pressed showed no stall: the game has to be running.
+
+**Considered:**
+- Timing our own code only: done first (the per-second lines), and it showed the stalls are elsewhere.
+- Sampling the main thread's stack from another thread: needs `unsafe` and platform calls, which the app doesn't allow.
+- A separate diagnostic build with the feature: players who see the problem would need a special build. The record's cost is small next to drawing a frame; if that turns out otherwise, it moves behind a build option.

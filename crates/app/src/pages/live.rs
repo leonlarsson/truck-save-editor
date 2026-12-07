@@ -33,6 +33,7 @@ use crate::game_data;
 use crate::i18n::t;
 use crate::labels;
 use crate::live::PluginState;
+use crate::pages::live_map_window::MapWindow;
 use crate::pages::map_view::{Layer, MapView};
 use crate::session::Session;
 use crate::ui::{Divided, MapCard, Meter, Section, Tip as _, page_body};
@@ -154,33 +155,140 @@ impl Part {
         }
     }
 
-    /// Whether Live shows it (everything does, until hidden in its settings).
-    fn is_shown(self, cx: &App) -> bool {
-        !crate::settings::get(cx)
-            .live_hidden
-            .iter()
-            .any(|name| name == self.name())
+    /// Whether Live, or its map window, shows it (everything does on Live, until hidden in its
+    /// settings; the window starts with the map alone).
+    fn is_shown(self, view: LiveView, cx: &App) -> bool {
+        !view
+            .hidden(&crate::settings::get(cx))
+            .contains(&self.name())
     }
 }
 
-/// Shows or hides one of Live's parts, and keeps that in the settings.
-fn set_shown(part: Part, shown: bool, map_view: &Entity<MapView>, cx: &mut App) {
-    crate::settings::update(cx, |settings| {
-        settings.live_hidden.retain(|name| name != part.name());
-        if !shown {
-            settings.live_hidden.push(part.name().to_string());
-        }
-    });
-    if let Some(layer) = part.layer() {
-        map_view.update(cx, |map, cx| map.set_layer(layer, shown, cx));
+/// Where Live is shown: on its page, or in its map window. Each has its own settings (what it
+/// shows, north up), chosen in the same menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LiveView {
+    Page,
+    Window,
+}
+
+impl LiveView {
+    /// What it hides, by name.
+    fn hidden(self, settings: &crate::settings::Settings) -> Vec<&str> {
+        let hidden = match self {
+            LiveView::Page => &settings.live_hidden,
+            LiveView::Window => &settings.map_window_hidden,
+        };
+        hidden.iter().map(String::as_str).collect()
     }
-    // The panels are the page's: drawn again.
-    cx.refresh_windows();
+
+    fn keeps_north_up(self, cx: &App) -> bool {
+        let settings = crate::settings::get(cx);
+        match self {
+            LiveView::Page => settings.live_north_up,
+            LiveView::Window => settings.map_window_north_up,
+        }
+    }
+
+    /// North always up, or the map turning as you drive; kept in the settings (the maps pick it
+    /// up from there, see `apply_settings`).
+    fn set_north_up(self, north_up: bool, cx: &mut App) {
+        crate::settings::update(cx, |settings| match self {
+            LiveView::Page => settings.live_north_up = north_up,
+            LiveView::Window => settings.map_window_north_up = north_up,
+        });
+    }
+
+    /// Shows or hides one of its parts, and keeps that in the settings. The maps pick it up from
+    /// there (see `apply_settings`); the panels are drawn again.
+    fn set_shown(self, part: Part, shown: bool, cx: &mut App) {
+        crate::settings::update(cx, |settings| {
+            let hidden = match self {
+                LiveView::Page => &mut settings.live_hidden,
+                LiveView::Window => &mut settings.map_window_hidden,
+            };
+            hidden.retain(|name| name != part.name());
+            if !shown {
+                hidden.push(part.name().to_string());
+            }
+        });
+        cx.refresh_windows();
+    }
+}
+
+/// Puts Live's settings, or its map window's, on a map: north up or turning as you drive, and
+/// what it shows. Each map puts them on again whenever the settings change.
+pub fn apply_settings(map: &mut MapView, view: LiveView, cx: &mut Context<MapView>) {
+    map.set_keeps_north_up(view.keeps_north_up(cx), cx);
+    for part in Part::MAP {
+        if let Some(layer) = part.layer() {
+            map.set_layer(layer, part.is_shown(view, cx), cx);
+        }
+    }
+}
+
+/// The map's zoom buttons (in, out, the whole map) and Follow player, on Live and in its map
+/// window.
+pub fn map_controls(
+    map_view: &Entity<MapView>,
+    has_position: bool,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let follows = map_view.read(cx).follows_live();
+    let map_for_zoom = map_view.clone();
+    let map_for_follow = map_view.clone();
+    h_flex()
+        .gap_3()
+        .items_center()
+        .child(
+            ButtonGroup::new("live-zoom")
+                .outline()
+                .small()
+                .child(
+                    crate::ui::button("zoom-in")
+                        .label("+")
+                        .tip(t!(cx, "map-view-zoom-in"))
+                        .accessibility_label(t!(cx, "map-view-zoom-in")),
+                )
+                .child(
+                    crate::ui::button("zoom-out")
+                        .label("−")
+                        .tip(t!(cx, "map-view-zoom-out"))
+                        .accessibility_label(t!(cx, "map-view-zoom-out")),
+                )
+                .child(crate::ui::button("zoom-fit").label(t!(cx, "map-view-fit")))
+                .on_click(move |clicked: &Vec<usize>, _, cx| {
+                    let clicked = clicked.first().copied();
+                    map_for_zoom.update(cx, |map, cx| match clicked {
+                        Some(0) => map.zoom_in(cx),
+                        Some(1) => map.zoom_out(cx),
+                        Some(2) => {
+                            // The whole map: no longer about the truck.
+                            map.follow_live(false, cx);
+                            map.fit(cx);
+                        }
+                        _ => {}
+                    });
+                }),
+        )
+        // Dragging the map lets go of the truck, and unticks this.
+        .child(
+            Checkbox::new("follow-truck")
+                .label(t!(cx, "live-follow"))
+                .checked(follows)
+                .disabled(!has_position)
+                .on_change(move |checked: &bool, _, cx| {
+                    let follows = *checked;
+                    map_for_follow.update(cx, |map, cx| map.follow_live(follows, cx));
+                }),
+        )
 }
 
 pub struct LivePage {
     session: Entity<Session>,
     map_view: Entity<MapView>,
+    /// The map in a window of its own, once opened (it may have been closed since).
+    map_window: Option<MapWindow>,
     /// The coach service being driven, from the profile's newest save. The game's telemetry
     /// only knows cargo jobs, but the game saves when a service starts and at every stop, so the
     /// newest save knows the service. Read again whenever the game writes a newer save (only
@@ -216,15 +324,12 @@ struct PluginInfo {
 impl LivePage {
     pub fn new(session: Entity<Session>, cx: &mut Context<Self>) -> Self {
         let map_view = cx.new(|cx| {
-            let mut map = MapView::new(session.clone(), cx).bare();
+            let mut map = MapView::new(session.clone(), cx)
+                .bare()
+                .logged_as("Live page");
             map.follow_live(true, cx);
-            map.set_keeps_north_up(crate::settings::get(cx).live_north_up, cx);
             // What the player hid on the map last time stays hidden.
-            for part in Part::MAP {
-                if let Some(layer) = part.layer() {
-                    map.set_layer(layer, part.is_shown(cx), cx);
-                }
-            }
+            apply_settings(&mut map, LiveView::Page, cx);
             map
         });
         let _subscriptions = vec![
@@ -235,12 +340,25 @@ impl LivePage {
             }),
             // Its Follow player box says whether the map still follows (dragging lets go).
             cx.observe(&map_view, |_, _, cx| cx.notify()),
+            // Its settings changed (in its menu): the map shows them.
+            cx.observe_global::<crate::settings::Settings>(|this, cx| {
+                this.map_view
+                    .update(cx, |map, cx| apply_settings(map, LiveView::Page, cx));
+            }),
         ];
         // Tests have no game writing saves to watch for.
         let _watching_saves = (!cfg!(test)).then(|| Self::watch_saves(cx));
+        // The save closes (or another opens): its map window closes with it.
+        cx.on_release(|page: &mut Self, cx| {
+            if let Some(map_window) = page.map_window.take() {
+                map_window.close(cx);
+            }
+        })
+        .detach();
         let mut page = Self {
             session,
             map_view,
+            map_window: None,
             coach: None,
             _watching_saves,
             plugin_problem: None,
@@ -268,8 +386,30 @@ impl LivePage {
             .and_then(|coach| save::CurrentCoachService::stop_city(&coach.to_stop))
             .map(str::to_string);
         let city = cargo_city.or(coach_city);
+        if let Some(map_window) = &self.map_window {
+            map_window.set_destination(city.clone(), cx);
+        }
         self.map_view
             .update(cx, |map, cx| map.set_destination(city, cx));
+    }
+
+    /// Opens the map in a window of its own, or brings it to the front when it's open already.
+    pub fn open_map_window(&mut self, cx: &mut Context<Self>) {
+        if let Some(map_window) = &self.map_window
+            && map_window.is_open(cx)
+        {
+            map_window.activate(cx);
+            return;
+        }
+        let destination = self.map_view.read(cx).destination();
+        let session = self.session.clone();
+        let page = cx.entity().downgrade();
+        // Opened once this update is over: the window draws Live's panels as it opens, and this
+        // page can't be borrowed for that while it's busy here.
+        cx.defer(move |cx| {
+            let map_window = MapWindow::open(session, page.clone(), destination, cx);
+            let _ = page.update(cx, |page, _| page.map_window = map_window);
+        });
     }
 
     /// Keeps `coach` current: while the game is heard without a cargo job, looks for a newer
@@ -394,12 +534,8 @@ impl LivePage {
     /// The page's own settings, behind a button beside the Plugin menu: whether the map keeps
     /// north up, and what the page shows.
     fn render_settings_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let label = t!(cx, "live-settings");
-        let map_view = self.map_view.clone();
         let page = cx.entity().downgrade();
-        let page_for_panel = page.clone();
-        Popover::new("live-settings-menu")
-            .anchor(gpui_kit::Anchor::TopRight)
+        settings_menu(LiveView::Page, cx)
             .open(self.is_settings_open)
             .on_open_change(move |is_open: &bool, _, cx| {
                 let is_open = *is_open;
@@ -408,22 +544,67 @@ impl LivePage {
                     cx.notify();
                 });
             })
-            .trigger(
-                crate::ui::button("live-settings")
-                    .small()
-                    .outline()
-                    .icon(Icon::new(IconName::Settings))
-                    .tip(label.clone())
-                    .accessibility_label(label),
-            )
-            .content(move |_, _, cx| settings_panel(page_for_panel.clone(), map_view.clone(), cx))
     }
 
-    /// North always up, or the map turning as you drive; kept in the settings.
-    pub fn set_north_up(&mut self, north_up: bool, cx: &mut Context<Self>) {
-        crate::settings::update(cx, |settings| settings.live_north_up = north_up);
-        self.map_view
-            .update(cx, |map, cx| map.set_keeps_north_up(north_up, cx));
+    /// The panels over the map, laid out as on Live, each where `view` shows it: the drive at
+    /// the top left, `controls` and this session at the top right, the truck and the job along
+    /// the foot. Also drawn in the map window, which shows the ones its own settings choose.
+    pub fn render_panels(
+        &mut self,
+        view: LiveView,
+        snapshot: &Snapshot,
+        controls: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        // The cards' distance from the map's edges.
+        let edge = px(16.);
+        let is_shown = |part: Part, cx: &App| part.is_shown(view, cx);
+        vec![
+            // Top, leading: the drive.
+            h_flex()
+                .absolute()
+                .top(edge)
+                .left(edge)
+                .gap_3()
+                .items_start()
+                .when(is_shown(Part::Speed, cx), |this| {
+                    this.child(self.render_speed(snapshot, cx))
+                })
+                .when(is_shown(Part::Drive, cx), |this| {
+                    this.child(self.render_fuel(snapshot, cx))
+                })
+                .into_any_element(),
+            // Top, trailing: the buttons, and this session under them.
+            v_flex()
+                .absolute()
+                .top(edge)
+                .right(edge)
+                .gap_3()
+                .items_end()
+                .children(controls)
+                .when(is_shown(Part::Session, cx), |this| {
+                    this.child(self.render_session(snapshot, cx))
+                })
+                .into_any_element(),
+            // The foot: the truck, and the job across the width under it.
+            v_flex()
+                .absolute()
+                .left(edge)
+                .right(edge)
+                .bottom(edge)
+                .gap_3()
+                .items_start()
+                .when(is_shown(Part::Truck, cx), |this| {
+                    this.child(self.render_truck(snapshot, cx))
+                })
+                .when(is_shown(Part::Job, cx), |this| {
+                    this.children(
+                        self.render_job(snapshot, cx)
+                            .map(|job| div().w_full().child(job)),
+                    )
+                })
+                .into_any_element(),
+        ]
     }
 
     /// Zooms the map in or out a step (development scripts).
@@ -1132,7 +1313,6 @@ impl LivePage {
         snapshot: &Snapshot,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let follows = self.map_view.read(cx).follows_live();
         MapCard::new().px_3().py_2().child(
             h_flex()
                 .gap_3()
@@ -1143,48 +1323,15 @@ impl LivePage {
                         .is_paused
                         .then(|| Tag::secondary().small().child(t!(cx, "live-state-paused"))),
                 )
+                .child(map_controls(&self.map_view, snapshot.has_position, cx))
                 .child(
-                    ButtonGroup::new("live-zoom")
-                        .outline()
+                    crate::ui::button("open-map-window")
                         .small()
-                        .child(
-                            crate::ui::button("zoom-in")
-                                .label("+")
-                                .tip(t!(cx, "map-view-zoom-in"))
-                                .accessibility_label(t!(cx, "map-view-zoom-in")),
-                        )
-                        .child(
-                            crate::ui::button("zoom-out")
-                                .label("−")
-                                .tip(t!(cx, "map-view-zoom-out"))
-                                .accessibility_label(t!(cx, "map-view-zoom-out")),
-                        )
-                        .child(crate::ui::button("zoom-fit").label(t!(cx, "map-view-fit")))
-                        .on_click(cx.listener(|this, clicked: &Vec<usize>, _, cx| {
-                            let clicked = clicked.first().copied();
-                            this.map_view.update(cx, |map, cx| match clicked {
-                                Some(0) => map.zoom_in(cx),
-                                Some(1) => map.zoom_out(cx),
-                                Some(2) => {
-                                    // The whole map: no longer about the truck.
-                                    map.follow_live(false, cx);
-                                    map.fit(cx);
-                                }
-                                _ => {}
-                            });
-                        })),
-                )
-                // Dragging the map lets go of the truck, and unticks this.
-                .child(
-                    Checkbox::new("follow-truck")
-                        .label(t!(cx, "live-follow"))
-                        .checked(follows)
-                        .disabled(!snapshot.has_position)
-                        .on_change(cx.listener(|this, checked: &bool, _, cx| {
-                            let follows = *checked;
-                            this.map_view
-                                .update(cx, |map, cx| map.follow_live(follows, cx));
-                        })),
+                        .outline()
+                        .icon(Icon::new(IconName::PictureInPicture2))
+                        .tip(t!(cx, "live-map-window-open"))
+                        .accessibility_label(t!(cx, "live-map-window-open"))
+                        .on_click(cx.listener(|this, _, _, cx| this.open_map_window(cx))),
                 )
                 .child(self.render_settings_menu(cx))
                 .child(self.render_plugin_menu(cx)),
@@ -1192,33 +1339,50 @@ impl LivePage {
     }
 }
 
-/// What a switch in the settings menu does when flipped: the page's change, with the new value.
-type SwitchChange = Box<dyn Fn(&mut LivePage, bool, &mut Context<LivePage>)>;
+/// What a switch in the settings menu does when flipped, with the new value.
+type SwitchChange = Box<dyn Fn(bool, &mut App)>;
 
-/// The page's settings menu, kept between sessions: North up, and a box for each panel and each
-/// thing on the map, to show or hide it.
-fn settings_panel(
-    page: WeakEntity<LivePage>,
-    map_view: Entity<MapView>,
-    cx: &App,
-) -> impl IntoElement + use<> {
+/// Live's settings menu, for its page or its map window: the button and what it opens.
+pub fn settings_menu(view: LiveView, cx: &App) -> Popover {
+    let (id, label) = match view {
+        LiveView::Page => ("live-settings-menu", t!(cx, "live-settings")),
+        LiveView::Window => (
+            "map-window-settings-menu",
+            t!(cx, "live-map-window-settings"),
+        ),
+    };
+    Popover::new(id)
+        .anchor(gpui_kit::Anchor::TopRight)
+        .trigger(
+            crate::ui::button("live-settings")
+                .small()
+                .outline()
+                .icon(Icon::new(IconName::Settings))
+                .tip(label.clone())
+                .accessibility_label(label),
+        )
+        .content(move |_, _, cx| settings_panel(view, cx))
+}
+
+/// The settings menu, kept between sessions: North up, and a box for each panel and each thing
+/// on the map, to show or hide it (on Live, or in its map window, as `view` says).
+fn settings_panel(view: LiveView, cx: &App) -> impl IntoElement + use<> {
     let muted = cx.theme().muted_foreground;
-    let keeps_north_up = map_view.read(cx).keeps_north_up();
+    let keeps_north_up = view.keeps_north_up(cx);
     // A switch with a note under it.
     let switch = |id: &'static str,
                   label: SharedString,
                   note: SharedString,
                   is_on: bool,
                   change: SwitchChange| {
-        let page = page.clone();
         v_flex()
             .gap_1()
-            .child(Switch::new(id).label(label).checked(is_on).on_change(
-                move |checked: &bool, _, cx| {
-                    let checked = *checked;
-                    let _ = page.update(cx, |page, cx| change(page, checked, cx));
-                },
-            ))
+            .child(
+                Switch::new(id)
+                    .label(label)
+                    .checked(is_on)
+                    .on_change(move |checked: &bool, _, cx| change(*checked, cx)),
+            )
             .child(div().text_xs().text_color(muted).child(note))
     };
     // A box for each part, two to a row.
@@ -1229,13 +1393,10 @@ fn settings_panel(
             .gap_x_4()
             .gap_y_2()
             .children(parts.iter().map(|&part| {
-                let map_view = map_view.clone();
                 Checkbox::new(SharedString::from(format!("live-show-{}", part.name())))
                     .label(part.label(cx))
-                    .checked(part.is_shown(cx))
-                    .on_change(move |checked: &bool, _, cx| {
-                        set_shown(part, *checked, &map_view, cx)
-                    })
+                    .checked(part.is_shown(view, cx))
+                    .on_change(move |checked: &bool, _, cx| view.set_shown(part, *checked, cx))
             }))
     };
     let heading = |text: SharedString| div().text_xs().font_medium().text_color(muted).child(text);
@@ -1244,20 +1405,23 @@ fn settings_panel(
     v_flex()
         .w(rems(26.))
         .gap_4()
-        .child(div().font_semibold().child(t!(cx, "live-settings")))
+        .child(div().font_semibold().child(match view {
+            LiveView::Page => t!(cx, "live-settings"),
+            LiveView::Window => t!(cx, "live-map-window-settings"),
+        }))
         .child(switch(
             "live-north-up",
             t!(cx, "live-north-up"),
             t!(cx, "live-north-up-note"),
             keeps_north_up,
-            Box::new(|page, checked, cx| page.set_north_up(checked, cx)),
+            Box::new(move |checked, cx| view.set_north_up(checked, cx)),
         ))
         .child(switch(
             "live-hide-undrivable",
             t!(cx, "map-view-hide-undrivable"),
             t!(cx, "live-hide-undrivable-note"),
             crate::settings::get(cx).map_hides_undrivable,
-            Box::new(|_, checked, cx| {
+            Box::new(|checked, cx| {
                 crate::settings::update(cx, |settings| settings.map_hides_undrivable = checked);
                 // Every map draws its roads again (World map's legend has the same filter).
                 cx.refresh_windows();
@@ -1422,64 +1586,18 @@ impl Render for LivePage {
                     open = open.name()
                 )))
         });
-        // The cards' distance from the map's edges.
-        let edge = px(16.);
+        let controls = self.render_controls(&snapshot, cx).into_any_element();
+        let panels = self.render_panels(LiveView::Page, &snapshot, Some(controls), cx);
         div()
             .size_full()
             .relative()
             .overflow_hidden()
             .child(div().absolute().inset_0().child(self.map_view.clone()))
-            // Top, leading: the drive.
-            .child(
-                h_flex()
-                    .absolute()
-                    .top(edge)
-                    .left(edge)
-                    .gap_3()
-                    .items_start()
-                    .when(Part::Speed.is_shown(cx), |this| {
-                        this.child(self.render_speed(&snapshot, cx))
-                    })
-                    .when(Part::Drive.is_shown(cx), |this| {
-                        this.child(self.render_fuel(&snapshot, cx))
-                    }),
-            )
             .children(other_game.map(|notice| {
                 // Under the drive's cards, where the eye already is.
-                div().absolute().top(px(140.)).left(edge).child(notice)
+                div().absolute().top(px(140.)).left(px(16.)).child(notice)
             }))
-            // Top, trailing: the buttons, and this session under them.
-            .child(
-                v_flex()
-                    .absolute()
-                    .top(edge)
-                    .right(edge)
-                    .gap_3()
-                    .items_end()
-                    .child(self.render_controls(&snapshot, cx))
-                    .when(Part::Session.is_shown(cx), |this| {
-                        this.child(self.render_session(&snapshot, cx))
-                    }),
-            )
-            // The foot: the truck, and the job across the width under it.
-            .child(
-                v_flex()
-                    .absolute()
-                    .left(edge)
-                    .right(edge)
-                    .bottom(edge)
-                    .gap_3()
-                    .items_start()
-                    .when(Part::Truck.is_shown(cx), |this| {
-                        this.child(self.render_truck(&snapshot, cx))
-                    })
-                    .when(Part::Job.is_shown(cx), |this| {
-                        this.children(
-                            self.render_job(&snapshot, cx)
-                                .map(|job| div().w_full().child(job)),
-                        )
-                    }),
-            )
+            .children(panels)
             .into_any_element()
     }
 }
@@ -1487,6 +1605,25 @@ impl Render for LivePage {
 #[cfg(test)]
 mod part_tests {
     use super::*;
+
+    #[gpui_kit::test]
+    fn the_map_window_has_settings_of_its_own(cx: &mut gpui_kit::TestAppContext) {
+        cx.update(|cx| {
+            // The window starts with the map alone; Live with its panels.
+            assert!(!Part::Speed.is_shown(LiveView::Window, cx));
+            assert!(Part::Speed.is_shown(LiveView::Page, cx));
+            // The speed shown in the window, and north up turned off there: Live as it was.
+            LiveView::Window.set_shown(Part::Speed, true, cx);
+            LiveView::Window.set_north_up(false, cx);
+            assert!(Part::Speed.is_shown(LiveView::Window, cx));
+            assert!(!LiveView::Window.keeps_north_up(cx));
+            assert!(LiveView::Page.keeps_north_up(cx));
+            // The speed hidden on Live: the window keeps it.
+            LiveView::Page.set_shown(Part::Speed, false, cx);
+            assert!(!Part::Speed.is_shown(LiveView::Page, cx));
+            assert!(Part::Speed.is_shown(LiveView::Window, cx));
+        });
+    }
 
     #[test]
     fn every_part_is_listed_once_with_a_name_of_its_own() {

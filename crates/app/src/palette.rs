@@ -58,6 +58,8 @@ pub enum PaletteCommand {
     EditTheme,
     /// Goes to Live and opens its settings (the tilted map, what it shows).
     LiveSettings,
+    /// Opens Live's map in a window of its own (`pages::live_map_window`).
+    LiveMapWindow,
     /// Opens a new GitHub issue in the browser (`report.rs`).
     ReportProblem,
 }
@@ -111,6 +113,7 @@ fn groups(has_coaches: bool) -> Vec<Vec<PaletteCommand>> {
         PaletteCommand::ToggleTheme,
         PaletteCommand::EditTheme,
         PaletteCommand::LiveSettings,
+        PaletteCommand::LiveMapWindow,
         PaletteCommand::ReportProblem,
     ];
     vec![pages, actions, app]
@@ -319,6 +322,14 @@ fn parts(
             t!(cx, "palette-live-settings"),
             IconName::Settings,
             &["live", "map", "tilt", "panels", "hide", "show"],
+        ),
+        PaletteCommand::LiveMapWindow => (
+            t!(cx, "live-map-window-open"),
+            IconName::PictureInPicture2,
+            &[
+                "live", "map", "window", "pop", "out", "obs", "stream", "capture", "monitor",
+                "screen",
+            ],
         ),
         PaletteCommand::ToggleTheme => (
             t!(cx, "palette-theme"),

@@ -92,6 +92,8 @@ impl Global for Live {}
 struct Heard {
     count: u64,
     snapshot: Option<Snapshot>,
+    /// When the newest arrived (for the Live log's wait, see `live_log`).
+    arrived: Option<std::time::Instant>,
 }
 
 /// Starts looking for the game.
@@ -100,6 +102,19 @@ pub fn init(cx: &mut App) {
     // Tests never talk to a game that happens to be running on the machine.
     if cfg!(test) {
         return;
+    }
+    // `TSE_LIVE_LOG`: the timings, a line a second, and every hang on the main thread.
+    crate::live_log::watch_hangs(cx);
+    if crate::live_log::is_on() {
+        cx.spawn(async move |cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(1))
+                    .await;
+                crate::live_log::write_second();
+            }
+        })
+        .detach();
     }
     // Development builds: `TSE_LIVE_FAKE=1` shows an invented drive, to see the page and the
     // map's marker without the game.
@@ -124,8 +139,14 @@ pub fn init(cx: &mut App) {
         let should_stop = Arc::new(AtomicBool::new(false));
         live::listen(live::PORT, should_stop, move |snapshot| {
             let mut heard = heard.lock().unwrap_or_else(PoisonError::into_inner);
+            if snapshot.is_some() {
+                crate::live_log::received();
+            } else {
+                crate::live_log::lost();
+            }
             heard.count += 1;
             heard.snapshot = snapshot;
+            heard.arrived = Some(std::time::Instant::now());
         })
     };
     if listening.is_err() {
@@ -138,10 +159,14 @@ pub fn init(cx: &mut App) {
             cx.background_executor().timer(LOOKED_AT_EVERY).await;
             let newer = {
                 let heard = heard.lock().unwrap_or_else(PoisonError::into_inner);
-                (heard.count != shown).then(|| (heard.count, heard.snapshot.clone()))
+                (heard.count != shown).then(|| (heard.count, heard.snapshot.clone(), heard.arrived))
             };
-            if let Some((count, snapshot)) = newer {
+            if let Some((count, snapshot, arrived)) = newer {
                 shown = count;
+                if snapshot.is_some() {
+                    let waited = arrived.map(|arrived| arrived.elapsed()).unwrap_or_default();
+                    crate::live_log::shown(waited);
+                }
                 cx.update(|cx| hear(cx, snapshot));
             }
         }
@@ -382,6 +407,9 @@ fn fake_drive(cx: &mut App) {
             snapshot.z = f64::from(at[1]);
             // 0 to 1 counterclockwise from north: north is (0, -1), west (-1, 0).
             snapshot.heading = ((-east).atan2(-south) / std::f32::consts::TAU).rem_euclid(1.0);
+            // Received and taken in at once: there's no plugin in between.
+            crate::live_log::received();
+            crate::live_log::shown(std::time::Duration::ZERO);
             cx.update(|cx| hear(cx, Some(snapshot)));
             cx.background_executor().timer(SENT_EVERY).await;
         }

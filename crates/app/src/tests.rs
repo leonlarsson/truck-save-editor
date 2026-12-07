@@ -979,6 +979,26 @@ fn live_shows_the_way_there_until_the_game_is_heard(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_live_map_opens_in_one_window_that_closes_with_the_save(cx: &mut TestAppContext) {
+    let slot = TempSlot::new("live-map-window");
+    let (handle, _) = open(cx, &slot);
+    let windows = |cx: &mut TestAppContext| cx.update(|cx| cx.windows().len());
+    run_command(cx, handle, "live");
+    act(cx, handle, |_, cx| crate::live::set_for_test(cx, true));
+    assert_eq!(windows(cx), 1);
+    // The button beside Follow player opens the map in a window of its own.
+    act(cx, handle, |window, cx| window.click("open-map-window", cx));
+    assert_eq!(windows(cx), 2);
+    // Again, or from the palette: the same window, brought to the front, not a second one.
+    act(cx, handle, |window, cx| window.click("open-map-window", cx));
+    run_command(cx, handle, "live map in its own window");
+    assert_eq!(windows(cx), 2);
+    // The save closes: its map window with it.
+    run_command(cx, handle, "switch save");
+    assert_eq!(windows(cx), 1);
+}
+
+#[gpui_kit::test]
 fn a_change_to_a_built_in_theme_makes_a_theme_of_your_own(cx: &mut TestAppContext) {
     use gpui_kit::component::{Theme, try_parse_color};
 
