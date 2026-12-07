@@ -69,6 +69,8 @@ pub enum Step {
     /// Shows (`true`) or hides the roads a truck can't drive on every map: the setting Live's
     /// settings and World map's legend change.
     Undrivable(bool),
+    /// Turns Live's log on (`true`) or off, as Settings' switch does (`live-log on`).
+    LiveLog(bool),
     /// Opens Save over another…'s list of saves, as its button in the save dialog does.
     SaveOver,
     Close,
@@ -107,6 +109,11 @@ pub fn parse(text: &str) -> Vec<Step> {
             "backups-folder" if !rest.is_empty() => {
                 Some(Step::BackupsFolder(std::path::PathBuf::from(rest)))
             }
+            "live-log" => match rest {
+                "on" => Some(Step::LiveLog(true)),
+                "off" => Some(Step::LiveLog(false)),
+                _ => None,
+            },
             "undrivable" => match rest {
                 "shown" => Some(Step::Undrivable(true)),
                 "hidden" => Some(Step::Undrivable(false)),
@@ -325,6 +332,10 @@ pub fn act(
         }
         Step::Undrivable(is_shown) => {
             crate::settings::update(cx, |settings| settings.map_hides_undrivable = !is_shown);
+            cx.refresh_windows();
+        }
+        Step::LiveLog(is_on) => {
+            crate::settings::update(cx, |settings| settings.writes_live_log = is_on);
             cx.refresh_windows();
         }
         Step::Close => {
