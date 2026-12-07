@@ -145,6 +145,14 @@ fn offer(cx: &mut App) {
     });
 }
 
+/// Stops reminding of `version` (Skip this version): no dialog, sidebar button or start screen
+/// notice for it, until a later one is out.
+pub fn skip(version: &str, cx: &mut App) {
+    let version = version.to_string();
+    crate::settings::update(cx, |settings| settings.skipped_update = version);
+    cx.refresh_windows();
+}
+
 /// The newer version in a dialog: Download… (opens its release page, as Enter does), Remind me
 /// later (closes it, as Escape does: it's offered again next time the editor starts), and Skip
 /// this version (not offered again, nor shown in the sidebar or on the start screen, until a
@@ -157,10 +165,8 @@ pub fn open_dialog(window: &mut Window, cx: &mut App) {
         let skip = {
             let version = version.clone();
             move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
-                let version = version.to_string();
-                crate::settings::update(cx, |settings| settings.skipped_update = version);
                 window.close_dialog(cx);
-                cx.refresh_windows();
+                skip(&version, cx);
             }
         };
         let url = url.clone();

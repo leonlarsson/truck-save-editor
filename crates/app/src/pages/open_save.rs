@@ -614,6 +614,51 @@ impl OpenSavePage {
 
     /// After a crash: says so, with a way to report it (an issue filled in with what happened)
     /// or put it away.
+    /// A newer version, when there is one the player hasn't skipped: said as the crash notice is,
+    /// so it isn't missed, with the way to get it and the way to stop being reminded of it (as
+    /// in the dialog that offers it).
+    fn render_update(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let (version, url) = crate::updates::reminder(cx)?;
+        Some(
+            v_flex()
+                .gap_3()
+                .child(
+                    Alert::info(
+                        "update",
+                        t!(
+                            cx,
+                            "update-dialog-body",
+                            current = crate::updates::CURRENT_VERSION
+                        ),
+                    )
+                    .title(t!(cx, "updates-banner", version = version.clone()))
+                    .text_color(cx.theme().foreground)
+                    // The frame's own colour (info), as the crash notice's icon is its frame's.
+                    .icon(Icon::new(IconName::ArrowDown).text_color(cx.theme().info)),
+                )
+                .child(
+                    h_flex()
+                        .px_3()
+                        .gap_2()
+                        .child(
+                            crate::ui::button("start-update")
+                                .small()
+                                .primary()
+                                .icon(Icon::new(IconName::ArrowDown))
+                                .label(t!(cx, "updates-download"))
+                                .on_click(move |_, _, cx| cx.open_url(&url)),
+                        )
+                        .child(
+                            crate::ui::button("start-update-skip")
+                                .small()
+                                .ghost()
+                                .label(t!(cx, "update-skip"))
+                                .on_click(move |_, _, cx| crate::updates::skip(&version, cx)),
+                        ),
+                ),
+        )
+    }
+
     fn render_crash(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let report = self.crash.clone()?;
         Some(
@@ -1301,24 +1346,7 @@ impl Render for OpenSavePage {
                     // hover fill reaches past it; the header and the rest line up with that text.
                     .child(div().px_3().child(header))
                     .children(self.render_crash(cx))
-                    .children(crate::updates::reminder(cx).map(|(version, url)| {
-                        // A newer version: one quiet line with the way to get it.
-                        h_flex()
-                            .px_3()
-                            .gap_3()
-                            .flex_wrap()
-                            .items_center()
-                            .text_sm()
-                            .child(t!(cx, "updates-available", version = version))
-                            .child(
-                                crate::ui::button("start-update")
-                                    .small()
-                                    .outline()
-                                    .icon(Icon::new(IconName::ArrowDown))
-                                    .label(t!(cx, "updates-download"))
-                                    .on_click(move |_, _, cx| cx.open_url(&url)),
-                            )
-                    }))
+                    .children(self.render_update(cx))
                     .child(body),
             )
     }
