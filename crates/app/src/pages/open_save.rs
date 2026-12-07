@@ -1301,7 +1301,7 @@ impl Render for OpenSavePage {
                     // hover fill reaches past it; the header and the rest line up with that text.
                     .child(div().px_3().child(header))
                     .children(self.render_crash(cx))
-                    .children(crate::updates::available(cx).map(|(version, url)| {
+                    .children(crate::updates::reminder(cx).map(|(version, url)| {
                         // A newer version: one quiet line with the way to get it.
                         h_flex()
                             .px_3()

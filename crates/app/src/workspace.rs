@@ -2352,18 +2352,19 @@ fn sii_info(bytes: &[u8]) -> Option<save::SlotInfo> {
     save::read_info(bytes)
 }
 
-/// "Version 0.2.0 is available", when a newer version is out: opens its release page.
+/// "Update to 0.2.0…", when a newer version is out that the player hasn't skipped: opens the
+/// dialog about it (Download…, Remind me later, Skip this version). On the pages' icon line, with
+/// an outline and the theme's main colour on its icon, so it stands out from the rows around it.
 fn update_notice(cx: &App) -> Option<impl IntoElement> {
-    let (version, url) = crate::updates::available(cx)?;
+    let (version, _) = crate::updates::reminder(cx)?;
     Some(
-        h_flex().px_2().child(
+        h_flex().pb_1().child(
             crate::ui::button("update-available")
-                .ghost()
+                .outline()
                 .small()
-                .icon(Icon::new(IconName::ArrowDown))
-                .label(t!(cx, "updates-banner", version = version))
-                .tip(t!(cx, "updates-download"))
-                .on_click(move |_, _, cx| cx.open_url(&url)),
+                .icon(Icon::new(IconName::ArrowDown).text_color(cx.theme().primary))
+                .label(t!(cx, "updates-sidebar", version = version))
+                .on_click(|_, window, cx| crate::updates::open_dialog(window, cx)),
         ),
     )
 }
