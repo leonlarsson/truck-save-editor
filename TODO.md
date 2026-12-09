@@ -17,7 +17,7 @@ Agreed work, in order. Each step should end with something the owner can see or 
 
 - [x] Write a save back as text and load it in game (2026-11-22: money and XP changed, Steam Cloud profile; the first try found the rotation format, now fixed and tested).
 - [x] In game (2026-11-22): a truck moved to another garage with its driver, and a cancelled freight market job (after the fix that removes its units), both on a Steam Cloud profile.
-- [ ] In game: a save on a local (non-cloud) profile written as a new slot.
+- [x] In game (owner, ETS2, 2026-12-09): a save on a local (non-cloud) profile written as a new slot: it showed in the game's list as “(edited)” and loaded.
 - [x] In game (2026-11-22): moving a truck with its driver (Move to garage), removing a driver, a trailer and a garage, and forgetting the roads, on a Steam Cloud profile.
 - [ ] In game: removing a truck.
 - [x] In game (owner, 2026-12-09): Quick start's Unlock buying trucks online on a career with no truck (issue #11). ATS, Steam Cloud, a dealer found: the online dealer and the used trucks opened, a truck bought from each. ETS2, local profile, no dealer found, with Unlock every dealer: every dealer on the map, Buy online and the used trucks open, a truck bought. Each time the game's own save afterwards kept them open and unlocked the rest as for a first truck.
