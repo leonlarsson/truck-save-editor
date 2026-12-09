@@ -13,8 +13,8 @@
 //! shut (issue #3).
 //!
 //! The online truck dealer works the same way (`truck.eshop`): the game opens it once the career
-//! has bought five trucks (issue #11). Fill the garages can give a career far more trucks than it
-//! bought, and its online dealer stayed shut.
+//! has bought five trucks (issue #11). Add a truck… and Fill with trucks… can give a career far
+//! more trucks than it bought, and its online dealer stayed shut.
 //!
 //! So when a save is prepared for writing, the screens the career has earned by what it holds
 //! (an own truck, five of them, an own trailer, a hired driver, an unlocked agency, experience or
