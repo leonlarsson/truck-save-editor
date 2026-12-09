@@ -5,7 +5,7 @@ Download **truck-save-editor-{version}-windows-x64.exe** below and run it. It ru
 
 Windows may show "Windows protected your PC" at first, because the app isn't code-signed yet. Choose **More info**, then **Run anyway**.
 
-Close the game before saving: it overwrites saves when it exits. Every save is backed up before it's written, and Backups puts one back.
+Every save is backed up before it's written, and Backups puts one back. While the game runs, the editor only saves what the game will read, and says why when it can't.
 
 ### Check the download
 
