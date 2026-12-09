@@ -232,6 +232,10 @@ A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`doc
 - [x] Release notes, then the draft (the owner's "make the draft"; restaged 2026-12-01 with the save-safety fixes).
 - [x] 1.0.0 released (2026-12-02): themes, the save as text, Simplified Chinese, choosing where backups go, and the Skills screen fix.
 
+## 1.1.0
+
+- [x] 1.1.0 released (2026-12-09): the pop-out Live map, saving while the game runs, Quick start's buying trucks online, the Live log and the update popup.
+
 ## Later
 
 - [x] American Truck Simulator: fully supported since 0.4.0, every feature for both games. What follows is how it got there.
