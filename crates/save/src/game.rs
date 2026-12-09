@@ -53,14 +53,4 @@ impl Game {
     pub fn has_coaches(self) -> bool {
         matches!(self, Game::Ets2)
     }
-
-    /// How many trucks of its own a career needs before it can buy trucks online: the game's
-    /// `truck_count_for_online` (`def/economy_data.sii`). The installed game's own number is used
-    /// when its data is there; this is for when it isn't.
-    pub fn trucks_for_online_dealer(self) -> usize {
-        match self {
-            Game::Ets2 => 5,
-            Game::Ats => 3,
-        }
-    }
 }

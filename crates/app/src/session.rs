@@ -34,9 +34,6 @@ pub struct Session {
     /// The game's viewpoints the save may have (its map DLCs'), by their cutscene's map item id:
     /// what Visit every viewpoint covers. Set by the workspace.
     game_viewpoints: Vec<u64>,
-    /// How many trucks of its own open buying trucks online: the installed game's number once its
-    /// data is read (set by the workspace), the game's usual one before.
-    trucks_for_online: usize,
     /// The photo trophies captured in this profile (its album; read only).
     captured_landmarks: BTreeSet<String>,
     /// The profile's `profile.sii`, as on disk. Held only to write it back with a new company
@@ -199,8 +196,8 @@ struct Pending {
     /// Viewpoints (by map item id) to mark as visited, and to forget as never found.
     visited_viewpoints: BTreeSet<u64>,
     forgotten_viewpoints: BTreeSet<u64>,
-    /// Whether to open buying trucks online and the used trucks, whatever the career holds
-    /// (Quick start, issue #11).
+    /// Whether to open buying trucks online, the used trucks and the map of truck dealers,
+    /// whatever the career holds (Quick start, issue #11).
     open_online_dealer: bool,
 }
 
@@ -566,7 +563,6 @@ impl Session {
             profile_file: save::load_profile_file(&profile.dir).ok(),
             game_cities: Vec::new(),
             game_viewpoints: Vec::new(),
-            trucks_for_online: profile.game.trucks_for_online_dealer(),
             captured_landmarks: save::read_captured_landmarks(&profile.dir),
             pending: Pending::none(career.clone()),
             undo: Vec::new(),
@@ -1194,17 +1190,6 @@ impl Session {
     pub fn set_game_viewpoints(&mut self, viewpoints: Vec<u64>, cx: &mut Context<Self>) {
         if self.game_viewpoints != viewpoints {
             self.game_viewpoints = viewpoints;
-            cx.notify();
-        }
-    }
-
-    /// How many trucks of its own open buying trucks online, as the installed game says (see
-    /// `trucks_for_online`): not a change, but saving opens it by that number, so the preview is
-    /// made again.
-    pub fn set_trucks_for_online(&mut self, count: usize, cx: &mut Context<Self>) {
-        if self.trucks_for_online != count {
-            self.trucks_for_online = count;
-            self.forget_preview();
             cx.notify();
         }
     }
@@ -3055,10 +3040,9 @@ impl Session {
         if self.pending.open_online_dealer {
             save::open_online_dealer(&mut slot.game);
         }
-        // Screens the career has earned by what it now holds (an own truck or trailer, enough
-        // trucks to buy online, a discovered dealer or agency) open, as the game opens them when
-        // it sells or discovers one (`save::screens`).
-        save::unlock_earned_screens(&mut slot.game, self.trucks_for_online);
+        // Screens the career has earned by what it now holds (an own truck or trailer, an unlocked
+        // agency) open, as the game opens them when it sells or discovers one (`save::screens`).
+        save::unlock_earned_screens(&mut slot.game);
         // The game reads a save as one tree from the economy; drop anything an edit cut off
         // (a cancelled job's units, a reference cleared in All data).
         save::drop_unreachable(&mut slot.game);

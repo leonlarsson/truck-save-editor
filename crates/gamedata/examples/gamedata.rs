@@ -14,10 +14,6 @@ fn main() {
                 *by_dlc.entry(dlc.unwrap_or("base")).or_default() += 1;
             }
             println!("{} cities: {by_dlc:?}", data.cities().count());
-            println!(
-                "buying trucks online: {:?} trucks of one's own",
-                data.trucks_for_online()
-            );
             let album = &data.photo_album;
             println!(
                 "{} viewpoints, {} photo trophies; first: {:?}",

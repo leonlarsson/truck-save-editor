@@ -391,12 +391,6 @@ impl Workspace {
                 session.set_game_viewpoints(viewpoints, cx);
             });
         }
-        // And how many trucks open buying online, as the installed game says.
-        if let Some(count) = game_data::trucks_for_online(cx) {
-            opened
-                .session
-                .update(cx, |session, cx| session.set_trucks_for_online(count, cx));
-        }
     }
 
     /// Makes the pages for an open save. Also after a language change: pages make some of their
