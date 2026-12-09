@@ -348,6 +348,9 @@ quick-start-no-coaches = Esta partida no tiene carrera de autocar (DLC Coaches).
 quick-start-no-hq = Esta partida aún no tiene ciudad de oficina central.
 quick-start-hq-large = El garaje de tu oficina central ya es grande.
 quick-start-needs-game = Necesita el juego instalado en este PC: sus datos dicen qué ciudades los tienen.
+quick-start-online-dealer = Desbloquear la compra de camiones en línea
+quick-start-online-dealer-open = Ya puedes comprar camiones en línea.
+quick-start-online-dealer-needs-dealer = Necesita un concesionario descubierto: marca también Desbloquear todos los concesionarios.
 
 ## Settings
 
@@ -741,6 +744,9 @@ map-recruitments-summary = { $unlocked } de { $count ->
 map-unlocked-count = { $count } desbloqueados
 map-unlocked-of = { $unlocked } de { $count } desbloqueados
 map-unlock-dealers = Desbloquear todos los concesionarios
+buy-online = Compra de camiones en línea
+buy-online-locked = Bloqueada
+buy-online-unlocked = Desbloqueada
 map-unlock-dealers-tooltip = Desbloquea el concesionario de cada ciudad que tiene uno, como si hubieras pasado por delante de todos.
 map-unlock-recruitments = Desbloquear todas las agencias
 map-unlock-recruitments-tooltip = Desbloquea la agencia de empleo de cada ciudad que tiene una, como si hubieras pasado por delante de todas.

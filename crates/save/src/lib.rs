@@ -131,7 +131,7 @@ pub use removals::{
 pub use requirements::{Requirement, RequirementKind, parse_requirement, requirements};
 #[cfg(feature = "native")]
 pub use running::{game_has_loaded, game_started};
-pub use screens::{locked_screens, unlock_earned_screens};
+pub use screens::{BUY_ONLINE_SCREENS, locked_screens, open_online_dealer, unlock_earned_screens};
 pub use statistics::{
     Delivery, DeliveryKind, Earnings, Totals, deliveries, driver_earnings, earnings, totals,
     truck_earnings,

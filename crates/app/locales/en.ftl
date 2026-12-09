@@ -345,6 +345,9 @@ quick-start-no-coaches = This save has no coach career (Coaches DLC).
 quick-start-no-hq = This save has no headquarters city yet.
 quick-start-hq-large = Your headquarters garage is already large.
 quick-start-needs-game = Needs the game installed on this PC: its data says which cities have them.
+quick-start-online-dealer = Unlock buying trucks online
+quick-start-online-dealer-open = You can already buy trucks online.
+quick-start-online-dealer-needs-dealer = Needs a truck dealer found first: tick Unlock every dealer too.
 
 ## Settings
 
@@ -738,6 +741,9 @@ map-recruitments-summary = { $unlocked } of { $count ->
 map-unlocked-count = { $count } unlocked
 map-unlocked-of = { $unlocked } of { $count } unlocked
 map-unlock-dealers = Unlock every dealer
+buy-online = Buying trucks online
+buy-online-locked = Locked
+buy-online-unlocked = Unlocked
 map-unlock-dealers-tooltip = Unlock the truck dealer in every city that has one, as if you'd driven past each.
 map-unlock-recruitments = Unlock every agency
 map-unlock-recruitments-tooltip = Unlock the recruitment agency in every city that has one, as if you'd driven past each.

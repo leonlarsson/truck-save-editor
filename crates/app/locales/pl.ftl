@@ -362,6 +362,9 @@ quick-start-no-coaches = Ten zapis nie ma kariery autokarowej (DLC Coaches).
 quick-start-no-hq = Ten zapis nie ma jeszcze miasta siedziby firmy.
 quick-start-hq-large = Garaż w siedzibie firmy jest już duży.
 quick-start-needs-game = Wymaga gry zainstalowanej na tym komputerze: jej dane mówią, które miasta je mają.
+quick-start-online-dealer = Odblokuj zakup ciężarówek online
+quick-start-online-dealer-open = Możesz już kupować ciężarówki online.
+quick-start-online-dealer-needs-dealer = Wymaga odkrytego dealera ciężarówek: zaznacz też Odblokuj każdego dealera.
 
 ## Settings
 
@@ -770,6 +773,9 @@ map-recruitments-summary = { $unlocked } z { $count ->
 map-unlocked-count = Odblokowane: { $count }
 map-unlocked-of = Odblokowane: { $unlocked } z { $count }
 map-unlock-dealers = Odblokuj każdego dealera
+buy-online = Zakup ciężarówek online
+buy-online-locked = Zablokowany
+buy-online-unlocked = Odblokowany
 map-unlock-dealers-tooltip = Odblokuj dealera ciężarówek w każdym mieście, które go ma, jakbyś przejechał obok każdego.
 map-unlock-recruitments = Odblokuj każdą agencję
 map-unlock-recruitments-tooltip = Odblokuj agencję pracy w każdym mieście, które ją ma, jakbyś przejechał obok każdej.

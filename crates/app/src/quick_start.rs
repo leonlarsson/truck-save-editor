@@ -31,11 +31,12 @@ enum Choice {
     HqGarage,
     VisitCities,
     Dealers,
+    OnlineDealer,
     Recruitments,
 }
 
 impl Choice {
-    const ALL: [Choice; 8] = [
+    const ALL: [Choice; 9] = [
         Choice::Money,
         Choice::TruckSkills,
         Choice::Adr,
@@ -43,6 +44,7 @@ impl Choice {
         Choice::HqGarage,
         Choice::VisitCities,
         Choice::Dealers,
+        Choice::OnlineDealer,
         Choice::Recruitments,
     ];
     const RICH_START: [Choice; 5] = [
@@ -117,6 +119,17 @@ impl QuickStart {
             Choice::Recruitments if game_data::place_cities(cx, Place::Recruitment).is_none() => {
                 Some(t!(cx, "quick-start-needs-game"))
             }
+            Choice::OnlineDealer if !session.is_online_dealer_locked() => {
+                Some(t!(cx, "quick-start-online-dealer-open"))
+            }
+            // Buy online is on the map of truck dealers, which lists only the dealers found:
+            // without one, buying online would be open with no way to it.
+            Choice::OnlineDealer => {
+                let unlocks_dealers = self.chosen.contains(&Choice::Dealers)
+                    && self.unavailable(Choice::Dealers, cx).is_none();
+                (!session.has_dealer() && !unlocks_dealers)
+                    .then(|| t!(cx, "quick-start-online-dealer-needs-dealer"))
+            }
             _ => None,
         }
     }
@@ -141,6 +154,7 @@ impl QuickStart {
             }
             Choice::VisitCities => t!(cx, "map-visit-all"),
             Choice::Dealers => t!(cx, "map-unlock-dealers"),
+            Choice::OnlineDealer => t!(cx, "quick-start-online-dealer"),
             Choice::Recruitments => t!(cx, "map-unlock-recruitments"),
         }
     }
@@ -162,6 +176,7 @@ impl QuickStart {
             coach_skills: available(Choice::CoachSkills),
             hq_garage: available(Choice::HqGarage),
             visit_cities: available(Choice::VisitCities),
+            online_dealer: available(Choice::OnlineDealer),
             dealers: available(Choice::Dealers)
                 .then(|| self.session.read(cx).place_cities(Place::Dealer, cx))
                 .flatten(),

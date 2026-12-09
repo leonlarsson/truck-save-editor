@@ -16,8 +16,19 @@
 //! (an own truck, an own trailer, a hired driver, an unlocked agency, experience or a skill) come
 //! off the list, as the game would have taken them off: whatever the editor added, and saves an
 //! earlier edit left that way.
+//!
+//! Buying trucks online is the one exception: the game opens it once the career owns enough
+//! trucks (5 in ETS2, 3 in ATS), whether or not `truck.eshop` is still on the list, so there's
+//! nothing to earn here. Quick start can open it for a career with fewer, as issue #11 asked
+//! (`open_online_dealer`): buying online, the used trucks, and the map of truck dealers, where Buy
+//! online is (shut in a career with no truck yet). Tried in ATS, 2026-12-09: a career with no
+//! truck bought one online and one used.
 
 use sii::{Document, Value};
+
+/// What Quick start's Unlock buying trucks online opens (issue #11).
+pub const BUY_ONLINE_SCREENS: [&str; 3] =
+    ["truck.dealer_map", "truck.eshop", "truck.eshop.used_trucks"];
 
 /// Screens a truck of its own unlocks: Truck Manager, its upgrades and diagnostics, and the
 /// freight market (which needs a truck of one's own).
@@ -79,7 +90,6 @@ pub fn unlock_earned_screens(document: &mut Document) -> usize {
     let Some(economy) = document.first_of_kind("economy") else {
         return 0;
     };
-    let economy_id = economy.id.clone();
     let player = economy.single("player").and_then(|id| document.unit(id));
     let owns = |list: &str| player.is_some_and(|player| !player.items(list).is_empty());
     let mut earned: Vec<&str> = Vec::new();
@@ -118,10 +128,27 @@ pub fn unlock_earned_screens(document: &mut Document) -> usize {
     if has_any(&COACH_CAREER_FIELDS) {
         earned.extend(COACH_SKILL_SCREENS);
     }
+    unlock_screens(document, &earned)
+}
+
+/// Opens buying trucks online, the used trucks and the map of truck dealers, whatever the career
+/// holds (Quick start's Unlock buying trucks online, issue #11). Returns how many came off the
+/// locked list.
+pub fn open_online_dealer(document: &mut Document) -> usize {
+    unlock_screens(document, &BUY_ONLINE_SCREENS)
+}
+
+/// Takes `screens` off the locked list, keeping the rest in their order. Returns how many came
+/// off.
+fn unlock_screens(document: &mut Document, screens: &[&str]) -> usize {
+    let Some(economy) = document.first_of_kind("economy") else {
+        return 0;
+    };
+    let economy_id = economy.id.clone();
     let locked = economy.items("screen_access_list");
     let kept: Vec<String> = locked
         .iter()
-        .filter(|name| !earned.contains(&sii::value::parse_string(name).as_ref()))
+        .filter(|name| !screens.contains(&sii::value::parse_string(name).as_ref()))
         .cloned()
         .collect();
     let unlocked = locked.len() - kept.len();
@@ -222,5 +249,18 @@ mod tests {
         let mut document = sii::parse_text(&hired).expect("parses");
         assert_eq!(unlock_earned_screens(&mut document), 1);
         assert_eq!(locked_screens(&document), ["screen.bank"]);
+    }
+
+    #[test]
+    fn quick_start_opens_buying_online_for_any_career() {
+        let text = "SiiNunit\r\n{\r\neconomy : e {\r\n player: p\r\n screen_access_list: 4\r\n screen_access_list[0]: \"truck.dealer_map\"\r\n screen_access_list[1]: \"truck.eshop\"\r\n screen_access_list[2]: \"truck.eshop.used_trucks\"\r\n screen_access_list[3]: \"screen.bank\"\r\n}\r\n\r\nplayer : p {\r\n trucks: 0\r\n}\r\n\r\n}\r\n";
+        // No truck: saving opens none of them by itself.
+        let mut document = sii::parse_text(text).expect("parses");
+        assert_eq!(unlock_earned_screens(&mut document), 0);
+        // Quick start's choice opens all three, and leaves the rest.
+        assert_eq!(open_online_dealer(&mut document), 3);
+        assert_eq!(locked_screens(&document), ["screen.bank"]);
+        // Already open: nothing to do.
+        assert_eq!(open_online_dealer(&mut document), 0);
     }
 }

@@ -20,6 +20,7 @@ Agreed work, in order. Each step should end with something the owner can see or 
 - [ ] In game: a save on a local (non-cloud) profile written as a new slot.
 - [x] In game (2026-11-22): moving a truck with its driver (Move to garage), removing a driver, a trailer and a garage, and forgetting the roads, on a Steam Cloud profile.
 - [ ] In game: removing a truck.
+- [x] In game (owner, 2026-12-09): Quick start's Unlock buying trucks online on a career with no truck (issue #11). ATS, Steam Cloud, a dealer found: the online dealer and the used trucks opened, a truck bought from each. ETS2, local profile, no dealer found, with Unlock every dealer: every dealer on the map, Buy online and the used trucks open, a truck bought. Each time the game's own save afterwards kept them open and unlocked the rest as for a first truck.
 - [x] The save dialog groups changes under what they belong to (the career, each truck, driver or garage, you, the map …), one labelled row per change (2026-11-22).
 - [x] In game (2026-11-22): fuel over 100 % (150 % gave about 1.5 tanks of range); removing the side (engine) badge.
 - [x] In game (2026-11-22): coloured plates (as Belgian plates), front and back, and plate text; the truck carrying the World of Trucks plate always gets that plate back on load, so its plate fields are off with the reason.

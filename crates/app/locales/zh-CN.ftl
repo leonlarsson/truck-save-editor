@@ -290,6 +290,9 @@ quick-start-no-coaches = 这个存档没有客车生涯（客车 DLC）。
 quick-start-no-hq = 这个存档还没有总部城市。
 quick-start-hq-large = 你的总部车库已经是大型车库了。
 quick-start-needs-game = 需要这台电脑上安装了游戏：游戏数据会说明哪些城市有它们。
+quick-start-online-dealer = 解锁在线购买卡车
+quick-start-online-dealer-open = 你已经可以在线购买卡车了。
+quick-start-online-dealer-needs-dealer = 需要先发现一家卡车经销商：请同时勾选“发现所有经销商”。
 
 ## Settings
 
@@ -655,6 +658,9 @@ map-recruitments-summary = 已发现 { $unlocked }/{ $count } 家司机介绍所
 map-unlocked-count = 已发现 { $count } 家
 map-unlocked-of = 已发现 { $unlocked }/{ $count }
 map-unlock-dealers = 发现所有经销商
+buy-online = 在线购买卡车
+buy-online-locked = 未解锁
+buy-online-unlocked = 已解锁
 map-unlock-dealers-tooltip = 发现每座有卡车经销商的城市中的经销商，就像你都开车路过一样。
 map-unlock-recruitments = 发现所有介绍所
 map-unlock-recruitments-tooltip = 发现每座有司机介绍所的城市中的介绍所，就像你都开车路过一样。

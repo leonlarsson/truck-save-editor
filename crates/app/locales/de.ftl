@@ -348,6 +348,9 @@ quick-start-no-coaches = Dieser Spielstand hat keine Reisebus-Karriere (Coaches-
 quick-start-no-hq = Dieser Spielstand hat noch keine Hauptquartier-Stadt.
 quick-start-hq-large = Deine Hauptquartier-Garage ist bereits groß.
 quick-start-needs-game = Dafür muss das Spiel auf diesem PC installiert sein: Seine Daten sagen, welche Städte sie haben.
+quick-start-online-dealer = Lkw online kaufen freischalten
+quick-start-online-dealer-open = Du kannst bereits Lkw online kaufen.
+quick-start-online-dealer-needs-dealer = Dafür muss ein Lkw-Händler entdeckt sein: Wähle auch Alle Händler freischalten.
 
 ## Settings
 
@@ -741,6 +744,9 @@ map-recruitments-summary = { $unlocked } von { $count ->
 map-unlocked-count = { $count } freigeschaltet
 map-unlocked-of = { $unlocked } von { $count } freigeschaltet
 map-unlock-dealers = Alle Händler freischalten
+buy-online = Lkw online kaufen
+buy-online-locked = Gesperrt
+buy-online-unlocked = Freigeschaltet
 map-unlock-dealers-tooltip = Schaltet den Lkw-Händler in jeder Stadt frei, die einen hat, als wärst du an jedem vorbeigefahren.
 map-unlock-recruitments = Alle Agenturen freischalten
 map-unlock-recruitments-tooltip = Schaltet die Arbeitsagentur in jeder Stadt frei, die eine hat, als wärst du an jeder vorbeigefahren.

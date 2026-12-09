@@ -349,6 +349,9 @@ quick-start-no-coaches = Cette sauvegarde n’a pas de carrière en autocar (DLC
 quick-start-no-hq = Cette sauvegarde n’a pas encore de ville de siège social.
 quick-start-hq-large = Le garage de ton siège social est déjà grand.
 quick-start-needs-game = Nécessite le jeu installé sur ce PC : ses données disent quelles villes en ont.
+quick-start-online-dealer = Débloquer l’achat de camions en ligne
+quick-start-online-dealer-open = Tu peux déjà acheter des camions en ligne.
+quick-start-online-dealer-needs-dealer = Nécessite un concessionnaire découvert : coche aussi Débloquer tous les concessionnaires.
 
 ## Settings
 
@@ -742,6 +745,9 @@ map-recruitments-summary = { $unlocked } sur { $count ->
 map-unlocked-count = { $count } débloqués
 map-unlocked-of = { $unlocked } débloqués sur { $count }
 map-unlock-dealers = Débloquer tous les concessionnaires
+buy-online = Achat de camions en ligne
+buy-online-locked = Verrouillé
+buy-online-unlocked = Débloqué
 map-unlock-dealers-tooltip = Débloque le concessionnaire de chaque ville qui en a un, comme si tu étais passé devant chacun.
 map-unlock-recruitments = Débloquer toutes les agences
 map-unlock-recruitments-tooltip = Débloque l’agence de recrutement de chaque ville qui en a une, comme si tu étais passé devant chacune.
