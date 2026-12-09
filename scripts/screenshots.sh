@@ -252,6 +252,25 @@ if [ -n "$version" ]; then
         TSE_PAGE=live TSE_THEME=dark TSE_LIVE_FAKE=drive XDG_CONFIG_HOME="$work/config"
 fi
 
+# Live's map in a window of its own, over the same invented drive, with two of Live's panels
+# (speed and the job; settings of its own, in another scratch folder). It opens over the main
+# window (TSE_MAP_WINDOW_COVERS), so the picture is of it.
+if [ -n "$version" ]; then
+    {
+        echo "page live"
+        echo "wait 3000"
+        echo "run Open the Live map in its own window"
+        echo "wait 3000"
+        echo "shot release-notes/$version/map-window"
+    } >"$work/map-window-script.txt"
+    mkdir -p "$work/map-window-config/Truck Save Editor"
+    printf 'map_window_hidden_chosen = true\nmap_window_hide = drive\nmap_window_hide = truck\nmap_window_hide = session\nmap_window_hide = saved_truck\n' \
+        >"$work/map-window-config/Truck Save Editor/settings.txt"
+    "$repo/scripts/drive.sh" "$slot" "$work/map-window-script.txt" "$repo/docs" \
+        TSE_PAGE=live TSE_THEME=dark TSE_LIVE_FAKE=drive TSE_MAP_WINDOW_COVERS=1 \
+        XDG_CONFIG_HOME="$work/map-window-config"
+fi
+
 # ATS: a few release pictures of a demo ATS profile.
 if [ -n "$ats" ] && [ -n "$version" ]; then
     notes="release-notes/$version"

@@ -84,7 +84,7 @@ pub fn bind_keys(cx: &mut gpui_kit::App) {
 
 /// Development builds only: `TSE_WINDOW=880x560` opens the window at that size, to check layouts
 /// at the smallest size the window allows.
-fn dev_window_size() -> Option<gpui_kit::Size<gpui_kit::Pixels>> {
+pub(crate) fn dev_window_size() -> Option<gpui_kit::Size<gpui_kit::Pixels>> {
     if !cfg!(debug_assertions) {
         return None;
     }

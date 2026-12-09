@@ -33,6 +33,15 @@ fn shows_controls_always() -> bool {
     cfg!(debug_assertions) && std::env::var_os("TSE_MAP_WINDOW_CONTROLS").is_some()
 }
 
+/// Development builds only: `TSE_MAP_WINDOW_COVERS=1` opens the window at the main window's size
+/// (`TSE_WINDOW`), centred as it is, so it covers it and `scripts/drive.sh` takes its picture.
+fn size_covering_main() -> Option<gpui_kit::Size<gpui_kit::Pixels>> {
+    if !cfg!(debug_assertions) || std::env::var_os("TSE_MAP_WINDOW_COVERS").is_none() {
+        return None;
+    }
+    crate::dev_window_size()
+}
+
 /// The map window, as Live keeps it while it's open.
 pub struct MapWindow {
     handle: AnyWindowHandle,
@@ -52,7 +61,7 @@ impl MapWindow {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                 None,
-                size(px(OPENS_AT.0), px(OPENS_AT.1)),
+                size_covering_main().unwrap_or(size(px(OPENS_AT.0), px(OPENS_AT.1))),
                 cx,
             ))),
             window_min_size: Some(size(px(SMALLEST.0), px(SMALLEST.1))),
