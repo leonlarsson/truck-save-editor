@@ -1209,16 +1209,16 @@ impl Session {
         }
     }
 
-    /// Whether buying trucks online is shut in the save as it'll be written (the used trucks
-    /// included): what Quick start can open.
+    /// Whether buying trucks online is shut in the save as it'll be written (or the used trucks,
+    /// or the map of truck dealers it's on): what Quick start can open.
     pub fn is_online_dealer_locked(&self) -> bool {
         save::locked_screens(&self.preview())
             .iter()
             .any(|screen| save::BUY_ONLINE_SCREENS.contains(&screen.as_str()))
     }
 
-    /// Whether the save as it'll be written has a truck dealer discovered: buying online is on
-    /// the map of truck dealers, which opens with the first.
+    /// Whether the save as it'll be written has a truck dealer discovered: Buy online is on the
+    /// map of truck dealers, which lists only those.
     pub fn has_dealer(&self) -> bool {
         !save::unlocked(&self.preview(), Place::Dealer).is_empty()
     }
@@ -3958,10 +3958,10 @@ mod tests {
 
     #[gpui_kit::test]
     fn quick_start_opens_buying_online_for_a_career_without_trucks(cx: &mut TestAppContext) {
-        // No truck, one dealer found, buying online and the used trucks shut.
+        // No truck, one dealer found, the dealer map, buying online and the used trucks shut.
         let text = SAVE.replace(
             " mechanical: 0\r\n",
-            " mechanical: 0\r\n unlocked_dealers: 1\r\n unlocked_dealers[0]: lyon\r\n screen_access_list: 3\r\n screen_access_list[0]: \"truck.eshop\"\r\n screen_access_list[1]: \"truck.eshop.used_trucks\"\r\n screen_access_list[2]: \"screen.bank\"\r\n",
+            " mechanical: 0\r\n unlocked_dealers: 1\r\n unlocked_dealers[0]: lyon\r\n screen_access_list: 4\r\n screen_access_list[0]: \"truck.dealer_map\"\r\n screen_access_list[1]: \"truck.eshop\"\r\n screen_access_list[2]: \"truck.eshop.used_trucks\"\r\n screen_access_list[3]: \"screen.bank\"\r\n",
         );
         let session = session_of(&text, cx);
         cx.update(|cx| {

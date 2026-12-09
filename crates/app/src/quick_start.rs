@@ -122,7 +122,7 @@ impl QuickStart {
             Choice::OnlineDealer if !session.is_online_dealer_locked() => {
                 Some(t!(cx, "quick-start-online-dealer-open"))
             }
-            // Buy online is on the map of truck dealers, which opens with the first dealer found:
+            // Buy online is on the map of truck dealers, which lists only the dealers found:
             // without one, buying online would be open with no way to it.
             Choice::OnlineDealer => {
                 let unlocks_dealers = self.chosen.contains(&Choice::Dealers)
