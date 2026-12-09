@@ -22,6 +22,7 @@ The editor tells you when a newer version is out: when it starts, it asks GitHub
 - **The game on the map while you play**: where you are, the way you're heading, the road you've driven this session behind you, and a flag on your job's destination.
 - **Your drive in numbers**: speed against the limit, gear, fuel and range, rest, the game's clock, and your vehicle's wear.
 - **Your job** along the foot of the map, with how far is left and when it's due; **this session** in totals (driven, earned, XP, fines and tolls) with what just happened.
+- **The map in a window of its own**, for a second screen or a stream (OBS's Window Capture): its own settings and panels, and its buttons hidden while you're not using it.
 - It works through a small plugin for the game's own SDK, which the editor adds to the game's folder when you ask and removes again at any time. It only reads, and nothing leaves your PC. Both games, in each one's units.
 
 <img alt="Live while driving in American Truck Simulator: the map follows the player, with speed over the limit, fuel, wear and the session's fines in cards over it" src="docs/screenshots/live.gif">
@@ -48,7 +49,7 @@ The editor tells you when a newer version is out: when it starts, it asks GitHub
 - Every truck skill, and ADR classes, with Max all.
 - Your headquarters city, your company's name and the profile's name.
 - **Your day**: rest (no tiredness, no break due), clear your police record, repair the cargo you're carrying, and set the clock to the morning, noon, evening or night.
-- **Quick start** for a fresh career: a rich start, everything unlocked, or your own picks, in one go.
+- **Quick start** for a fresh career: a rich start, everything unlocked (every dealer and agency, and buying trucks online), or your own picks, in one go.
 - **DLC and mods**: what the save was made with, and whether each is installed.
 
 ### Coach career
@@ -177,7 +178,7 @@ A page of its own, for saves with a coach career:
 - Uses the game's own data from your install: level tables, rank names, skill limits, city names, icons, truck parts and the map, so it stays right when the game changes.
 - **Report a problem** opens a GitHub issue filled in with what helps; after a crash, the editor offers to report what happened. Nothing is sent without you posting it.
 - The save's menu at the top of the sidebar: switch to another save, or restore a backup.
-- Settings, the editor's own: the language, the theme, the backups folder, updates, and resetting them (your themes stay unless you say otherwise).
+- Settings, the editor's own: the language, the theme, the backups folder, updates, Live's log (off unless you turn it on), and resetting them (your themes stay unless you say otherwise).
 
 ## Staying compatible
 
