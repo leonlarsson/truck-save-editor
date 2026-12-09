@@ -34,6 +34,9 @@ pub struct Session {
     /// The game's viewpoints the save may have (its map DLCs'), by their cutscene's map item id:
     /// what Visit every viewpoint covers. Set by the workspace.
     game_viewpoints: Vec<u64>,
+    /// How many trucks of its own open buying trucks online: the installed game's number once its
+    /// data is read (set by the workspace), the game's usual one before.
+    trucks_for_online: usize,
     /// The photo trophies captured in this profile (its album; read only).
     captured_landmarks: BTreeSet<String>,
     /// The profile's `profile.sii`, as on disk. Held only to write it back with a new company
@@ -196,6 +199,9 @@ struct Pending {
     /// Viewpoints (by map item id) to mark as visited, and to forget as never found.
     visited_viewpoints: BTreeSet<u64>,
     forgotten_viewpoints: BTreeSet<u64>,
+    /// Whether to open buying trucks online and the used trucks, whatever the career holds
+    /// (Quick start, issue #11).
+    open_online_dealer: bool,
 }
 
 /// Changes to the coach career's numbers (see `save::coach_stats`): each is a line of its own.
@@ -258,6 +264,7 @@ impl Pending {
             new_jobs: Vec::new(),
             visited_viewpoints: BTreeSet::new(),
             forgotten_viewpoints: BTreeSet::new(),
+            open_online_dealer: false,
         }
     }
 
@@ -319,6 +326,8 @@ pub struct QuickStartPlan {
     /// Buy (or make large) the garage in the headquarters city.
     pub hq_garage: bool,
     pub visit_cities: bool,
+    /// Open buying trucks online, whatever the career holds.
+    pub online_dealer: bool,
     /// Dealers and agencies to unlock (the cities the game has them in), when asked for.
     pub dealers: Option<BTreeSet<String>>,
     pub recruitments: Option<BTreeSet<String>>,
@@ -557,6 +566,7 @@ impl Session {
             profile_file: save::load_profile_file(&profile.dir).ok(),
             game_cities: Vec::new(),
             game_viewpoints: Vec::new(),
+            trucks_for_online: profile.game.trucks_for_online_dealer(),
             captured_landmarks: save::read_captured_landmarks(&profile.dir),
             pending: Pending::none(career.clone()),
             undo: Vec::new(),
@@ -801,6 +811,9 @@ impl Session {
             }
             if plan.visit_cities {
                 pending.visit_all();
+            }
+            if plan.online_dealer {
+                pending.open_online_dealer = true;
             }
             for (place, cities) in [
                 (Place::Dealer, &plan.dealers),
@@ -1076,6 +1089,7 @@ impl Session {
                     || !self.pending.forgotten_viewpoints.is_empty(),
             )
             + usize::from(self.pending.roads.is_some())
+            + usize::from(self.pending.open_online_dealer)
     }
 
     /// Every city with how often it was visited, as it'll be after saving: the save's, and the
@@ -1182,6 +1196,31 @@ impl Session {
             self.game_viewpoints = viewpoints;
             cx.notify();
         }
+    }
+
+    /// How many trucks of its own open buying trucks online, as the installed game says (see
+    /// `trucks_for_online`): not a change, but saving opens it by that number, so the preview is
+    /// made again.
+    pub fn set_trucks_for_online(&mut self, count: usize, cx: &mut Context<Self>) {
+        if self.trucks_for_online != count {
+            self.trucks_for_online = count;
+            self.forget_preview();
+            cx.notify();
+        }
+    }
+
+    /// Whether buying trucks online is shut in the save as it'll be written (the used trucks
+    /// included): what Quick start can open.
+    pub fn is_online_dealer_locked(&self) -> bool {
+        save::locked_screens(&self.preview())
+            .iter()
+            .any(|screen| save::BUY_ONLINE_SCREENS.contains(&screen.as_str()))
+    }
+
+    /// Whether the save as it'll be written has a truck dealer discovered: buying online is on
+    /// the map of truck dealers, which opens with the first.
+    pub fn has_dealer(&self) -> bool {
+        !save::unlocked(&self.preview(), Place::Dealer).is_empty()
     }
 
     /// The viewpoints' states as they'll be after saving, by map item id (others aren't found).
@@ -2290,6 +2329,14 @@ impl Session {
                 ),
             );
         }
+        if self.pending.open_online_dealer {
+            add(
+                &map,
+                t!(cx, "buy-online"),
+                t!(cx, "buy-online-locked"),
+                t!(cx, "buy-online-unlocked"),
+            );
+        }
         if !self.pending.visited_viewpoints.is_empty()
             || !self.pending.forgotten_viewpoints.is_empty()
         {
@@ -3004,9 +3051,14 @@ impl Session {
             let cities: Vec<String> = self.pending.locks(place).iter().cloned().collect();
             save::lock(&mut slot.game, place, &cities);
         }
-        // Screens the career has earned by what it now holds (an own truck or trailer, an unlocked
-        // agency) open, as the game opens them when it sells or discovers one (`save::screens`).
-        save::unlock_earned_screens(&mut slot.game);
+        // Buying trucks online, opened by Quick start whatever the career holds (issue #11).
+        if self.pending.open_online_dealer {
+            save::open_online_dealer(&mut slot.game);
+        }
+        // Screens the career has earned by what it now holds (an own truck or trailer, enough
+        // trucks to buy online, a discovered dealer or agency) open, as the game opens them when
+        // it sells or discovers one (`save::screens`).
+        save::unlock_earned_screens(&mut slot.game, self.trucks_for_online);
         // The game reads a save as one tree from the economy; drop anything an edit cut off
         // (a cancelled job's units, a reference cleared in All data).
         save::drop_unreachable(&mut slot.game);
@@ -3902,6 +3954,35 @@ mod tests {
             assert_eq!(session.change_count(), 0);
             assert!(!session.can_undo());
         });
+    }
+
+    #[gpui_kit::test]
+    fn quick_start_opens_buying_online_for_a_career_without_trucks(cx: &mut TestAppContext) {
+        // No truck, one dealer found, buying online and the used trucks shut.
+        let text = SAVE.replace(
+            " mechanical: 0\r\n",
+            " mechanical: 0\r\n unlocked_dealers: 1\r\n unlocked_dealers[0]: lyon\r\n screen_access_list: 3\r\n screen_access_list[0]: \"truck.eshop\"\r\n screen_access_list[1]: \"truck.eshop.used_trucks\"\r\n screen_access_list[2]: \"screen.bank\"\r\n",
+        );
+        let session = session_of(&text, cx);
+        cx.update(|cx| {
+            let session = session.read(cx);
+            assert!(session.is_online_dealer_locked());
+            assert!(session.has_dealer());
+        });
+        let plan = QuickStartPlan {
+            online_dealer: true,
+            ..QuickStartPlan::default()
+        };
+        session.update(cx, |session, cx| session.apply_quick_start(plan, cx));
+        cx.update(|cx| {
+            let session = session.read(cx);
+            assert!(!session.is_online_dealer_locked());
+            assert_eq!(save::locked_screens(&session.preview()), ["screen.bank"]);
+            assert_eq!(session.change_count(), 1);
+            assert_eq!(session.changes(cx).len(), 1);
+        });
+        session.update(cx, |session, cx| session.undo(cx));
+        cx.update(|cx| assert!(session.read(cx).is_online_dealer_locked()));
     }
 
     #[gpui_kit::test]

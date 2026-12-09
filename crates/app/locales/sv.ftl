@@ -345,6 +345,9 @@ quick-start-no-coaches = Den här sparfilen har ingen busskarriär (Coaches-DLC)
 quick-start-no-hq = Den här sparfilen har ingen huvudkontorsstad än.
 quick-start-hq-large = Garaget vid ditt huvudkontor är redan stort.
 quick-start-needs-game = Kräver att spelet är installerat på den här datorn: dess data berättar vilka städer som har dem.
+quick-start-online-dealer = Lås upp köp av lastbilar online
+quick-start-online-dealer-open = Du kan redan köpa lastbilar online.
+quick-start-online-dealer-needs-dealer = Kräver att en lastbilshandlare har hittats: kryssa i Lås upp alla handlare också.
 
 ## Settings
 
@@ -738,6 +741,9 @@ map-recruitments-summary = { $unlocked } av { $count ->
 map-unlocked-count = { $count } upplåsta
 map-unlocked-of = { $unlocked } av { $count } upplåsta
 map-unlock-dealers = Lås upp alla handlare
+buy-online = Köp av lastbilar online
+buy-online-locked = Låst
+buy-online-unlocked = Upplåst
 map-unlock-dealers-tooltip = Lås upp lastbilshandlaren i varje stad som har en, som om du hade kört förbi alla.
 map-unlock-recruitments = Lås upp alla byråer
 map-unlock-recruitments-tooltip = Lås upp rekryteringsbyrån i varje stad som har en, som om du hade kört förbi alla.

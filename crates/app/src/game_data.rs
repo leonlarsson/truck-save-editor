@@ -482,6 +482,12 @@ pub fn adr_icon(cx: &App, bit: usize) -> Option<Arc<GameIcon>> {
     data(cx)?.adr_icon(bit)
 }
 
+/// How many trucks of its own a career needs to buy trucks online, as the installed game says.
+/// `None` without the game's data.
+pub fn trucks_for_online(cx: &App) -> Option<usize> {
+    data(cx)?.trucks_for_online()
+}
+
 /// The game's own text for a key, if the game was found and has it.
 pub fn text(cx: &App, key: &str) -> Option<String> {
     data(cx)?.text(key).filter(|text| !text.is_empty())

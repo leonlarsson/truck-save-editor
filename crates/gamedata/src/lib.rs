@@ -86,6 +86,9 @@ pub struct GameData {
     city_dlcs: BTreeMap<String, String>,
     /// Cities with a truck dealer.
     dealer_cities: BTreeSet<String>,
+    /// How many trucks of its own a career needs to buy trucks online (`truck_count_for_online`
+    /// in `def/economy_data.sii`).
+    trucks_for_online: Option<usize>,
     /// City token → its country's short code (`verona` → `I`).
     city_country_codes: BTreeMap<String, String>,
     /// City token → its country's (or state's) token (`verona` → `italy`).
@@ -142,6 +145,15 @@ impl GameData {
             data.coach_ranks = coach_ranks;
         }
         data.photo_album = photo_album::read(&mut definitions);
+        data.trucks_for_online = read_document(&mut definitions, "/def/economy_data.sii")
+            .ok()
+            .and_then(|document| {
+                document
+                    .first_of_kind("economy_data")
+                    .and_then(|economy| economy.single("truck_count_for_online"))
+                    .and_then(sii::value::parse_i64)
+            })
+            .and_then(|count| usize::try_from(count).ok());
         data.agency_models = prefabs::agency_models(install_dir);
         let skills = read_skills(&mut definitions).unwrap_or_default();
         data.skill_max = skills.limits;
@@ -379,6 +391,12 @@ impl GameData {
             &self.truck_logos
         };
         logos.get(brand).cloned()
+    }
+
+    /// How many trucks of its own a career needs to buy trucks online, as the installed game
+    /// says. `None` if its economy definitions couldn't be read.
+    pub fn trucks_for_online(&self) -> Option<usize> {
+        self.trucks_for_online
     }
 
     /// Cities with a truck dealer, in the installed game and its map DLCs. Empty if the game's
