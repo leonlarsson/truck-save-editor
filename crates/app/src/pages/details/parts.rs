@@ -540,16 +540,24 @@ pub fn open(
     let Some(models) = Models::new(cx) else {
         return;
     };
+    let name = {
+        let vehicles = session.read(cx).vehicles();
+        vehicles
+            .iter()
+            .find(|known| known.id == vehicle)
+            .and_then(|vehicle| game_data::model_name(cx, vehicle))
+    };
+    let title = name.map_or_else(
+        || t!(cx, "parts-title"),
+        |name| t!(cx, "parts-title-of", name = name),
+    );
     let view = cx.new(|cx| {
         let mut view = PartsWindow::new(session, vehicle, models, window, cx);
         view.wanted = wanted;
         view
     });
-    window.open_dialog(cx, move |dialog, window, cx| {
+    window.open_dialog(cx, move |dialog, window, _| {
         let width = (window.viewport_size().width - px(64.)).min(px(1080.));
-        dialog
-            .title(t!(cx, "parts-title"))
-            .width(width)
-            .child(view.clone())
+        dialog.title(title.clone()).width(width).child(view.clone())
     });
 }

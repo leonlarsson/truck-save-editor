@@ -1111,6 +1111,7 @@ preview-missing = { $count ->
    *[other] { $count } parts aren't shown. They're from a mod, or a DLC you don't have installed.
 }
 parts-title = Parts
+parts-title-of = Parts: { $name }
 parts-area = Area
 parts-none = None
 parts-other-dlcs = There are more parts in DLCs this save doesn't have: { $dlcs }

@@ -982,6 +982,7 @@ preview-title = 3D 视图
 preview-large = 放大查看
 preview-missing = 有 { $count } 个部件未显示：它们来自模组或未安装的 DLC。
 parts-title = 部件
+parts-title-of = 部件：{ $name }
 parts-area = 部位
 parts-none = 无
 parts-other-dlcs = 此存档没有的 DLC 中还有更多部件：{ $dlcs }

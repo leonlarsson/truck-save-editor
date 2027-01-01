@@ -1114,6 +1114,7 @@ preview-missing = { $count ->
    *[other] { $count } Teile werden nicht gezeigt. Sie stammen aus einer Mod oder einem DLC, das du nicht installiert hast.
 }
 parts-title = Teile
+parts-title-of = Teile: { $name }
 parts-area = Bereich
 parts-none = Keins
 parts-other-dlcs = Weitere Teile gibt es in DLCs, die dieser Spielstand nicht hat: { $dlcs }

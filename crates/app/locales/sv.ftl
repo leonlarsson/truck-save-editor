@@ -1111,6 +1111,7 @@ preview-missing = { $count ->
    *[other] { $count } delar visas inte. De är från en modd, eller en DLC du inte har installerad.
 }
 parts-title = Delar
+parts-title-of = Delar: { $name }
 parts-area = Område
 parts-none = Ingen
 parts-other-dlcs = Det finns fler delar i DLC:er som sparfilen inte har: { $dlcs }

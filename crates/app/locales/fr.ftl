@@ -1119,6 +1119,7 @@ preview-missing = { $count ->
    *[other] { $count } pièces ne sont pas affichées. Elles viennent d'un mod, ou d'un DLC que tu n'as pas installé.
 }
 parts-title = Pièces
+parts-title-of = Pièces : { $name }
 parts-area = Zone
 parts-none = Aucune
 parts-other-dlcs = Il y a d'autres pièces dans des DLC que cette sauvegarde n'a pas : { $dlcs }

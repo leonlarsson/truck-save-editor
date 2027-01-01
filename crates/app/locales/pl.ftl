@@ -1168,6 +1168,7 @@ preview-missing = { $count ->
    *[other] { $count } części nie jest pokazanych: pochodzą z moda lub niezainstalowanego DLC.
 }
 parts-title = Części
+parts-title-of = Części: { $name }
 parts-area = Miejsce
 parts-none = Brak
 parts-other-dlcs = Więcej części jest w DLC, których ten zapis nie ma: { $dlcs }
