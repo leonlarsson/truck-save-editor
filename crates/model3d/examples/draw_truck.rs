@@ -25,7 +25,10 @@ fn main() {
     let mut library = model3d::Library::open(std::path::Path::new(game));
     println!("archives opened in {:?}", started.elapsed());
     let mut seen = Vec::new();
-    for vehicle in document.units_of_kind("vehicle") {
+    for vehicle in document
+        .units_of_kind("vehicle")
+        .chain(document.units_of_kind("trailer"))
+    {
         let mut parts = save::vehicle_accessories(&document, &vehicle.id);
         let Some(model) = parts.iter().find_map(|part| {
             let folder = part.data_path.strip_suffix("/data.sii")?;

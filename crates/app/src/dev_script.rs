@@ -22,7 +22,10 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{Context, Window};
+use gpui_kit::{
+    Context, InputEvent as _, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    PlatformInput, ScrollDelta, ScrollEvent, Window, point, px,
+};
 
 use crate::pages::Page;
 use crate::workspace::Workspace;
@@ -38,6 +41,8 @@ pub enum Step {
     ThemeNamed(crate::themes::ThemeId),
     Run(String),
     Open(save::VehicleKind),
+    /// Opens the first of these in 3D, as its panel's Larger view does (`open 3d trailer`).
+    OpenIn3d(save::VehicleKind),
     /// Opens the panel of the first truck in a garage with a hired driver (`true`) or with no
     /// driver (`false`).
     OpenTruckWithDriver(bool),
@@ -48,6 +53,12 @@ pub enum Step {
     CopyOutfit(String),
     /// Presses a key, as on the keyboard (`left`, `right`, `escape`, `enter`).
     Key(&'static str),
+    /// Clicks a place in the window, in the pixels of its picture (`click 834 272`): the app's own
+    /// event, so no pointer moves.
+    Click(f32, f32),
+    /// Turns the mouse wheel over a place, this many notches up (`scroll 1000 150 3`), or down
+    /// (`-3`).
+    Scroll(f32, f32, f32),
     /// Wrapped as after exporting a picture (`false`) or a folder of slides (`true`).
     Exported(bool),
     /// Opens the panel of the company's first garage with a free driver slot (else its first).
@@ -103,6 +114,8 @@ pub fn parse(text: &str) -> Vec<Step> {
                 name => crate::themes::ThemeId::from_code(name).map(Step::ThemeNamed),
             },
             "run" if !rest.is_empty() => Some(Step::Run(rest.to_string())),
+            "click" => numbers(rest).map(|[x, y]| Step::Click(x, y)),
+            "scroll" => numbers(rest).map(|[x, y, notches]| Step::Scroll(x, y, notches)),
             "pick" => rest.parse().ok().map(Step::Pick),
             "find" if !rest.is_empty() => Some(Step::Find(rest.to_string())),
             "find-text" if !rest.is_empty() => Some(Step::FindText(rest.to_string())),
@@ -150,6 +163,9 @@ pub fn parse(text: &str) -> Vec<Step> {
                 "truck-fill" => Some(Step::OpenTruckFill),
                 "truck-driven" => Some(Step::OpenTruckWithDriver(true)),
                 "truck-driverless" => Some(Step::OpenTruckWithDriver(false)),
+                "3d truck" => Some(Step::OpenIn3d(save::VehicleKind::Truck)),
+                "3d trailer" => Some(Step::OpenIn3d(save::VehicleKind::Trailer)),
+                "3d coach" => Some(Step::OpenIn3d(save::VehicleKind::Coach)),
                 _ => rest.strip_prefix("parts ").map(|rest| {
                     let (model, part) = rest.split_once(' ').unwrap_or((rest, ""));
                     Step::OpenParts(model.to_string(), part.to_string())
@@ -243,6 +259,8 @@ pub fn act(
 ) {
     // Whether the step opens Fill with trucks rather than the garage's own panel.
     let step_fills = step == Step::OpenTruckFill;
+    // Whether it opens the vehicle in 3D rather than its panel.
+    let is_in_3d = matches!(step, Step::OpenIn3d(_));
     match step {
         Step::Page(page) => workspace.go_to(page, cx),
         Step::ThemeNamed(theme) => {
@@ -257,7 +275,7 @@ pub fn act(
             Some(command) => workspace.run(command, window, cx),
             None => eprintln!("TSE_SCRIPT: no palette command is called {name}"),
         },
-        Step::Open(kind) => {
+        Step::Open(kind) | Step::OpenIn3d(kind) => {
             let vehicle = session.as_ref().and_then(|session| {
                 session
                     .read(cx)
@@ -266,6 +284,9 @@ pub fn act(
                     .find(|vehicle| vehicle.kind == kind)
             });
             match (session, vehicle) {
+                (Some(session), Some(vehicle)) if is_in_3d => {
+                    crate::pages::details::open_in_3d(session, &vehicle, window, cx)
+                }
                 (Some(session), Some(vehicle)) => {
                     crate::pages::details::open_vehicle(session, &vehicle, window, cx)
                 }
@@ -322,6 +343,49 @@ pub fn act(
             }),
             Err(_) => eprintln!("TSE_SCRIPT: can't press {key}"),
         },
+        Step::Click(x, y) => {
+            let (position, button) = (point(px(x), px(y)), MouseButton::Left);
+            send(
+                window,
+                cx,
+                vec![
+                    MouseMoveEvent {
+                        position,
+                        ..MouseMoveEvent::default()
+                    }
+                    .to_platform_input(),
+                    MouseDownEvent {
+                        button,
+                        position,
+                        click_count: 1,
+                        ..MouseDownEvent::default()
+                    }
+                    .to_platform_input(),
+                    MouseUpEvent {
+                        button,
+                        position,
+                        click_count: 1,
+                        ..MouseUpEvent::default()
+                    }
+                    .to_platform_input(),
+                ],
+            );
+        }
+        Step::Scroll(x, y, notches) => {
+            let position = point(px(x), px(y));
+            let moved = MouseMoveEvent {
+                position,
+                ..MouseMoveEvent::default()
+            };
+            let scrolled = ScrollEvent {
+                position,
+                // Three lines a notch, as Windows has it unless it's changed.
+                delta: ScrollDelta::Lines(point(0., notches * 3.)),
+                ..ScrollEvent::default()
+            };
+            let events = vec![moved.to_platform_input(), scrolled.to_platform_input()];
+            send(window, cx, events);
+        }
         Step::OpenGarage | Step::OpenTruckFill => {
             let garage = session.as_ref().and_then(|session| {
                 let garages = session.read(cx).garages();
@@ -376,6 +440,25 @@ pub fn act(
     }
 }
 
+/// Exactly this many numbers, with spaces between.
+fn numbers<const COUNT: usize>(text: &str) -> Option<[f32; COUNT]> {
+    let numbers: Option<Vec<f32>> = text
+        .split_whitespace()
+        .map(|number| number.parse().ok())
+        .collect();
+    numbers?.try_into().ok()
+}
+
+/// Gives the window the mouse's events, after this step: their handlers may update the workspace,
+/// which the step is running inside of.
+fn send(window: &mut Window, cx: &mut Context<Workspace>, events: Vec<PlatformInput>) {
+    window.defer(cx, move |window, cx| {
+        for event in events {
+            window.dispatch_event(event, cx);
+        }
+    });
+}
+
 /// The save's first truck or coach whose model's id has this in it.
 fn of_model(
     session: &gpui_kit::Entity<crate::session::Session>,
@@ -397,7 +480,7 @@ mod tests {
     #[test]
     fn reads_a_script() {
         let steps = parse(
-            "# a note\npage gallery\ntheme dark\ntheme night-cab\ntheme no-such-theme\nundrivable shown\nrun Visit every city\nopen trailer\nsave-over\nclose\nwait 500\nshot gallery-dark\nfly away\n",
+            "# a note\npage gallery\ntheme dark\ntheme night-cab\ntheme no-such-theme\nundrivable shown\nrun Visit every city\nopen trailer\nsave-over\nclose\nwait 500\nclick 10 20\nclick 10\nscroll 10 20 -3\nshot gallery-dark\nfly away\n",
         );
         assert_eq!(
             steps,
@@ -413,6 +496,8 @@ mod tests {
                 Step::SaveOver,
                 Step::Close,
                 Step::Wait(500),
+                Step::Click(10.0, 20.0),
+                Step::Scroll(10.0, 20.0, -3.0),
                 Step::Shot("gallery-dark".to_string()),
             ]
         );

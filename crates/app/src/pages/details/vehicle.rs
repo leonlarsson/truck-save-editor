@@ -68,7 +68,7 @@ pub struct VehicleDetail {
     wear: Vec<WearSlider>,
     /// The paint job and its colours (`None` for a vehicle without paint the editor knows).
     paint: Option<Entity<super::paint::PaintEditor>>,
-    /// The vehicle in 3D (trucks and coaches).
+    /// The vehicle in 3D.
     preview: Option<Entity<VehiclePreview>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -173,13 +173,10 @@ impl VehicleDetail {
             }
         }
         let models = Models::new(cx);
-        let preview = vehicle
-            .as_ref()
-            .filter(|v| matches!(v.kind, VehicleKind::Truck | VehicleKind::Coach))
-            .map(|_| {
-                let (session, id) = (session.clone(), id.clone());
-                cx.new(|cx| VehiclePreview::new(session, id, models, cx))
-            });
+        let preview = vehicle.as_ref().map(|_| {
+            let (session, id) = (session.clone(), id.clone());
+            cx.new(|cx| VehiclePreview::new(session, id, models, cx))
+        });
         let unit = session.read(cx).unit(&id);
         let wear: Vec<WearSlider> = PARTS
             .iter()
@@ -641,7 +638,9 @@ impl Render for VehicleDetail {
             .children(self.preview.clone().map(|preview| {
                 let (session, id) = (self.session.clone(), self.id.clone());
                 let has_game = game_data::has_data(cx);
-                v_flex().gap_2().child(preview).child(
+                // A trailer's parts can't be changed here (yet), only looked at.
+                let has_parts = vehicle.kind != VehicleKind::Trailer;
+                v_flex().gap_2().child(preview).children(has_parts.then(|| {
                     h_flex()
                         .gap_2()
                         .flex_wrap()
@@ -652,7 +651,7 @@ impl Render for VehicleDetail {
                                 .label(t!(cx, "parts-change"))
                                 .disabled(!has_game)
                                 .tip(if has_game {
-                                    t!(cx, "parts-description")
+                                    t!(cx, "parts-change-tip")
                                 } else {
                                     t!(cx, "parts-needs-game")
                                 })
@@ -661,8 +660,8 @@ impl Render for VehicleDetail {
                                 }),
                         )
                         .child(self.copy_outfit_button(cx))
-                        .child(self.wear_outfit_button(cx)),
-                )
+                        .child(self.wear_outfit_button(cx))
+                }))
             }))
             .child(group(
                 t!(cx, "detail-about"),
@@ -1199,6 +1198,18 @@ pub fn open(
             .child(name.clone());
         sheet.title(title).size(px(SHEET_WIDTH)).child(view.clone())
     });
+}
+
+/// Opens a vehicle in 3D over the page, for the development script.
+pub fn open_in_3d(
+    session: Entity<Session>,
+    vehicle: &Vehicle,
+    window: &mut Window,
+    cx: &mut gpui_kit::App,
+) {
+    let (id, models) = (vehicle.id.clone(), Models::new(cx));
+    let preview = cx.new(|cx| VehiclePreview::new(session, id, models, cx));
+    super::preview::open_large(&preview, window, cx);
 }
 
 /// A colour scheme for a plate, in the plate colours list.

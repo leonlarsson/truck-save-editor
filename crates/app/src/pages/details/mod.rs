@@ -16,7 +16,7 @@ pub use city::{ShowOnMap, open as open_city};
 pub use driver::open as open_driver;
 pub use garage::open as open_garage;
 pub use parts::open as open_parts;
-pub use vehicle::open as open_vehicle;
+pub use vehicle::{open as open_vehicle, open_in_3d};
 
 use crate::ui::Tip as _;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};

@@ -1,7 +1,7 @@
 //! A truck's or coach's parts, in a window of their own: the vehicle in 3D on the left, and on
-//! the right, one area at a time (bumpers, lights, wheels), every slot with its part's picture
-//! and a list of the parts that fit there. The game has names and pictures for its parts but none
-//! for the slots, so the picture says which is which.
+//! the right, one area at a time (bumpers, lights, wheels), every slot with its name, its part's
+//! picture and a list of the parts that fit there. The game has names and pictures for its parts
+//! but none for the slots: those are the editor's own (`labels::part_slot_name`).
 //!
 //! Only what fits is offered (`model3d::Workshop`), from the base game and the DLCs the save was
 //! made with. Where a part brings others along (a bumper its fenders), all of it is one change.
@@ -26,7 +26,7 @@ use save::VehicleAccessory;
 use super::preview::{Models, VehiclePreview};
 use crate::game_data;
 use crate::i18n::t;
-use crate::labels::{PartArea, part_area};
+use crate::labels::{PartArea, part_area, part_slot_name};
 use crate::session::Session;
 use crate::ui::GameIconView;
 
@@ -48,8 +48,6 @@ struct Stock {
 struct SlotRow {
     slot: String,
     select: Entity<SelectState<SearchableVec<PartOption>>>,
-    /// What an empty slot says: an example of what goes there.
-    hint: SharedString,
     _subscription: Subscription,
 }
 
@@ -118,7 +116,7 @@ impl PartsWindow {
     ) -> Self {
         let preview = {
             let (session, vehicle, models) = (session.clone(), vehicle.clone(), models.clone());
-            cx.new(|cx| VehiclePreview::new(session, vehicle, Some(models), cx))
+            cx.new(|cx| VehiclePreview::new(session, vehicle, Some(models), cx).large())
         };
         let areas = cx.new(|cx| SelectState::new(SearchableVec::new(Vec::new()), None, window, cx));
         let _subscriptions = vec![
@@ -310,7 +308,7 @@ impl PartsWindow {
 
         let mut rows = Vec::new();
         for slot in areas.get(&self.area).into_iter().flatten() {
-            let Some((options, selected, hint)) = self.options(slot, cx) else {
+            let Some((options, selected)) = self.options(slot, cx) else {
                 continue;
             };
             let select = cx.new(|cx| {
@@ -333,7 +331,6 @@ impl PartsWindow {
             rows.push(SlotRow {
                 slot: slot.to_string(),
                 select,
-                hint,
                 _subscription,
             });
         }
@@ -379,13 +376,12 @@ impl PartsWindow {
         }
     }
 
-    /// A slot's list: what fits, the one on now, and what to say when there's none. `None` for a
-    /// slot with nothing to offer (every part of it from a DLC the save doesn't have).
+    /// A slot's list: what fits, and the one on now. `None` for a slot with nothing to offer (every part of it from a DLC the save doesn't have).
     fn options(
         &self,
         slot: &str,
         cx: &gpui_kit::App,
-    ) -> Option<(Vec<PartOption>, Option<SharedString>, SharedString)> {
+    ) -> Option<(Vec<PartOption>, Option<SharedString>)> {
         let stock = self.stock.as_ref()?;
         let session = self.session.read(cx);
         let now = stock.worn.iter().find(|part| part.slot == slot);
@@ -414,10 +410,6 @@ impl PartsWindow {
         if options.is_empty() && now.is_none() {
             return None;
         }
-        let example = options
-            .first()
-            .map(|option| option.title.clone())
-            .unwrap_or_default();
         if now.is_some() && stock.workshop.can_be_empty(&stock.worn, slot) {
             options.insert(
                 0,
@@ -430,11 +422,7 @@ impl PartsWindow {
             // The one it has, and nothing else: no choice to show.
             return None;
         }
-        Some((
-            options,
-            now.map(|part| part.path.clone().into()),
-            t!(cx, "parts-empty", part = example),
-        ))
+        Some((options, now.map(|part| part.path.clone().into())))
     }
 }
 
@@ -461,6 +449,7 @@ impl Render for PartsWindow {
                 .children(self.rows.iter().map(|row| {
                     let has_part = stock.worn.iter().any(|part| part.slot == row.slot);
                     let picture = stock.pictures.get(&row.slot).cloned();
+                    let name = part_slot_name(cx, &row.slot);
                     h_flex()
                         .gap_3()
                         .items_center()
@@ -484,11 +473,17 @@ impl Render for PartsWindow {
                                 })),
                         )
                         .child(
-                            div().flex_1().min_w_0().child(
-                                crate::ui::select(&row.select)
-                                    .small()
-                                    .placeholder(row.hint.clone()),
-                            ),
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .gap_1()
+                                .child(div().text_sm().child(name.clone()))
+                                .child(
+                                    crate::ui::select(&row.select)
+                                        .small()
+                                        .accessibility_label(name)
+                                        .placeholder(t!(cx, "parts-none")),
+                                ),
                         )
                 }))
                 .children((!self.other_dlcs.is_empty()).then(|| {
@@ -500,39 +495,31 @@ impl Render for PartsWindow {
                     ))
                 })),
         };
-        v_flex()
-            .gap_3()
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(t!(cx, "parts-description")),
-            )
-            .child(
-                h_flex()
-                    .gap_4()
-                    .items_start()
-                    .child(div().flex_1().min_w_0().child(self.preview.clone()))
-                    .child(
-                        v_flex()
-                            .w(rems(21.))
-                            .flex_shrink_0()
-                            .gap_3()
-                            .child(
-                                crate::ui::select(&self.areas)
-                                    .accessibility_label(t!(cx, "parts-area"))
-                                    .placeholder(t!(cx, "parts-area")),
-                            )
-                            .child(
-                                div()
-                                    .id("parts-list")
-                                    .h(height - px(48.))
-                                    .overflow_y_scroll()
-                                    .pr_2()
-                                    .child(list),
-                            ),
-                    ),
-            )
+        v_flex().gap_3().child(
+            h_flex()
+                .gap_4()
+                .items_start()
+                .child(div().flex_1().min_w_0().child(self.preview.clone()))
+                .child(
+                    v_flex()
+                        .w(rems(21.))
+                        .flex_shrink_0()
+                        .gap_3()
+                        .child(
+                            crate::ui::select(&self.areas)
+                                .accessibility_label(t!(cx, "parts-area"))
+                                .placeholder(t!(cx, "parts-area")),
+                        )
+                        .child(
+                            div()
+                                .id("parts-list")
+                                .h(height - px(48.))
+                                .overflow_y_scroll()
+                                .pr_2()
+                                .child(list),
+                        ),
+                ),
+        )
     }
 }
 

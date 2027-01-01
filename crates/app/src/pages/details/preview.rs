@@ -1,6 +1,8 @@
-//! A truck or coach in 3D, at the top of its panel: the game's own models, put together from the
-//! vehicle's parts and drawn by the `model3d` crate. It follows the session's preview of the save,
-//! so a new colour or part shows at once. Dragging, or the arrow keys, turn it.
+//! A truck, coach or trailer in 3D, at the top of its panel: the game's own models, put together
+//! from the vehicle's parts and drawn by the `model3d` crate. It follows the session's preview of
+//! the save, so a new colour or part shows at once. Dragging, or the arrow keys, turn it, and the
+//! wheel zooms: in the panel only once it's been clicked, so it doesn't stop the panel scrolling.
+//! `open_large` shows it nearly as large as the window.
 //!
 //! Reading, putting together and drawing all run in the background: one at a time, the newest
 //! wanted last, so a fast drag never piles up work.
@@ -9,13 +11,19 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, button::ButtonGroup, h_flex, v_flex};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{
+    ActiveTheme as _, Icon, Sizable as _, WindowExt as _, button::ButtonGroup, h_flex, v_flex,
+};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AppContext as _, Bounds, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
-    Pixels, Point, Render, RenderImage, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Window, canvas, div, img, rems,
+    AppContext as _, Bounds, Context, DispatchPhase, Entity, FocusHandle, HitboxBehavior,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Render, RenderImage,
+    ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
+    Window, canvas, div, img, px, rems,
 };
 use model3d::{Library, Paint, Scene, View};
 use save::VehicleAccessory;
@@ -29,6 +37,19 @@ use crate::ui::{Tip as _, to_rgb8};
 const TURN_PER_PIXEL: f32 = 0.011;
 const TURN_PER_KEY: f32 = 0.2;
 const ZOOM_STEP: f32 = 1.25;
+/// How much a pixel of scrolling zooms (a notch of a wheel is about 60), and how long after the
+/// last of it the picture is drawn finely.
+const ZOOM_PER_PIXEL: f32 = 0.0025;
+const SCROLL_SETTLES: Duration = Duration::from_millis(180);
+
+/// Where a vehicle is shown.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// At the top of its panel, which scrolls.
+    Panel,
+    /// In a window of its own, or beside its list of parts.
+    Large,
+}
 
 /// The game's files as the preview and the list of parts share them. Opened on first use, in the
 /// background, and let go of with the panel (the textures take memory).
@@ -67,6 +88,7 @@ struct Look {
 }
 
 /// A vehicle put together, in its paint.
+#[derive(Clone)]
 struct Built {
     scene: Arc<Scene>,
     paint: Arc<Paint>,
@@ -75,11 +97,14 @@ struct Built {
 pub struct VehiclePreview {
     session: Entity<Session>,
     vehicle: String,
+    place: Place,
     models: Option<Models>,
     /// The parts and paint `built` was made from (or is being made from).
     parts: Vec<VehicleAccessory>,
     paint: Option<save::Paint>,
     built: Option<Built>,
+    /// In a panel: the picture was clicked and the pointer hasn't left it, so the wheel zooms.
+    takes_wheel: bool,
     version: u64,
     is_building: bool,
     /// The save changed while building: build again after.
@@ -87,6 +112,8 @@ pub struct VehiclePreview {
     view: View,
     /// Where a drag started, and the view then.
     drag: Option<(Point<Pixels>, View)>,
+    /// Runs while the wheel is zooming, and a moment after.
+    scrolling: Option<Task<()>>,
     picture: Option<Arc<RenderImage>>,
     /// What the picture was drawn for, and whether another is being drawn.
     drawn: Option<Look>,
@@ -116,15 +143,18 @@ impl VehiclePreview {
         let mut this = Self {
             session,
             vehicle,
+            place: Place::Panel,
             models,
             parts: Vec::new(),
             paint: None,
             built: None,
+            takes_wheel: false,
             version: 0,
             is_building: false,
             is_stale: false,
             view: View::default(),
             drag: None,
+            scrolling: None,
             picture: None,
             drawn: None,
             is_drawing: false,
@@ -135,6 +165,26 @@ impl VehiclePreview {
         };
         this.build(cx);
         this
+    }
+
+    /// For a window with room for it: the wheel zooms without a click first.
+    pub fn large(mut self) -> Self {
+        self.place = Place::Large;
+        self
+    }
+
+    /// The same vehicle from the same side, for a larger window: already put together, so it
+    /// shows at once.
+    fn larger(&self, cx: &mut Context<Self>) -> Self {
+        let (session, vehicle) = (self.session.clone(), self.vehicle.clone());
+        let mut larger = Self::new(session, vehicle, None, cx).large();
+        larger.models = self.models.clone();
+        larger.parts = self.parts.clone();
+        larger.paint = self.paint.clone();
+        larger.built = self.built.clone();
+        larger.view = self.view;
+        larger.build(cx);
+        larger
     }
 
     /// Puts the vehicle together as the save has it now, when its parts or paint changed.
@@ -199,8 +249,8 @@ impl VehiclePreview {
             view: self.view,
             size: (pixels(area.size.width), pixels(area.size.height)),
             background: to_rgb8(cx.theme().muted),
-            // Quicker and coarser while it's being turned.
-            is_smooth: self.drag.is_none(),
+            // Quicker and coarser while it's being turned or zoomed.
+            is_smooth: self.drag.is_none() && self.scrolling.is_none(),
         };
         if look.size.0 == 0 || look.size.1 == 0 || self.drawn.as_ref() == Some(&look) {
             return;
@@ -249,8 +299,30 @@ impl VehiclePreview {
     }
 
     fn zoom(&mut self, by: f32, cx: &mut Context<Self>) {
-        self.view.zoom = (self.view.zoom * by).clamp(1.0, 4.0);
+        self.view.zoom = zoomed(self.view.zoom, by);
         cx.notify();
+    }
+
+    /// The wheel over the picture. In a panel it scrolls the panel, unless the picture was
+    /// clicked first.
+    fn scroll(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
+        let is_taken = self.place == Place::Large || self.takes_wheel;
+        if !is_taken || self.message(cx).is_some() {
+            return;
+        }
+        cx.stop_propagation();
+        let pixels = f32::from(event.delta.pixel_delta(px(20.)).y).clamp(-180.0, 180.0);
+        if pixels == 0.0 {
+            return;
+        }
+        self.scrolling = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SCROLL_SETTLES).await;
+            let _ = this.update(cx, |this, cx| {
+                this.scrolling = None;
+                cx.notify();
+            });
+        }));
+        self.zoom((pixels * ZOOM_PER_PIXEL).exp(), cx);
     }
 
     fn press(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
@@ -295,6 +367,11 @@ fn turned(view: View, yaw: f32, pitch: f32) -> View {
     }
 }
 
+/// Closer or further, never further than the whole vehicle.
+fn zoomed(zoom: f32, by: f32) -> f32 {
+    (zoom * by).clamp(1.0, 4.0)
+}
+
 fn render_image(width: usize, height: usize, pixels: Vec<u8>) -> Option<RenderImage> {
     let (width, height) = (u32::try_from(width).ok()?, u32::try_from(height).ok()?);
     let buffer = image::RgbaImage::from_raw(width, height, pixels)?;
@@ -321,15 +398,25 @@ impl Render for VehiclePreview {
         let (muted, ring, border) = (theme.muted_foreground, theme.ring, theme.border);
         let area = self.area.clone();
         let entity = cx.entity().downgrade();
+        let wheel = entity.clone();
         let measure = canvas(
-            move |bounds, _, cx| {
+            move |bounds, window, cx| {
                 // Its size decides the picture's.
                 if area.get().map(|area| area.size) != Some(bounds.size) {
                     let _ = entity.update(cx, |_, cx| cx.notify());
                 }
                 area.set(Some(bounds));
+                window.insert_hitbox(bounds, HitboxBehavior::Normal)
             },
-            |_, _, _, _| {},
+            // A side panel scrolls in the capture phase, before any `on_scroll` in it is asked: the
+            // wheel has to be taken in that phase too, where what's inside goes first.
+            move |_, hitbox, window, _| {
+                window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Capture && hitbox.should_handle_scroll(window) {
+                        let _ = wheel.update(cx, |this, cx| this.scroll(event, cx));
+                    }
+                });
+            },
         );
         let stage = div()
             .id("vehicle-preview")
@@ -365,10 +452,19 @@ impl Render for VehiclePreview {
                 .on_key_down(cx.listener(|this, event, _, cx| this.press(event, cx)))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|this, event: &MouseDownEvent, _, _| {
+                    cx.listener(|this, event: &MouseDownEvent, window, cx| {
                         this.drag = Some((event.position, this.view));
+                        this.takes_wheel = true;
+                        // For the arrow keys. The panel around it would take the focus for itself
+                        // otherwise.
+                        this.focus.focus(window, cx);
+                        window.prevent_default();
                     }),
                 )
+                .on_hover(cx.listener(|this, is_over: &bool, _, _| {
+                    // Scrolling the panel past the picture never turns into zooming.
+                    this.takes_wheel &= *is_over;
+                }))
                 .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                     let Some((from, start)) = this.drag else {
                         return;
@@ -393,6 +489,31 @@ impl Render for VehiclePreview {
                         .clone()
                         .map(|picture| img(picture).absolute().size_full()),
                 )
+                .children((missing > 0).then(|| {
+                    // In the picture, where it moves nothing.
+                    div()
+                        .absolute()
+                        .top_2()
+                        .left_2()
+                        .right_2()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(t!(cx, "preview-missing", count = missing))
+                }))
+                .children((self.place == Place::Panel).then(|| {
+                    div().absolute().left_2().bottom_2().child(
+                        crate::ui::button("preview-large")
+                            .outline()
+                            .xsmall()
+                            .icon(Icon::new(IconName::Maximize2))
+                            .tip(t!(cx, "preview-large"))
+                            .accessibility_label(t!(cx, "preview-large"))
+                            .on_click({
+                                let preview = cx.entity();
+                                move |_, window, cx| open_large(&preview, window, cx)
+                            }),
+                    )
+                }))
                 .child(
                     div().absolute().right_2().bottom_2().child(
                         ButtonGroup::new("preview-zoom")
@@ -423,18 +544,17 @@ impl Render for VehiclePreview {
         v_flex()
             .gap_1()
             .child(stage)
-            .children(is_shown.then(|| {
+            // Always there, so nothing below moves when the picture comes.
+            .child(
                 div()
                     .text_xs()
                     .text_color(muted)
-                    .child(t!(cx, "preview-hint"))
-            }))
-            .children((is_shown && missing > 0).then(|| {
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(t!(cx, "preview-missing", count = missing))
-            }))
+                    .when(!is_shown, |hint| hint.invisible())
+                    .child(match self.place {
+                        Place::Panel => t!(cx, "preview-hint"),
+                        Place::Large => t!(cx, "preview-hint-large"),
+                    }),
+            )
     }
 }
 
@@ -444,6 +564,35 @@ impl VehiclePreview {
             cx.notify();
         }
     }
+}
+
+/// Opens a vehicle in 3D over the page, nearly as large as the window, as it's shown in
+/// `smaller` now.
+pub fn open_large(smaller: &Entity<VehiclePreview>, window: &mut Window, cx: &mut gpui_kit::App) {
+    let larger = smaller.update(cx, |smaller, cx| cx.new(|cx| smaller.larger(cx)));
+    let name = {
+        let preview = larger.read(cx);
+        let vehicles = preview.session.read(cx).vehicles();
+        vehicles
+            .iter()
+            .find(|vehicle| vehicle.id == preview.vehicle)
+            .and_then(|vehicle| game_data::model_name(cx, vehicle))
+    };
+    let title = name.map_or_else(|| t!(cx, "preview-title"), SharedString::from);
+    let focus = larger.read(cx).focus.clone();
+    window.open_dialog(cx, move |dialog, window, cx| {
+        let room = window.viewport_size();
+        // Under the title, with the hint below it.
+        let height = (room.height - px(190.)).max(px(200.));
+        larger.update(cx, |larger, _| larger.set_height(height));
+        dialog
+            .title(title.clone())
+            .margin_top(px(48.))
+            .width(room.width - px(64.))
+            .child(larger.clone())
+    });
+    // So the arrow keys turn it right away.
+    window.defer(cx, move |window, cx| focus.focus(window, cx));
 }
 
 #[cfg(test)]
@@ -461,5 +610,14 @@ mod tests {
         assert!(around.yaw > 6.0 && around.yaw < std::f32::consts::TAU);
         assert_eq!((around.pitch, around.zoom), (0.0, 2.0));
         assert_eq!(turned(view, 0.0, 9.0).pitch, 1.3);
+    }
+
+    #[test]
+    fn a_notch_of_the_wheel_zooms_a_little_and_back() {
+        let notch = (60.0 * ZOOM_PER_PIXEL).exp();
+        let closer = zoomed(2.0, notch);
+        assert!(closer > 2.2 && closer < 2.5);
+        assert!((zoomed(closer, 1.0 / notch) - 2.0).abs() < 0.001);
+        assert_eq!((zoomed(1.0, 0.5), zoomed(4.0, 2.0)), (1.0, 4.0));
     }
 }

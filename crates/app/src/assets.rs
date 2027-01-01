@@ -43,7 +43,8 @@ gpui_kit::assets::icon_assets!(
         Bus,
         Radio,
         Navigation,
-        PictureInPicture2
+        PictureInPicture2,
+        Maximize2
     ]
 );
 

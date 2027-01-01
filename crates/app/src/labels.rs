@@ -307,19 +307,19 @@ pub enum PartArea {
 pub fn part_area(slot: &str) -> PartArea {
     match slot {
         "f_bumper" | "bumper" | "bullbar" | "b_grill" | "f_grill" | "airdam" | "hl_guard"
-        | "b_detector" | "r_bumper" => PartArea::Bumpers,
+        | "r_bumper" => PartArea::Bumpers,
         "grill" | "c_grill" | "f_intake" | "f_intake_bar" | "f_intake_cab" | "f_intake_chs"
         | "f_intk_b_cab" | "f_intk_b_chs" | "f_inlay_cab" | "f_inlay_chs" | "f_wnd_frame"
         | "f_logo" | "f_chs_logo" | "f_badge" | "f_equip" | "f_banner" | "f_cab_trim" | "hood"
-        | "ornament" | "radiator" | "lghfender" => PartArea::Front,
+        | "ornament" | "radiator" | "lghfender" | "deflector" | "s_guard" => PartArea::Front,
         "f_light" | "f_light_bmp" | "f_light_chs" | "f_light_mid" | "f_light_top"
         | "f_turn_light" | "r_light" | "beacon" | "chs_beacon" | "cabflares" | "sideflares"
         | "topflares" | "s_reflector" => PartArea::Lights,
-        "sunshld" | "sunshield" | "r_grill" | "lampbar" | "deflector" | "cabdefl"
-        | "r_deflector" | "roof_window" | "l_horn" | "r_horn" | "horns" | "wing" => PartArea::Roof,
+        "sunshld" | "sunshield" | "r_grill" | "lampbar" | "cabdefl" | "r_deflector"
+        | "roof_window" | "l_horn" | "r_horn" | "horns" | "wing" => PartArea::Roof,
         "mirror" | "f_mirror" | "s_mirror" | "fl_mirror" | "fr_mirror" | "mir_guard"
         | "rv_mirror" => PartArea::Mirrors,
-        "doorhndl" | "doorstep" | "cab_doorstep" | "cab_door" | "s_panel" | "s_badge"
+        "doorhndl" | "doorstep" | "cab_doorstep" | "cab_door" | "s_panel" | "s_badge" | "badge"
         | "s_logo" | "s_deflector" | "s_equip" | "cor_def" | "s_strip" | "c_badge" | "decals"
         | "p_decal" | "warnsticker" | "hndrail" | "slp_hndl" | "slp_vent" | "f_window"
         | "filter" | "filters" | "filter_cover" => PartArea::CabSides,
@@ -327,7 +327,7 @@ pub fn part_area(slot: &str) -> PartArea {
         | "r_fendr_top" | "f_mudflap" | "r_mudflap" | "b_mudflap" | "mudflaps" | "mudguard" => {
             PartArea::Fenders
         }
-        "sideskirt" | "sideskrt_bar" | "sideskrt_hld" | "s_guard" | "tank" | "air_tank" => {
+        "sideskirt" | "sideskrt_bar" | "sideskrt_hld" | "b_detector" | "tank" | "air_tank" => {
             PartArea::Sides
         }
         "exhaust" | "exhaust_l" | "exhaust_m" | "exhaust_r" | "cab_exhaust" => PartArea::Exhausts,
@@ -339,11 +339,7 @@ pub fn part_area(slot: &str) -> PartArea {
         | "set_glass" | "set_lglass" | "cup_holder" => PartArea::Interior,
         "l_pillow" | "frntglss_mid" => PartArea::Decorations,
         _ if slot.starts_with("toy") || slot.starts_with("flag_") => PartArea::Decorations,
-        // A wheel's parts: `f_tire`, `r_disc`, a coach's `a_hub`.
-        _ if slot.as_bytes().get(1) == Some(&b'_')
-            && ["tire", "disc", "rim", "hub", "nuts", "cover", "wheel"]
-                .contains(&slot.get(2..).unwrap_or_default()) =>
-        {
+        _ if wheel_piece(slot).is_some() => {
             // A coach's first axle is `a`.
             match slot.as_bytes().first() {
                 Some(b'f' | b'a') => PartArea::FrontWheels,
@@ -352,6 +348,14 @@ pub fn part_area(slot: &str) -> PartArea {
         }
         _ => PartArea::Other,
     }
+}
+
+/// Which piece of a wheel a slot is for, with its axle's letter before it: `f_tire`, `r_disc`, a
+/// coach's `a_hub`.
+fn wheel_piece(slot: &str) -> Option<&str> {
+    let (axle, piece) = slot.split_once('_')?;
+    let pieces = ["tire", "disc", "rim", "hub", "nuts", "cover", "wheel"];
+    (axle.len() == 1 && pieces.contains(&piece)).then_some(piece)
 }
 
 pub fn part_area_name(cx: &App, area: PartArea) -> SharedString {
@@ -371,6 +375,154 @@ pub fn part_area_name(cx: &App, area: PartArea) -> SharedString {
         PartArea::Interior => t!(cx, "parts-area-interior"),
         PartArea::Decorations => t!(cx, "parts-area-decorations"),
         PartArea::Other => t!(cx, "parts-area-other"),
+    }
+}
+
+/// What a slot is called, for its row in the Parts window. The game names its parts but not its
+/// slots, so these are the editor's own words, each checked against the game's picture of a part
+/// that goes there.
+pub fn part_slot_name(cx: &App, slot: &str) -> SharedString {
+    if let Some(piece) = wheel_piece(slot) {
+        return match piece {
+            "tire" => t!(cx, "parts-slot-tyres"),
+            "disc" | "rim" | "wheel" => t!(cx, "parts-slot-rims"),
+            "hub" => t!(cx, "parts-slot-hubs"),
+            "nuts" => t!(cx, "parts-slot-wheel-nuts"),
+            "cover" => t!(cx, "parts-slot-wheel-covers"),
+            _ => t!(cx, "parts-slot-other"),
+        };
+    }
+    match slot {
+        "f_bumper" | "bumper" => t!(cx, "parts-slot-front-bumper"),
+        "r_bumper" => t!(cx, "parts-slot-rear-bumper"),
+        "b_grill" => t!(cx, "parts-slot-bumper-bar"),
+        "f_grill" => t!(cx, "parts-slot-front-bar"),
+        "bullbar" => t!(cx, "parts-slot-bull-bar"),
+        "airdam" => t!(cx, "parts-slot-air-dam"),
+        "hl_guard" => t!(cx, "parts-slot-headlight-guards"),
+        "b_detector" => t!(cx, "parts-slot-side-sensor"),
+        "grill" | "f_intake" | "f_intake_cab" => t!(cx, "parts-slot-grille"),
+        "f_intake_chs" => t!(cx, "parts-slot-lower-grille"),
+        "f_inlay_cab" => t!(cx, "parts-slot-grille-insert"),
+        "f_inlay_chs" => t!(cx, "parts-slot-lower-grille-insert"),
+        "f_intake_bar" | "f_intk_b_cab" => t!(cx, "parts-slot-grille-trim"),
+        "f_intk_b_chs" => t!(cx, "parts-slot-lower-grille-trim"),
+        "c_grill" => t!(cx, "parts-slot-windscreen-bar"),
+        "f_wnd_frame" => t!(cx, "parts-slot-windscreen-trim"),
+        "f_logo" => t!(cx, "parts-slot-front-logo"),
+        "f_chs_logo" => t!(cx, "parts-slot-lower-front-logo"),
+        "f_badge" => t!(cx, "parts-slot-front-badge"),
+        "f_banner" => t!(cx, "parts-slot-front-banner"),
+        "f_cab_trim" => t!(cx, "parts-slot-front-trim"),
+        "f_equip" => t!(cx, "parts-slot-front-equipment"),
+        "hood" => t!(cx, "parts-slot-hood"),
+        "ornament" => t!(cx, "parts-slot-hood-ornament"),
+        "s_guard" => t!(cx, "parts-slot-stone-guard"),
+        "deflector" => t!(cx, "parts-slot-bug-deflector"),
+        "lghfender" => t!(cx, "parts-slot-fender-guards"),
+        "f_light" | "f_light_chs" => t!(cx, "parts-slot-headlights"),
+        "f_light_bmp" => t!(cx, "parts-slot-bumper-lights"),
+        "f_light_mid" => t!(cx, "parts-slot-grille-lights"),
+        "f_light_top" => t!(cx, "parts-slot-upper-lights"),
+        "f_turn_light" => t!(cx, "parts-slot-turn-signals"),
+        "r_light" => t!(cx, "parts-slot-rear-lights"),
+        "beacon" => t!(cx, "parts-slot-beacon"),
+        "chs_beacon" => t!(cx, "parts-slot-chassis-beacon"),
+        "cabflares" | "topflares" => t!(cx, "parts-slot-roof-marker-lights"),
+        "sideflares" => t!(cx, "parts-slot-side-marker-lights"),
+        "s_reflector" => t!(cx, "parts-slot-side-reflectors"),
+        "sunshld" | "sunshield" => t!(cx, "parts-slot-sun-visor"),
+        "r_grill" | "lampbar" => t!(cx, "parts-slot-roof-bar"),
+        "cabdefl" => t!(cx, "parts-slot-roof-fairing"),
+        "r_deflector" => t!(cx, "parts-slot-roof-deflector"),
+        "roof_window" => t!(cx, "parts-slot-roof-window"),
+        "l_horn" => t!(cx, "parts-slot-left-horn"),
+        "r_horn" => t!(cx, "parts-slot-right-horn"),
+        "horns" => t!(cx, "parts-slot-horns"),
+        "mirror" => t!(cx, "parts-slot-side-mirrors"),
+        "f_mirror" => t!(cx, "parts-slot-front-mirror"),
+        "s_mirror" => t!(cx, "parts-slot-kerb-mirror"),
+        "fl_mirror" => t!(cx, "parts-slot-left-front-mirror"),
+        "fr_mirror" => t!(cx, "parts-slot-right-front-mirror"),
+        "mir_guard" => t!(cx, "parts-slot-mirror-guards"),
+        "rv_mirror" => t!(cx, "parts-slot-inside-mirror"),
+        "doorhndl" => t!(cx, "parts-slot-door-handles"),
+        "doorstep" => t!(cx, "parts-slot-steps"),
+        "cab_doorstep" => t!(cx, "parts-slot-cab-steps"),
+        "cab_door" => t!(cx, "parts-slot-doors"),
+        "s_panel" => t!(cx, "parts-slot-side-panels"),
+        "s_badge" => t!(cx, "parts-slot-side-badge"),
+        "s_logo" => t!(cx, "parts-slot-side-logo"),
+        "badge" => t!(cx, "parts-slot-power-badge"),
+        "s_deflector" => t!(cx, "parts-slot-side-deflectors"),
+        "cor_def" => t!(cx, "parts-slot-corner-deflectors"),
+        "s_strip" => t!(cx, "parts-slot-side-trim"),
+        "decals" | "p_decal" => t!(cx, "parts-slot-decals"),
+        "warnsticker" => t!(cx, "parts-slot-warning-sticker"),
+        "hndrail" => t!(cx, "parts-slot-handrails"),
+        "f_window" => t!(cx, "parts-slot-windscreen"),
+        "filters" => t!(cx, "parts-slot-air-filters"),
+        "filter" => t!(cx, "parts-slot-air-intake"),
+        "filter_cover" => t!(cx, "parts-slot-air-filter-cover"),
+        "f_fender" | "f_fender_cab" => t!(cx, "parts-slot-front-fenders-cab"),
+        "f_fender_chs" | "f_fendr_chs" => t!(cx, "parts-slot-front-fenders-chassis"),
+        "r_fender" => t!(cx, "parts-slot-rear-fenders"),
+        "r_fendr_top" => t!(cx, "parts-slot-rear-fender-tops"),
+        "f_mudflap" => t!(cx, "parts-slot-front-mudflaps"),
+        "r_mudflap" | "b_mudflap" => t!(cx, "parts-slot-rear-mudflaps"),
+        "mudflaps" => t!(cx, "parts-slot-mudflaps"),
+        "mudguard" => t!(cx, "parts-slot-mudguards"),
+        "sideskirt" => t!(cx, "parts-slot-side-skirts"),
+        "sideskrt_bar" => t!(cx, "parts-slot-side-skirt-bars"),
+        "sideskrt_hld" => t!(cx, "parts-slot-side-skirt-holders"),
+        "tank" => t!(cx, "parts-slot-fuel-tank"),
+        "air_tank" => t!(cx, "parts-slot-air-tank"),
+        "exhaust" | "cab_exhaust" => t!(cx, "parts-slot-exhaust"),
+        "exhaust_l" => t!(cx, "parts-slot-left-exhaust"),
+        "exhaust_m" => t!(cx, "parts-slot-middle-exhaust"),
+        "exhaust_r" => t!(cx, "parts-slot-right-exhaust"),
+        "r_chs_cover" => t!(cx, "parts-slot-chassis-cover"),
+        "trlr_cables" => t!(cx, "parts-slot-trailer-cables"),
+        "headache_r" => t!(cx, "parts-slot-headache-rack"),
+        "rear_cab" | "rear2_cab" => t!(cx, "parts-slot-back-of-cab"),
+        "rear_window" => t!(cx, "parts-slot-rear-window"),
+        "r_panel" | "bckpanel" => t!(cx, "parts-slot-rear-panel"),
+        "r_badge" => t!(cx, "parts-slot-rear-badge"),
+        "r_logo" => t!(cx, "parts-slot-rear-logo"),
+        "bus_panel" => t!(cx, "parts-slot-destination-sign"),
+        "steering_w" => t!(cx, "parts-slot-steering-wheel"),
+        "drv_seat" => t!(cx, "parts-slot-driver-seat"),
+        "codrv_seat" => t!(cx, "parts-slot-passenger-seat"),
+        "p_seats" => t!(cx, "parts-slot-passenger-seats"),
+        "carpet" => t!(cx, "parts-slot-carpet"),
+        "curtains" => t!(cx, "parts-slot-curtains"),
+        "curtain_f" => t!(cx, "parts-slot-windscreen-curtain"),
+        "doortrim" => t!(cx, "parts-slot-door-trim"),
+        "windowtrim" => t!(cx, "parts-slot-window-trim"),
+        "int_trim" => t!(cx, "parts-slot-interior-trim"),
+        "int_display" => t!(cx, "parts-slot-display"),
+        "intlight_bck" => t!(cx, "parts-slot-lit-sign"),
+        "intlight_bgr" => t!(cx, "parts-slot-interior-lights"),
+        "set_dashbrd" => t!(cx, "parts-slot-dashboard-space"),
+        "set_cuphold" => t!(cx, "parts-slot-cup-holders"),
+        "set_glass" => t!(cx, "parts-slot-windscreen-space"),
+        "set_lglass" => t!(cx, "parts-slot-phone"),
+        "set_cabinet" => t!(cx, "parts-slot-cabinet"),
+        "cup_holder" => t!(cx, "parts-slot-in-cup-holder"),
+        "l_pillow" => t!(cx, "parts-slot-pillow"),
+        "frntglss_mid" => t!(cx, "parts-slot-windscreen-sign"),
+        "toyac" => t!(cx, "parts-slot-on-air-vent"),
+        "toybed" => t!(cx, "parts-slot-on-bed"),
+        "toybig" => t!(cx, "parts-slot-large-item"),
+        "toydash" => t!(cx, "parts-slot-small-item"),
+        "toyseat" => t!(cx, "parts-slot-on-seat"),
+        "toystand" => t!(cx, "parts-slot-on-dashboard"),
+        "toyhang" => t!(cx, "parts-slot-hanging"),
+        "flag_l" => t!(cx, "parts-slot-left-flag"),
+        "flag_r" => t!(cx, "parts-slot-right-flag"),
+        "flag_f_l" => t!(cx, "parts-slot-front-left-flag"),
+        "flag_f_r" => t!(cx, "parts-slot-front-right-flag"),
+        _ => t!(cx, "parts-slot-other"),
     }
 }
 

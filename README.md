@@ -92,7 +92,7 @@ A page of its own, for saves with a coach career:
 ### Fleet: trucks, coaches and trailers
 
 - Every truck, coach and trailer, with its garage, odometer, fuel and wear; your own truck and trailer tagged and listed first, with filters for needs repair, no garage and yours.
-- **See it in 3D**: a truck or coach with its own paint and parts, as they'll be after saving. Drag to turn it. Needs the game installed on the same PC.
+- **See it in 3D**: a truck, coach or trailer with its own paint and parts, as they'll be after saving. Drag to turn it, scroll to zoom, or open it larger. Needs the game installed on the same PC.
 - **Change parts**: bumpers, lights, wheels, mirrors, the cab's inside and the rest, with the game's names and pictures. Only parts that fit, from the DLCs the save has.
 - **Copy parts and paint** from one truck to others of its model, in the same save or another.
 - Paint: change a truck's or trailer's paint job from the game's own list, and its colours; edit the colours saved in the game's paint screen, and share them as text.

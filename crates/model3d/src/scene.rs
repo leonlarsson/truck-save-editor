@@ -1,4 +1,5 @@
-//! A truck put together from its parts. The chassis and cabin stand where they are; every other
+//! A truck, coach or trailer put together from its parts. The chassis and the cabin
+//! stand where they are; every other
 //! part goes on the mounting point named after its slot (`…/accessory/f_bumper/…` on `f_bumper`),
 //! which the chassis, the cabin or another part has. Wheels go on `wheel_f_0`, `wheel_f_1` …
 
@@ -84,6 +85,15 @@ pub struct Scene {
     pub unplaced: Vec<String>,
 }
 
+/// No part reaches further than this from where it's put, in metres. A model of the game's (the
+/// Wielton container chassis's tubes) has a few stray corners hundreds of metres away, which the
+/// game never shows: counted, they'd make the trailer a dot.
+const FARTHEST: f32 = 40.0;
+
+fn is_stray(vertex: &Vertex) -> bool {
+    !vertex.position.iter().all(|part| part.abs() < FARTHEST)
+}
+
 /// What a part's path says about it.
 #[derive(Debug, PartialEq)]
 enum Kind<'a> {
@@ -109,10 +119,23 @@ fn kind_of(path: &str) -> Kind<'_> {
             "badge" | "head_light" => Kind::Mounted(folder),
             _ => Kind::Unseen,
         },
-        ["def", "vehicle", wheel, _file] => match wheel.split_once('_') {
-            Some((axle, _)) if axle.len() == 1 => Kind::Wheel(axle),
+        ["def", "vehicle", "trailer_owned", _model, folder, .., _file] => match *folder {
+            "chassis" => Kind::Frame,
+            // The chassis has a point for it, at the height of its floor.
+            "body" => Kind::Mounted(folder),
+            "accessory" => match segments.get(5) {
+                Some(slot) if segments.len() > 6 => Kind::Mounted(slot),
+                _ => Kind::Unseen,
+            },
             _ => Kind::Unseen,
         },
+        // A truck's or coach's wheels (`r_tire/…`), and a trailer's (`trailer_wheel/r_tire/…`).
+        ["def", "vehicle", wheel, _file] | ["def", "vehicle", "trailer_wheel", wheel, _file] => {
+            match wheel.split_once('_') {
+                Some((axle, _)) if axle.len() == 1 => Kind::Wheel(axle),
+                _ => Kind::Unseen,
+            }
+        }
         _ => Kind::Unseen,
     }
 }
@@ -131,7 +154,9 @@ pub(crate) fn is_point_of(point: &str, slot: &str, slots: &[String]) -> bool {
 /// (`/def/vehicle/truck/scania.s_2016`).
 pub(crate) fn model_folder(path: &str) -> Option<&str> {
     let rest = path.strip_prefix("/def/vehicle/")?;
-    let kind = rest.strip_prefix("truck/").or(rest.strip_prefix("bus/"))?;
+    let kind = ["truck/", "bus/", "trailer_owned/"]
+        .iter()
+        .find_map(|kind| rest.strip_prefix(kind))?;
     let end = path.len() - kind.len() + kind.find('/')?;
     path.get(..end)
 }
@@ -242,7 +267,13 @@ impl Scene {
             return false;
         }
         for place in places {
-            let own = self.put(library, &model, Style::of(&definition, part.colour), place);
+            let style = Style::of(&definition, part.colour);
+            let own = self.put(library, &model, style, place);
+            for path in &definition.more_models {
+                if let Some(model) = library.model(path) {
+                    self.put(library, &model, style, place);
+                }
+            }
             for (point, name) in &part.mounted {
                 let small = library.hookup(name).and_then(|hookup| {
                     let model = library.model(hookup.model.as_deref()?)?;
@@ -341,7 +372,13 @@ impl Scene {
             }
             let first = self.vertices.len() as u32;
             for vertex in &piece.vertices {
-                let position = place.point(vertex.position);
+                // A stray corner stands where the part is: no triangle uses it, and the picture
+                // is fitted around every corner.
+                let position = if is_stray(vertex) {
+                    place.position
+                } else {
+                    place.point(vertex.position)
+                };
                 for axis in 0..3 {
                     self.low[axis] = self.low[axis].min(position[axis]);
                     self.high[axis] = self.high[axis].max(position[axis]);
@@ -352,11 +389,17 @@ impl Scene {
                     ..*vertex
                 });
             }
-            self.triangles
-                .extend(piece.triangles.iter().map(|corners| Triangle {
-                    corners: corners.map(|corner| first + u32::from(corner)),
-                    material,
-                }));
+            let is_whole = |corners: &&[u16; 3]| {
+                corners.iter().all(|corner| {
+                    let vertex = piece.vertices.get(usize::from(*corner));
+                    vertex.is_some_and(|vertex| !is_stray(vertex))
+                })
+            };
+            let whole = piece.triangles.iter().filter(is_whole);
+            self.triangles.extend(whole.map(|corners| Triangle {
+                corners: corners.map(|corner| first + u32::from(corner)),
+                material,
+            }));
         }
         let mut own = HashMap::new();
         for locator in model.locators(style.variant) {
@@ -407,6 +450,35 @@ mod tests {
         assert_eq!(kind_of("/def/vehicle/r_tire/1.sii"), Kind::Wheel("r"));
         assert_eq!(kind_of("/def/vehicle/a_hub/1.sii"), Kind::Wheel("a"));
         assert_eq!(kind_of("nonsense"), Kind::Unseen);
+        let trailer = |rest: &str| format!("/def/vehicle/trailer_owned/acme.box/{rest}");
+        assert_eq!(kind_of(&trailer("chassis/3a.sii")), Kind::Frame);
+        assert_eq!(kind_of(&trailer("body/van.sii")), Kind::Mounted("body"));
+        assert_eq!(
+            kind_of(&trailer("accessory/r_bumper/a.sii")),
+            Kind::Mounted("r_bumper")
+        );
+        assert_eq!(kind_of(&trailer("paint_job/a.sii")), Kind::Unseen);
+        assert_eq!(
+            kind_of("/def/vehicle/trailer_wheel/r_tire/1.sii"),
+            Kind::Wheel("r")
+        );
+        assert_eq!(
+            model_folder(&trailer("data.sii")),
+            Some("/def/vehicle/trailer_owned/acme.box")
+        );
+    }
+
+    #[test]
+    fn corners_far_from_the_part_are_stray() {
+        let at = |position: Vec3| Vertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            uv: [0.0; 2],
+            paint_uv: [0.0; 2],
+        };
+        assert!(!is_stray(&at([1.3, 4.0, -13.6])));
+        assert!(is_stray(&at([0.0, 700.0, 0.0])));
+        assert!(is_stray(&at([f32::NAN, 0.0, 0.0])));
     }
 
     #[test]
