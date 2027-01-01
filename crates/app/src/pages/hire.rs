@@ -218,7 +218,7 @@ impl Render for HireForm {
                 .child(select)
         };
         v_flex()
-            .pt_2()
+            .py_2()
             .gap_4()
             .child(
                 div()

@@ -228,7 +228,8 @@ fn blend_over(pixel: &mut [u8], colour: [u8; 4], alpha: f32) {
     pixel[3] = (out * 255.0).round() as u8;
 }
 
-/// From a material's text: its texture's `source` and colours `aux[1]` to `aux[4]`.
+/// From a material's text: its texture's `source` and colours `aux[1]` to `aux[4]`. Older ones
+/// (`material : "ui"`) name the texture on the `texture` line itself.
 fn parse_material(text: &str) -> Option<(String, [[u8; 4]; 4])> {
     let mut source = None;
     let mut colours = [[0u8; 4]; 4];
@@ -240,6 +241,12 @@ fn parse_material(text: &str) -> Option<(String, [[u8; 4]; 4])> {
                 .strip_prefix(':')?
                 .trim()
                 .trim_matches('"');
+            source = Some(value.to_string());
+        } else if let Some(rest) = line.strip_prefix("texture")
+            && let Some(value) = rest.trim_start().strip_prefix(':')
+            && let value = value.trim().trim_matches('"')
+            && value.ends_with(".tobj")
+        {
             source = Some(value.to_string());
         } else if let Some(rest) = line.strip_prefix("aux[") {
             let (index, rest) = rest.split_once(']')?;
@@ -293,6 +300,13 @@ mod tests {
         assert_eq!(colours[1], [255, 127, 0, 255]);
         assert_eq!(colours[2][3], 0);
         assert_eq!(colours[3], [255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn reads_an_older_material() {
+        let text = "material : \"ui\" {\r\n\ttexture : \"handle.tobj\"\r\n\ttexture_name : \"texture\"\r\n}\r\n";
+        let (source, _) = parse_material(text).expect("parses");
+        assert_eq!(source, "handle.tobj");
     }
 
     fn icon() -> GameIcon {

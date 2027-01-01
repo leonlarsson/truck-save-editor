@@ -1,8 +1,9 @@
 //! Draws a scene to pixels, on the processor: no graphics library, and nothing that could differ
-//! between graphics cards. The picture is cut into bands, one per thread; each draws every triangle
-//! that reaches it, keeping the nearest at each pixel, then the glass over that.
+//! between graphics cards. The picture is cut into bands, shared out between threads. Each finds the
+//! nearest triangle at every pixel, works out the colour of just those, then draws the glass over
+//! them.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::library::{Library, Picture};
 use crate::material::{Material, Surface};
@@ -117,13 +118,10 @@ struct Camera {
     up: Vec3,
     /// Towards the sun, which comes along with the camera so no side is ever in the dark.
     sun: Vec3,
-    /// Pixels for a metre at one metre.
-    focus: f32,
-    centre: [f32; 2],
 }
 
 impl Camera {
-    fn new(scene: &Scene, view: &View, width: usize, height: usize) -> Self {
+    fn new(scene: &Scene, view: &View) -> Self {
         const NARROWNESS: f32 = 4.0;
         let middle = scale(add(scene.low, scene.high), 0.5);
         let pitch = view.pitch.clamp(-0.1, 1.4);
@@ -137,7 +135,7 @@ impl Camera {
         let up = cross(right, forward);
         let radius = (length(sub(scene.high, scene.low)) * 0.5).max(0.1);
         let distance = radius * NARROWNESS;
-        let mut camera = Self {
+        Self {
             eye: add(middle, scale(away, distance)),
             forward,
             right,
@@ -146,49 +144,134 @@ impl Camera {
                 add(scale(away, 0.5), scale(right, -0.55)),
                 [0.0, 0.9, 0.0],
             )),
-            focus: 1.0,
-            centre: [0.0; 2],
-        };
-        // As near as it can be with all of it in the picture, a little room around it, and in
-        // the middle: by what's seen of it, not its box, which a low chassis leaves half empty.
+        }
+    }
+
+    /// Where a point is across and up, and 1 / its distance (0 or less: behind the camera).
+    fn project(&self, point: Vec3) -> Vec3 {
+        let point = sub(point, self.eye);
+        let near = 1.0 / dot(point, self.forward);
+        [
+            dot(point, self.right) * near,
+            -dot(point, self.up) * near,
+            near,
+        ]
+    }
+
+    /// Where every corner is in the picture, as `project`, in pixels: as near as it can be with
+    /// all of it in the picture, a little room around it, and in the middle. By what's seen of it,
+    /// not its box, which a low chassis leaves half empty.
+    fn project_all(&self, vertices: &[Vertex], zoom: f32, size: [f32; 2]) -> Vec<Vec3> {
+        let mut projected = vec![[0.0; 3]; vertices.len()];
+        let share = vertices.len().div_ceil(threads()).max(1);
+        std::thread::scope(|scope| {
+            for (points, vertices) in projected.chunks_mut(share).zip(vertices.chunks(share)) {
+                scope.spawn(move || {
+                    for (point, vertex) in points.iter_mut().zip(vertices) {
+                        *point = self.project(vertex.position);
+                    }
+                });
+            }
+        });
         let (mut low, mut high) = ([f32::MAX; 2], [f32::MIN; 2]);
-        for vertex in &scene.vertices {
-            let point = camera.project(vertex.position);
+        for point in &projected {
             for axis in 0..2 {
                 low[axis] = low[axis].min(point[axis]);
                 high[axis] = high[axis].max(point[axis]);
             }
         }
         const FILLED: f32 = 0.92;
-        let size = [width as f32, height as f32];
         let room = |axis: usize| size[axis] * FILLED / (high[axis] - low[axis]).max(0.001);
-        camera.focus = room(0).min(room(1)) * view.zoom.clamp(0.5, 4.0);
-        camera.centre = std::array::from_fn(|axis| {
-            size[axis] * 0.5 - (low[axis] + high[axis]) * 0.5 * camera.focus
-        });
-        camera
+        let focus = room(0).min(room(1)) * zoom.clamp(0.5, 4.0);
+        for point in &mut projected {
+            for axis in 0..2 {
+                let middle = (low[axis] + high[axis]) * 0.5;
+                point[axis] = size[axis] * 0.5 + (point[axis] - middle) * focus;
+            }
+        }
+        projected
     }
+}
 
-    /// Where a point is in the picture, and 1 / its distance (0 or less: behind the camera).
-    fn project(&self, point: Vec3) -> Vec3 {
-        let point = sub(point, self.eye);
-        let near = 1.0 / dot(point, self.forward);
-        let size = self.focus * near;
-        [
-            self.centre[0] + dot(point, self.right) * size,
-            self.centre[1] - dot(point, self.up) * size,
-            near,
-        ]
-    }
+/// How many bands to draw at once: all the processor has but one, so the window stays quick.
+fn threads() -> usize {
+    std::thread::available_parallelism().map_or(4, |count| count.get().saturating_sub(1).max(1))
 }
 
 /// One band of the picture, as light.
 struct Band<'a> {
     top: usize,
     width: usize,
+    height: usize,
     colours: &'a mut [Vec3],
+    /// 1 / the distance of the nearest solid surface (0: none).
     nearest: Vec<f32>,
+    /// That surface's triangle. Its colour is only worked out once it's known to be seen.
+    seen: Vec<u32>,
 }
+
+/// A triangle in the picture: its corners there, and over which pixels.
+struct Outline {
+    corners: [Vec3; 3],
+    area: f32,
+    left: usize,
+    right: usize,
+    top: usize,
+    bottom: usize,
+}
+
+impl Outline {
+    /// Its part in the rows from `first` on, `width` by `height`; `None` when none of it is there.
+    fn new(corners: [Vec3; 3], first: usize, [width, height]: [usize; 2]) -> Option<Self> {
+        let [a, b, c] = corners;
+        if a[2] <= 0.0 || b[2] <= 0.0 || c[2] <= 0.0 {
+            return None;
+        }
+        let low = |axis: usize| a[axis].min(b[axis]).min(c[axis]).ceil();
+        let high = |axis: usize| a[axis].max(b[axis]).max(c[axis]).floor();
+        let top = low(1).max(first as f32);
+        let bottom = high(1).min((first + height) as f32 - 1.0);
+        if top > bottom {
+            return None;
+        }
+        let (left, right) = (low(0).max(0.0), high(0).min(width as f32 - 1.0));
+        if left > right {
+            return None;
+        }
+        let area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+        (area.abs() >= 1e-6).then_some(Self {
+            corners,
+            area,
+            left: left as usize,
+            right: right as usize,
+            top: top as usize,
+            bottom: bottom as usize,
+        })
+    }
+
+    /// Each corner's part in a pixel; one is below 0 outside the triangle.
+    fn parts_at(&self, x: usize, y: usize) -> [f32; 3] {
+        let [a, b, c] = self.corners;
+        let (px, py) = (x as f32, y as f32);
+        let first = ((b[0] - px) * (c[1] - py) - (c[0] - px) * (b[1] - py)) / self.area;
+        let second = ((c[0] - px) * (a[1] - py) - (a[0] - px) * (c[1] - py)) / self.area;
+        [first, second, 1.0 - first - second]
+    }
+
+    /// 1 / the distance there.
+    fn near(&self, parts: [f32; 3]) -> f32 {
+        let [a, b, c] = self.corners;
+        parts[0] * a[2] + parts[1] * b[2] + parts[2] * c[2]
+    }
+
+    /// Each corner's share of what's there, allowing for its distance.
+    fn shares(&self, parts: [f32; 3], near: f32) -> [f32; 3] {
+        std::array::from_fn(|corner| parts[corner] * self.corners[corner][2] / near)
+    }
+}
+
+/// Less solid than this, and a cut-out's picture has a hole there.
+const SOLID: f32 = 0.4;
 
 /// Everything a pixel's colour is worked out from.
 struct Studio<'a> {
@@ -211,6 +294,23 @@ impl Scene {
         background: [u8; 3],
         is_smooth: bool,
     ) -> Vec<u8> {
+        self.draw_while(paint, view, [width, height], background, is_smooth, &|| {
+            true
+        })
+        .unwrap_or_default()
+    }
+
+    /// As `draw`, for as long as `is_wanted` says so: `None` once it doesn't (the truck was turned
+    /// again before the picture was done).
+    pub fn draw_while(
+        &self,
+        paint: &Paint,
+        view: &View,
+        [width, height]: [usize; 2],
+        background: [u8; 3],
+        is_smooth: bool,
+        is_wanted: &(dyn Fn() -> bool + Sync),
+    ) -> Option<Vec<u8>> {
         // Small pictures have more to a pixel (a whole grille), and are quick to draw.
         const SMALL: usize = 250_000;
         let detail = match is_smooth {
@@ -218,125 +318,225 @@ impl Scene {
             true => 2,
             false => 1,
         };
-        let (wide, high) = (width * detail, height * detail);
-        let back = background.map(|part| levelled_back(f32::from(part) / 255.0));
-        let mut light = vec![back; wide * high];
-        if !self.is_empty() && wide > 0 && high > 0 {
-            let camera = Camera::new(self, view, wide, high);
-            let studio = Studio {
-                scene: self,
-                paint,
-                projected: self
-                    .vertices
-                    .iter()
-                    .map(|vertex| camera.project(vertex.position))
-                    .collect(),
-                camera,
-            };
-            let threads = std::thread::available_parallelism().map_or(4, |count| count.get());
-            let rows = high.div_ceil(threads);
-            std::thread::scope(|scope| {
-                for (index, colours) in light.chunks_mut(wide * rows).enumerate() {
-                    let studio = &studio;
-                    scope.spawn(move || {
-                        let mut band = Band {
-                            top: index * rows,
-                            width: wide,
-                            nearest: vec![0.0; colours.len()],
-                            colours,
-                        };
-                        for is_glass in [false, true] {
-                            studio.draw(&mut band, is_glass);
-                        }
-                    });
-                }
-            });
+        if width == 0 || height == 0 {
+            return Some(Vec::new());
         }
-        let mut pixels = Vec::with_capacity(width * height * 4);
-        for y in 0..height {
-            for x in 0..width {
-                let mut sum = [0.0; 3];
-                for row in 0..detail {
-                    for column in 0..detail {
-                        let at = (y * detail + row) * wide + x * detail + column;
-                        sum = add(sum, light.get(at).copied().unwrap_or_default());
+        let wide = width * detail;
+        let back = background.map(|part| levelled_back(f32::from(part) / 255.0));
+        let camera = Camera::new(self, view);
+        let size = [wide as f32, (height * detail) as f32];
+        let studio = Studio {
+            scene: self,
+            paint,
+            projected: camera.project_all(&self.vertices, view.zoom, size),
+            camera,
+        };
+        let shades = Shades::new();
+        let mut pixels = vec![0; width * height * 4];
+        // More bands than threads, each thread taking the next one: the truck's middle takes far
+        // longer than the background above it.
+        let rows = height.div_ceil(threads() * 3);
+        let lists = studio.by_band([wide, height * detail], rows * detail);
+        let bands = Mutex::new(pixels.chunks_mut(width * 4 * rows).enumerate());
+        std::thread::scope(|scope| {
+            for _ in 0..threads() {
+                scope.spawn(|| {
+                    loop {
+                        // Held only while taking a band, which can't panic.
+                        let next = bands.lock().unwrap_or_else(PoisonError::into_inner).next();
+                        let Some((index, pixels)) = next.filter(|_| is_wanted()) else {
+                            return;
+                        };
+                        let high = pixels.len() / (width * 4) * detail;
+                        let mut colours = vec![back; wide * high];
+                        let mut band = Band {
+                            top: index * rows * detail,
+                            width: wide,
+                            height: high,
+                            nearest: vec![0.0; colours.len()],
+                            seen: vec![0; colours.len()],
+                            colours: &mut colours,
+                        };
+                        // In the scene's own order, whichever thread listed them.
+                        let triangles = lists.iter().filter_map(|lists| lists.get(index));
+                        studio.draw(&mut band, triangles.flatten().copied());
+                        bring_down(&colours, wide, detail, &shades, pixels);
                     }
-                }
-                let shown = sum.map(|part| {
-                    (level(part / (detail * detail) as f32).powf(1.0 / 2.2) * 255.0).round() as u8
                 });
-                pixels.extend([shown[2], shown[1], shown[0], 255]);
+            }
+        });
+        is_wanted().then_some(pixels)
+    }
+}
+
+/// The screen's 256 shades by the light they show, worked out once: working it out for every pixel
+/// took longer than drawing them.
+struct Shades(Vec<u8>);
+
+impl Shades {
+    /// Fine enough that the darkest shades, which are the closest together, come out right.
+    const STEPS: usize = 1 << 14;
+
+    fn new() -> Self {
+        let shade = |step: usize| {
+            // By its root, which is spread much like the shades are.
+            let root = step as f32 / Self::STEPS as f32;
+            ((root * root).powf(1.0 / 2.2) * 255.0).round() as u8
+        };
+        Self((0..=Self::STEPS).map(shade).collect())
+    }
+
+    fn of(&self, light: f32) -> u8 {
+        let step = (level(light).sqrt() * Self::STEPS as f32).round() as usize;
+        self.0.get(step).copied().unwrap_or(255)
+    }
+}
+
+/// Brings a band drawn `detail` times as large down to the screen's pixels.
+fn bring_down(colours: &[Vec3], wide: usize, detail: usize, shades: &Shades, pixels: &mut [u8]) {
+    let share = 1.0 / (detail * detail) as f32;
+    let width = wide / detail;
+    for (index, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let (x, y) = (index % width, index / width);
+        let mut sum = [0.0; 3];
+        for row in 0..detail {
+            let start = (y * detail + row) * wide + x * detail;
+            for colour in colours.get(start..start + detail).unwrap_or_default() {
+                sum = add(sum, *colour);
             }
         }
-        pixels
+        let [red, green, blue] = sum.map(|part| shades.of(part * share));
+        *pixel = [blue, green, red, 255];
     }
 }
 
 impl Studio<'_> {
-    /// Draws every solid surface, or (after them) all the glass.
-    fn draw(&self, band: &mut Band, is_glass: bool) {
-        for triangle in &self.scene.triangles {
+    /// The triangles that reach each band of `rows` rows: a list of bands from each thread, for its
+    /// share of the scene. Most of a truck's triangles are too small or too far to one side to
+    /// reach any pixel's middle, and are in none.
+    fn by_band(&self, [width, height]: [usize; 2], rows: usize) -> Vec<Vec<Vec<u32>>> {
+        let triangles = &self.scene.triangles;
+        let share = triangles.len().div_ceil(threads()).max(1);
+        let mut lists = vec![vec![Vec::new(); height.div_ceil(rows)]; threads()];
+        std::thread::scope(|scope| {
+            for (part, lists) in lists.iter_mut().enumerate() {
+                scope.spawn(move || {
+                    let first = part * share;
+                    for (index, triangle) in triangles.iter().enumerate().skip(first).take(share) {
+                        let Some(outline) = self.outline(triangle, 0, [width, height]) else {
+                            continue;
+                        };
+                        let bands = outline.top / rows..=outline.bottom / rows;
+                        for list in lists.get_mut(bands).unwrap_or_default() {
+                            list.push(index as u32);
+                        }
+                    }
+                });
+            }
+        });
+        lists
+    }
+
+    /// Draws the solid surfaces that are seen, and the glass in front of them.
+    fn draw(&self, band: &mut Band, triangles: impl Iterator<Item = u32>) {
+        let (top, size) = (band.top, [band.width, band.height]);
+        let mut glass = Vec::new();
+        for index in triangles {
+            let triangle = &self.scene.triangles[index as usize];
+            let Some(outline) = self.outline(triangle, top, size) else {
+                continue;
+            };
             let Some(material) = self.scene.materials.get(triangle.material as usize) else {
                 continue;
             };
-            if (material.surface == Surface::Glass) == is_glass {
-                self.draw_triangle(band, triangle, material);
+            if material.surface == Surface::Glass {
+                glass.push((triangle, material, outline));
+            } else {
+                self.find_nearest(band, index, triangle, material, &outline);
+            }
+        }
+        for at in 0..band.colours.len() {
+            if band.nearest[at] <= 0.0 {
+                continue;
+            }
+            let triangle = &self.scene.triangles[band.seen[at] as usize];
+            let Some(outline) = self.outline(triangle, top, size) else {
+                continue;
+            };
+            let parts = outline.parts_at(at % band.width, band.top + at / band.width);
+            let point = self.point(triangle, outline.shares(parts, outline.near(parts)));
+            let material = &self.scene.materials[triangle.material as usize];
+            if let Some(colour) = self.colour(&point, material, band.colours[at]) {
+                band.colours[at] = colour;
+            }
+        }
+        for (triangle, material, outline) in glass {
+            for y in outline.top..=outline.bottom {
+                for x in outline.left..=outline.right {
+                    let parts = outline.parts_at(x, y);
+                    if parts.iter().any(|part| *part < 0.0) {
+                        continue;
+                    }
+                    let near = outline.near(parts);
+                    let at = (y - band.top) * band.width + x;
+                    if near <= band.nearest[at] {
+                        continue;
+                    }
+                    let point = self.point(triangle, outline.shares(parts, near));
+                    if let Some(colour) = self.colour(&point, material, band.colours[at]) {
+                        band.colours[at] = colour;
+                    }
+                }
             }
         }
     }
 
-    fn draw_triangle(&self, band: &mut Band, triangle: &Triangle, material: &Material) {
-        let corner = |index: usize| {
-            let at = triangle.corners[index] as usize;
-            Some((self.projected.get(at)?, self.scene.vertices.get(at)?))
-        };
-        let (Some((a, first)), Some((b, second)), Some((c, third))) =
-            (corner(0), corner(1), corner(2))
-        else {
-            return;
-        };
-        if a[2] <= 0.0 || b[2] <= 0.0 || c[2] <= 0.0 {
-            return;
-        }
-        let area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
-        if area.abs() < 1e-6 {
-            return;
-        }
-        let rows = band.colours.len() / band.width;
-        let low = |axis: usize| a[axis].min(b[axis]).min(c[axis]).ceil();
-        let high = |axis: usize| a[axis].max(b[axis]).max(c[axis]).floor();
-        let (top, bottom) = (
-            low(1).max(band.top as f32),
-            high(1).min((band.top + rows) as f32 - 1.0),
-        );
-        let (left, right) = (low(0).max(0.0), high(0).min(band.width as f32 - 1.0));
-        if top > bottom || left > right {
-            return;
-        }
-        for y in top as usize..=bottom as usize {
-            for x in left as usize..=right as usize {
-                let (px, py) = (x as f32, y as f32);
-                let wa = ((b[0] - px) * (c[1] - py) - (c[0] - px) * (b[1] - py)) / area;
-                let wb = ((c[0] - px) * (a[1] - py) - (a[0] - px) * (c[1] - py)) / area;
-                let wc = 1.0 - wa - wb;
-                if wa < 0.0 || wb < 0.0 || wc < 0.0 {
+    fn outline(&self, triangle: &Triangle, top: usize, size: [usize; 2]) -> Option<Outline> {
+        let [a, b, c] = triangle.corners;
+        let corner = |index: u32| self.projected.get(index as usize).copied();
+        Outline::new([corner(a)?, corner(b)?, corner(c)?], top, size)
+    }
+
+    /// What's at a place in a triangle. Only for one with an outline, whose corners are there.
+    fn point(&self, triangle: &Triangle, shares: [f32; 3]) -> Vertex {
+        let corners = triangle
+            .corners
+            .map(|index| &self.scene.vertices[index as usize]);
+        blend(corners, shares)
+    }
+
+    /// Notes where a solid triangle is the nearest so far, but in its picture's holes.
+    fn find_nearest(
+        &self,
+        band: &mut Band,
+        index: u32,
+        triangle: &Triangle,
+        material: &Material,
+        outline: &Outline,
+    ) {
+        let holes = material
+            .picture
+            .as_ref()
+            .filter(|_| material.surface == Surface::CutOut);
+        for y in outline.top..=outline.bottom {
+            for x in outline.left..=outline.right {
+                let parts = outline.parts_at(x, y);
+                if parts.iter().any(|part| *part < 0.0) {
                     continue;
                 }
-                let near = wa * a[2] + wb * b[2] + wc * c[2];
+                let near = outline.near(parts);
                 let at = (y - band.top) * band.width + x;
-                if band.nearest.get(at).is_none_or(|nearest| near <= *nearest) {
+                if near <= band.nearest[at] {
                     continue;
                 }
-                // Each corner's share, allowing for its distance.
-                let shares = [wa * a[2] / near, wb * b[2] / near, wc * c[2] / near];
-                let point = blend([first, second, third], shares);
-                let behind = band.colours[at];
-                if let Some(colour) = self.colour(&point, material, behind) {
-                    band.colours[at] = colour;
-                    if material.surface != Surface::Glass {
-                        band.nearest[at] = near;
+                if let Some(picture) = holes {
+                    let point = self.point(triangle, outline.shares(parts, near));
+                    if picture.sample(point.uv)[3] < SOLID {
+                        continue;
                     }
                 }
+                band.nearest[at] = near;
+                band.seen[at] = index;
             }
         }
     }
@@ -347,7 +547,7 @@ impl Studio<'_> {
             .picture
             .as_ref()
             .map_or([0.7, 0.7, 0.7, 1.0], |picture| picture.sample(point.uv));
-        if material.surface == Surface::CutOut && texel[3] < 0.4 {
+        if material.surface == Surface::CutOut && texel[3] < SOLID {
             return None;
         }
         let to_eye = normal(sub(self.camera.eye, point.position));
@@ -435,6 +635,24 @@ mod tests {
             let [red, green, blue] = background;
             assert_eq!(pixels, [blue, green, red, 255].repeat(2));
         }
+    }
+
+    #[test]
+    fn a_picture_no_longer_wanted_is_given_up() {
+        let paint = Paint {
+            base: [0.5; 3],
+            picture: None,
+            colours: [[1.0; 3]; 3],
+            is_airbrush: false,
+        };
+        let draw = |is_wanted: bool| {
+            let scene = Scene::default();
+            scene.draw_while(&paint, &View::default(), [4, 4], [9; 3], false, &|| {
+                is_wanted
+            })
+        };
+        assert_eq!(draw(true).map(|pixels| pixels.len()), Some(64));
+        assert_eq!(draw(false), None);
     }
 
     #[test]

@@ -1316,6 +1316,7 @@ impl Render for OpenSavePage {
                 this.add_folders(paths.paths().to_vec(), cx)
             }))
             .overflow_y_scroll()
+            // Padded inside.
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .child(

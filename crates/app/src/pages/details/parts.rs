@@ -28,7 +28,7 @@ use crate::game_data;
 use crate::i18n::t;
 use crate::labels::{PartArea, part_area, part_slot_name};
 use crate::session::Session;
-use crate::ui::GameIconView;
+use crate::ui::{FocusRoom as _, GameIconView};
 
 /// The value of the list's "None".
 const NOTHING: &str = "";
@@ -495,7 +495,7 @@ impl Render for PartsWindow {
                     ))
                 })),
         };
-        v_flex().gap_3().child(
+        v_flex().gap_3().dialog_focus_room().child(
             h_flex()
                 .gap_4()
                 .items_start()
@@ -515,6 +515,7 @@ impl Render for PartsWindow {
                                 .id("parts-list")
                                 .h(height - px(48.))
                                 .overflow_y_scroll()
+                                .focus_room()
                                 .pr_2()
                                 .child(list),
                         ),

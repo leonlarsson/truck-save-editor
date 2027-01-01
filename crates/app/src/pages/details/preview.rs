@@ -10,6 +10,7 @@
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -21,9 +22,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AppContext as _, Bounds, Context, DispatchPhase, Entity, FocusHandle, HitboxBehavior,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Render, RenderImage,
-    ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
-    Window, canvas, div, img, px, rems,
+    MouseMoveEvent, MouseUpEvent, ObjectFit, ParentElement as _, Pixels, Point, Render,
+    RenderImage, ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _,
+    StyledImage as _, Subscription, Task, Window, canvas, div, img, px, rems,
 };
 use model3d::{Library, Paint, Scene, View};
 use save::VehicleAccessory;
@@ -39,6 +40,9 @@ const TURN_PER_KEY: f32 = 0.2;
 const ZOOM_STEP: f32 = 1.25;
 /// How much a pixel of scrolling zooms (a notch of a wheel is about 60), and how long after the
 /// last of it the picture is drawn finely.
+/// The most pixels drawn while it moves: more would show as jerks on a large screen.
+const MOVING_PIXELS: f32 = 1_200_000.0;
+
 const ZOOM_PER_PIXEL: f32 = 0.0025;
 const SCROLL_SETTLES: Duration = Duration::from_millis(180);
 
@@ -115,9 +119,10 @@ pub struct VehiclePreview {
     /// Runs while the wheel is zooming, and a moment after.
     scrolling: Option<Task<()>>,
     picture: Option<Arc<RenderImage>>,
-    /// What the picture was drawn for, and whether another is being drawn.
+    /// What the picture was drawn for.
     drawn: Option<Look>,
-    is_drawing: bool,
+    /// The one being drawn, and whether it still is wanted: unset to give it up.
+    drawing: Option<(Look, Arc<AtomicBool>)>,
     area: Rc<Cell<Option<Bounds<Pixels>>>>,
     focus: FocusHandle,
     /// How tall it's shown.
@@ -157,7 +162,7 @@ impl VehiclePreview {
             scrolling: None,
             picture: None,
             drawn: None,
-            is_drawing: false,
+            drawing: None,
             area: Rc::default(),
             focus: cx.focus_handle().tab_stop(true),
             height: rems(15.).into(),
@@ -240,41 +245,62 @@ impl VehiclePreview {
         let (Some(built), Some(area)) = (&self.built, self.area.get()) else {
             return;
         };
-        if self.is_drawing || built.scene.is_empty() {
+        if built.scene.is_empty() {
             return;
         }
-        let pixels = |length: Pixels| (f32::from(length) * window.scale_factor()).round() as usize;
+        // Quicker and coarser while it's being turned or zoomed.
+        let is_smooth = self.drag.is_none() && self.scrolling.is_none();
+        let scale = window.scale_factor();
+        let shown = f32::from(area.size.width) * f32::from(area.size.height) * scale * scale;
+        let scale = match is_smooth {
+            true => scale,
+            false => scale * (MOVING_PIXELS / shown.max(1.0)).sqrt().min(1.0),
+        };
+        let pixels = |length: Pixels| (f32::from(length) * scale).round() as usize;
         let look = Look {
             version: self.version,
             view: self.view,
             size: (pixels(area.size.width), pixels(area.size.height)),
             background: to_rgb8(cx.theme().muted),
-            // Quicker and coarser while it's being turned or zoomed.
-            is_smooth: self.drag.is_none() && self.scrolling.is_none(),
+            is_smooth,
         };
         if look.size.0 == 0 || look.size.1 == 0 || self.drawn.as_ref() == Some(&look) {
             return;
         }
+        if let Some((drawing, is_wanted)) = &self.drawing {
+            // A still picture takes longest, and is no use once the vehicle moves again. One drawn
+            // while it moves is shown, or there'd be none until it stopped.
+            if drawing.is_smooth && *drawing != look {
+                is_wanted.store(false, Ordering::Relaxed);
+            }
+            return;
+        }
         let (scene, paint) = (built.scene.clone(), built.paint.clone());
-        self.is_drawing = true;
+        let is_wanted = Arc::new(AtomicBool::new(true));
+        self.drawing = Some((look.clone(), is_wanted.clone()));
         cx.spawn(async move |this, cx| {
             let wanted = look.clone();
             let picture = cx
                 .background_spawn(async move {
                     let (width, height) = look.size;
-                    let pixels = scene.draw(
+                    let pixels = scene.draw_while(
                         &paint,
                         &look.view,
-                        width,
-                        height,
+                        [width, height],
                         look.background,
                         look.is_smooth,
-                    );
-                    render_image(width, height, pixels)
+                        &|| is_wanted.load(Ordering::Relaxed),
+                    )?;
+                    Some(render_image(width, height, pixels))
                 })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                this.is_drawing = false;
+                this.drawing = None;
+                // Given up part way: the one wanted now is next.
+                let Some(picture) = picture else {
+                    cx.notify();
+                    return;
+                };
                 this.drawn = Some(wanted);
                 if let Some(picture) = picture
                     && let Some(old) = this.picture.replace(Arc::new(picture))
@@ -484,11 +510,12 @@ impl Render for VehiclePreview {
                 }))
                 .on_mouse_up(MouseButton::Left, cx.listener(Self::let_go))
                 .on_mouse_up_out(MouseButton::Left, cx.listener(Self::let_go))
-                .children(
-                    self.picture
-                        .clone()
-                        .map(|picture| img(picture).absolute().size_full()),
-                )
+                .children(self.picture.clone().map(|picture| {
+                    img(picture)
+                        .absolute()
+                        .size_full()
+                        .object_fit(ObjectFit::Fill)
+                }))
                 .children((missing > 0).then(|| {
                     // In the picture, where it moves nothing.
                     div()

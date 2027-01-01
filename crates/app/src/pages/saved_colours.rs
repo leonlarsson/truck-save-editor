@@ -161,7 +161,7 @@ impl Render for SavedColours {
                 })
                 .collect();
         v_flex()
-            .pt_2()
+            .py_2()
             .gap_4()
             .child(
                 div()

@@ -172,7 +172,7 @@ pub fn parse(text: &str) -> Vec<Step> {
                 }),
             },
             // Only keys named here: a keystroke is parsed from a `'static` text.
-            "key" => ["left", "right", "escape", "enter"]
+            "key" => ["left", "right", "escape", "enter", "tab"]
                 .into_iter()
                 .find(|key| *key == rest)
                 .map(Step::Key),

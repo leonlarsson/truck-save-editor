@@ -172,7 +172,7 @@ impl Render for DriverDetail {
         let id = self.id.clone();
 
         crate::ui::Divided::groups()
-            .pt_2()
+            .py_2()
             .child(
                 h_flex()
                     .gap_3()

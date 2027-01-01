@@ -606,7 +606,7 @@ impl Render for GalleryItemPanel {
                 .disabled(true),
         };
         v_flex()
-            .pt_2()
+            .py_2()
             .gap_4()
             .children(description.map(|description| {
                 v_flex()

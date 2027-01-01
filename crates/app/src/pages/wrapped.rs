@@ -51,7 +51,7 @@ use crate::game_data;
 use crate::i18n::t;
 use crate::i18n::{Arg, Language, Strings};
 use crate::session::Session;
-use crate::ui::Tip as _;
+use crate::ui::{FocusRoom as _, Tip as _};
 
 /// Where a story sends whoever sees it: written at every slide's foot, short enough to read and
 /// type. It redirects to the project's page (a rule on the owner's domain, which can be pointed
@@ -1425,6 +1425,7 @@ impl Render for WrappedPage {
                     .max_w(rems(28.))
                     .h_full()
                     .overflow_y_scroll()
+                    .focus_room()
                     .gap_4()
                     .child(self.render_playback(cx))
                     .child(div().h_px().flex_shrink_0().bg(hairline))

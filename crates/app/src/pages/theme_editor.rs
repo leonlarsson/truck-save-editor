@@ -394,7 +394,7 @@ impl Render for ThemeEditor {
         };
 
         v_flex()
-            .pt_2()
+            .py_2()
             // A gutter on the right for the panel's scrollbar, which the kit draws over the
             // content: without it, it covered the rows' Reset.
             .pr_3()

@@ -14,6 +14,7 @@ use gpui_kit::{
 
 use crate::i18n::t;
 use crate::labels;
+use crate::ui::FocusRoom as _;
 
 /// What to do with the picked save: it and its name as the list shows it.
 pub type OnPick = Rc<dyn Fn(save::Slot, SharedString, &mut Window, &mut App)>;
@@ -132,6 +133,7 @@ pub fn pick(
                             .id("pick-slots")
                             .max_h(rems(18.))
                             .overflow_y_scroll()
+                            .focus_room()
                             .gap_1()
                             .children(rows),
                     ),

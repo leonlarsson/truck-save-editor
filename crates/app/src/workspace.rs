@@ -1058,6 +1058,7 @@ impl Workspace {
                         .id("save-changes")
                         .max_h(rems(18.))
                         .overflow_y_scrollbar()
+                        // Only text in it.
                         .child(crate::ui::ChangeList::new(changes)),
                 );
             alert
@@ -1532,6 +1533,7 @@ impl Workspace {
                 .id("overview-scroll")
                 .size_full()
                 .overflow_y_scroll()
+                // Padded inside.
                 .child(opened.overview.clone())
                 .into_any_element(),
             Page::Statistics => div()
@@ -1546,6 +1548,7 @@ impl Workspace {
                 .id("coach-career-scroll")
                 .size_full()
                 .overflow_y_scroll()
+                // Padded inside.
                 .child(opened.coach_career.clone())
                 .into_any_element(),
             Page::Fleet => div()
@@ -1584,12 +1587,14 @@ impl Workspace {
                 .id("game-settings-scroll")
                 .size_full()
                 .overflow_y_scroll()
+                // Padded inside.
                 .child(opened.game_settings.clone())
                 .into_any_element(),
             Page::Settings => div()
                 .id("settings-scroll")
                 .size_full()
                 .overflow_y_scroll()
+                // Padded inside.
                 .child(opened.settings.clone())
                 .into_any_element(),
             Page::AllData => div()

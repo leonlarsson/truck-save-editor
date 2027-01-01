@@ -257,7 +257,7 @@ impl Render for GarageDetail {
         };
 
         crate::ui::Divided::groups()
-            .pt_2()
+            .py_2()
             .child(group(
                 t!(cx, "detail-about"),
                 v_flex()

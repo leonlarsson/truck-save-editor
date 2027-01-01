@@ -16,6 +16,7 @@ use gpui_kit::{
 };
 
 use crate::i18n::t;
+use crate::ui::FocusRoom as _;
 
 /// The adapted code's notices, then the crates' licences.
 const NOTICES: &str = include_str!("../../../../THIRD_PARTY_NOTICES.md");
@@ -162,6 +163,7 @@ impl Render for Licences {
             .id("licences")
             .max_h(rems(32.))
             .overflow_y_scroll()
+            .dialog_focus_room()
             .gap_3()
             .child(
                 div()

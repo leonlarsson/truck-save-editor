@@ -143,6 +143,29 @@ fn main() {
                 .collect();
             println!("  wheels: {wheels:?}");
         }
+        // `SPEED=1` times the quick drawing (while it's turned) and the still one, at the sizes of a
+        // side panel, a window and a large screen.
+        if std::env::var("SPEED").is_ok() {
+            for (width, height) in [(600, 360), (1180, 720), (2400, 1250)] {
+                let time = |is_smooth: bool, times: u32| {
+                    let started = Instant::now();
+                    for turn in 0..times {
+                        let view = model3d::View {
+                            yaw: 0.7 + turn as f32 * 0.05,
+                            ..Default::default()
+                        };
+                        scene.draw(&paint, &view, width, height, [24; 3], is_smooth);
+                    }
+                    started.elapsed() / times
+                };
+                println!(
+                    "  {width}x{height}: {:?} turning, {:?} still, {} triangles",
+                    time(false, 10),
+                    time(true, 2),
+                    scene.triangle_count()
+                );
+            }
+        }
         seen.push(model);
         if let Some(out) = rest.first() {
             let (width, height) = (1000, 640);

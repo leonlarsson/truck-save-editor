@@ -120,7 +120,7 @@ impl Render for JobDestination {
         let chosen = self.target.read(cx).selected_value().cloned();
         let is_same = chosen.is_none() || chosen == current;
         v_flex()
-            .pt_2()
+            .py_2()
             .gap_4()
             .child(
                 div()

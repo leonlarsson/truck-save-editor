@@ -391,7 +391,7 @@ impl Render for BuyForm {
             Buying::Coach => (t!(cx, "buy-coach-description"), t!(cx, "buy-coach-model")),
         };
         v_flex()
-            .pt_2()
+            .py_2()
             .gap_4()
             .child(
                 div()

@@ -634,7 +634,7 @@ impl Render for VehicleDetail {
                 && session.own_truck().as_deref() == Some(self.id.as_str())
         };
         crate::ui::Divided::groups()
-            .pt_2()
+            .py_2()
             .children(self.preview.clone().map(|preview| {
                 let (session, id) = (self.session.clone(), self.id.clone());
                 let has_game = game_data::has_data(cx);

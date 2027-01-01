@@ -422,7 +422,7 @@ impl Render for NewJobForm {
         let loading = !self.is_filled;
         let urgency = self.urgency;
         v_flex()
-            .pt_2()
+            .py_2()
             .gap_4()
             .child(
                 div()

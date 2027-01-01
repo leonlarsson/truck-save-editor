@@ -10,6 +10,7 @@ mod divided;
 mod empty_state;
 mod fill_table;
 mod filter_bar;
+mod focus_room;
 mod game_icon;
 mod level_picker;
 mod map_card;
@@ -33,6 +34,7 @@ pub use divided::Divided;
 pub use empty_state::EmptyState;
 pub use fill_table::{FillsWidth, fill_table, fill_widths};
 pub use filter_bar::{FilterBar, FilterChanged, fold, table_or_empty};
+pub use focus_room::FocusRoom;
 pub use game_icon::GameIconView;
 pub use level_picker::LevelPicker;
 pub use map_card::MapCard;
@@ -72,6 +74,37 @@ pub fn cell_text(text: impl Into<gpui_kit::SharedString>) -> gpui_kit::Div {
 
 #[cfg(test)]
 mod tests {
+    /// A scrolling area cuts off the outline of a focused control at its edge, unless it has room
+    /// for it: every one takes it from `FocusRoom`, or says why it needs none.
+    #[test]
+    fn scrolling_areas_have_room_for_the_focus_outline() {
+        fn check(folder: &std::path::Path, missing: &mut Vec<String>) {
+            for entry in std::fs::read_dir(folder).expect("the source").flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    check(&path, missing);
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).expect("a source file");
+                let lines: Vec<&str> = text.lines().map(str::trim).collect();
+                for (index, line) in lines.iter().enumerate() {
+                    let scrolls = line.starts_with(".overflow_y_scroll");
+                    let next = lines.get(index + 1).copied().unwrap_or_default();
+                    let has_room = ["focus_room()", "// Padded", "// Only text"]
+                        .into_iter()
+                        .any(|word| next.contains(word));
+                    if scrolls && !has_room {
+                        missing.push(format!("{}:{}", path.display(), index + 1));
+                    }
+                }
+            }
+        }
+        let mut missing = Vec::new();
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        check(&source, &mut missing);
+        assert!(missing.is_empty(), "no room for the outline: {missing:#?}");
+    }
+
     /// Every button, text field, dropdown and dialog footer comes from this kit, so each takes
     /// the theme's look (its bevel above all): none is built from the GPUI Kit's own outside it.
     #[test]

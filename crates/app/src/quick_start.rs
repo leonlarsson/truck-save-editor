@@ -19,7 +19,7 @@ use save::Place;
 use crate::game_data;
 use crate::i18n::t;
 use crate::session::{QuickStartPlan, Session};
-use crate::ui::AmountField;
+use crate::ui::{AmountField, FocusRoom as _};
 
 /// What a quick start can do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -245,6 +245,7 @@ impl Render for QuickStart {
 
         v_flex()
             .gap_4()
+            .dialog_focus_room()
             .child(
                 div()
                     .text_sm()

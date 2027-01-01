@@ -241,7 +241,7 @@ impl Render for ProfileTools {
         let is_busy = self.is_busy;
         let has_target = self.targets.read(cx).selected_value().is_some();
         v_flex()
-            .pt_2()
+            .py_2()
             .gap_4()
             .child(
                 Section::new(t!(cx, "profile-tools-backup"))
