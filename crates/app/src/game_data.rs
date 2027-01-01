@@ -567,6 +567,13 @@ impl Global for Pictures {}
 /// tables show.
 const PICTURE_PIXELS: u32 = 96;
 
+/// Where the companies' logos are.
+const COMPANY_LOGOS: &str = "/material/ui/company/small";
+
+/// How wide a space a company's logo is centred in, in its picture's pixels (they're 128×32, and
+/// nearly every logo in both games fits in this).
+const COMPANY_LOGO_WIDTH: u32 = 104;
+
 /// One of the game's pictures, by its material (`/material/ui/driver`, `59`). The first ask
 /// starts loading it in the background and returns `None`; the window redraws when it's there.
 fn picture(cx: &mut App, folder: &'static str, name: String) -> Option<Arc<GameIcon>> {
@@ -599,8 +606,13 @@ fn picture(cx: &mut App, folder: &'static str, name: String) -> Option<Arc<GameI
                 let archive = archives
                     .iter_mut()
                     .find(|archive| archive.contains(&material))?;
-                GameIcon::load(archive, folder, &name)
-                    .map(|picture| Arc::new(picture.shrunk(PICTURE_PIXELS)))
+                let picture = GameIcon::load(archive, folder, &name)?;
+                let picture = if folder == COMPANY_LOGOS {
+                    picture.centred(COMPANY_LOGO_WIDTH)
+                } else {
+                    picture
+                };
+                Some(Arc::new(picture.shrunk(PICTURE_PIXELS)))
             })
             .await;
         cx.update(|cx| {
@@ -620,7 +632,7 @@ pub fn driver_face(cx: &mut App, driver_id: &str) -> Option<Arc<GameIcon>> {
 
 /// A company's small logo (`renar`), as the game's job lists show it.
 pub fn company_logo(cx: &mut App, company: &str) -> Option<Arc<GameIcon>> {
-    picture(cx, "/material/ui/company/small", company.to_string())
+    picture(cx, COMPANY_LOGOS, company.to_string())
 }
 
 /// A cargo's icon (`bricks`).

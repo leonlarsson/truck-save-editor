@@ -106,6 +106,35 @@ impl GameIcon {
         }
     }
 
+    /// The same picture at the same size, with what shows in the middle of a space `width` pixels
+    /// wide (wider for one that doesn't fit) and as tall as before: company logos all sit to the
+    /// left in theirs. Only for pictures.
+    pub fn centred(self, width: u32) -> GameIcon {
+        let height = self.height;
+        let shown = self.cropped();
+        if !shown.is_picture || shown.width == 0 || shown.height > height {
+            return shown;
+        }
+        let width = width.max(shown.width);
+        let (left, top) = ((width - shown.width) / 2, (height - shown.height) / 2);
+        let masks = shown.masks.each_ref().map(|mask| {
+            let mut out = vec![0; (width * height) as usize];
+            let rows = out.chunks_mut(width as usize).skip(top as usize);
+            for (to, from) in rows.zip(mask.chunks(shown.width as usize)) {
+                for (pixel, value) in to.iter_mut().skip(left as usize).zip(from) {
+                    *pixel = *value;
+                }
+            }
+            out
+        });
+        GameIcon {
+            width,
+            height,
+            masks,
+            ..shown
+        }
+    }
+
     /// A copy shrunk to fit `size` pixels (keeping its shape), to keep many pictures in memory
     /// cheaply. Not grown when smaller already.
     pub fn shrunk(&self, size: u32) -> GameIcon {
@@ -324,6 +353,23 @@ mod tests {
             ],
             is_picture: false,
         }
+    }
+
+    #[test]
+    fn a_picture_is_centred_in_its_space() {
+        // 4×3, one pixel showing at the left of the middle row.
+        let mut shown = vec![0; 12];
+        shown[4] = 200;
+        let picture = GameIcon {
+            width: 4,
+            height: 3,
+            masks: std::array::from_fn(|_| shown.clone()),
+            is_picture: true,
+            ..icon()
+        };
+        let centred = picture.centred(3);
+        assert_eq!((centred.width, centred.height), (3, 3));
+        assert_eq!(centred.masks[ALPHA], [0, 0, 0, 0, 200, 0, 0, 0, 0]);
     }
 
     #[test]
