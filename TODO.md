@@ -239,7 +239,7 @@ A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`doc
 
 ## 1.2.0
 
-- [ ] 1.2.0: trucks in 3D, changing and copying parts, a job's destination (issue #15), Support the creator. Notes and pictures done; the draft waits for the owner to publish it.
+- [x] 1.2.0 released (2027-01-01): trucks, coaches and trailers in 3D, changing and copying parts, a job's destination (issue #15) and Support the creator.
 
 ## Later
 
