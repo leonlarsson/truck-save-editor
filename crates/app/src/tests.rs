@@ -593,6 +593,37 @@ fn has_dialog(cx: &mut TestAppContext, handle: AnyWindowHandle) -> bool {
         .expect("the window is open")
 }
 
+/// What a finished save does for the thank-you, with the second it waits.
+fn finish_a_save(cx: &mut TestAppContext, handle: AnyWindowHandle) {
+    act(cx, handle, crate::support::after_save);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(2));
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn the_thank_you_shows_once_after_the_third_save(cx: &mut TestAppContext) {
+    let slot = TempSlot::new("thanks");
+    let (handle, _) = open(cx, &slot);
+    finish_a_save(cx, handle);
+    finish_a_save(cx, handle);
+    assert!(!has_dialog(cx, handle), "two saves are too early");
+
+    // Something else is open: it waits for the next save.
+    act(cx, handle, |window, cx| {
+        crate::support::open_thanks(window, cx)
+    });
+    finish_a_save(cx, handle);
+    act(cx, handle, |window, cx| window.press("escape", cx));
+    assert!(!has_dialog(cx, handle), "nothing opened over it");
+
+    finish_a_save(cx, handle);
+    assert!(has_dialog(cx, handle));
+    act(cx, handle, |window, cx| window.press("escape", cx));
+    finish_a_save(cx, handle);
+    assert!(!has_dialog(cx, handle), "once, ever");
+}
+
 #[gpui_kit::test]
 fn ctrl_s_opens_the_save_dialog_only_when_there_is_something_to_save(cx: &mut TestAppContext) {
     let slot = TempSlot::new("ctrl-s");

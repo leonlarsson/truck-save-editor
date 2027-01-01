@@ -89,6 +89,8 @@ pub enum Step {
     LiveLog(bool),
     /// Opens Save over another…'s list of saves, as its button in the save dialog does.
     SaveOver,
+    /// The thank-you shown once after a few saves.
+    Thanks,
     Close,
     Wait(u64),
     Shot(String),
@@ -152,6 +154,7 @@ pub fn parse(text: &str) -> Vec<Step> {
                 _ => None,
             },
             "save-over" => Some(Step::SaveOver),
+            "thanks" => Some(Step::Thanks),
             "copy-parts" if !rest.is_empty() => Some(Step::CopyOutfit(rest.to_string())),
             "close" => Some(Step::Close),
             "wait" => rest.parse().ok().map(Step::Wait),
@@ -420,6 +423,7 @@ pub fn act(
         }
         Step::BackupsFolder(dir) => workspace.dev_backups_folder(dir, window, cx),
         Step::SaveOver => workspace.dev_save_over(window, cx),
+        Step::Thanks => crate::support::open_thanks(window, cx),
         Step::Find(token) => {
             workspace.go_to(Page::WorldMap, cx);
             crate::workspace::show_on_world_map(crate::pages::world_map::MapSpot::City(token), cx);

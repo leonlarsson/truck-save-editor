@@ -14,3 +14,7 @@ Every save is backed up before it's written, and Backups puts one back. While th
 ```
 gh attestation verify truck-save-editor-{version}-windows-x64.exe --repo {repository}
 ```
+
+### Support the creator
+
+The editor is free. If it's been useful, you can leave a tip on [Buy Me a Coffee](https://buymeacoffee.com/mozzy).

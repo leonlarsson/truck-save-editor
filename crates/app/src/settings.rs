@@ -33,6 +33,9 @@ pub struct Settings {
     /// The newer version the player chose not to be reminded of (Skip this version), or empty.
     /// A later version reminds again.
     pub skipped_update: String,
+    /// How many more saves until the thank-you that says how to support the editor
+    /// (`support::after_save`). 0 once it has been shown: it never is again.
+    pub saves_until_thanks: u8,
     /// Whether the editor writes Live's log (`live_log.rs`), for a report about Live: off unless
     /// the player turns it on in Settings.
     pub writes_live_log: bool,
@@ -95,6 +98,7 @@ impl Default for Settings {
             // On unless turned off: a game update can need a new version of the editor.
             check_for_updates: true,
             skipped_update: String::new(),
+            saves_until_thanks: 3,
             writes_live_log: false,
             map_roads_as_dots: false,
             map_hides_undrivable: true,
@@ -232,6 +236,11 @@ impl Settings {
                 }
                 "check_for_updates" => settings.check_for_updates = value != "false",
                 "skipped_update" => settings.skipped_update = value.to_string(),
+                "saves_until_thanks" => {
+                    if let Ok(saves) = value.parse() {
+                        settings.saves_until_thanks = saves;
+                    }
+                }
                 "live_log" => settings.writes_live_log = value == "true",
                 "map_roads_as_dots" => settings.map_roads_as_dots = value == "true",
                 "map_hides_undrivable" => settings.map_hides_undrivable = value != "false",
@@ -404,7 +413,7 @@ impl Settings {
             .map(|slide| format!("wrapped_hide = {slide}\n"))
             .collect();
         format!(
-            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nskipped_update = {}\nlive_log = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}map_window_north_up = {}\nmap_window_hidden_chosen = true\n{map_window_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}text_copy_dir = {}\nbackups_dir = {}\n",
+            "language = {}\nappearance = {}\n{theme}ets2_game_dir = {ets2_game_dir}\nats_game_dir = {ats_game_dir}\n{profile_dirs}check_for_updates = {}\nskipped_update = {}\nsaves_until_thanks = {}\nlive_log = {}\nmap_roads_as_dots = {}\nmap_hides_undrivable = {}\nlive_north_up = {}\nlive_hidden_chosen = true\n{live_hidden}map_window_north_up = {}\nmap_window_hidden_chosen = true\n{map_window_hidden}last_game = {}\nwrapped_accent = {}\nwrapped_light = {}\nwrapped_title = {}\nwrapped_language = {}\nwrapped_hide_bank = {}\nwrapped_picture_dir = {}\nwrapped_film_dir = {}\n{wrapped_hidden}text_copy_dir = {}\nbackups_dir = {}\n",
             self.language.code(),
             if self.follow_system {
                 "system"
@@ -413,6 +422,7 @@ impl Settings {
             },
             self.check_for_updates,
             self.skipped_update,
+            self.saves_until_thanks,
             self.writes_live_log,
             self.map_roads_as_dots,
             self.map_hides_undrivable,
@@ -472,6 +482,8 @@ pub fn reset(with_themes: bool, window: &mut gpui_kit::Window, cx: &mut App) {
         get(cx).own_themes
     };
     let defaults = Settings {
+        // Shown once is once.
+        saves_until_thanks: get(cx).saves_until_thanks,
         own_themes,
         backups_dir: get(cx).backups_dir,
         ..Settings::default()
@@ -535,6 +547,7 @@ mod tests {
             ],
             check_for_updates: false,
             skipped_update: "1.4.0".to_string(),
+            saves_until_thanks: 0,
             writes_live_log: true,
             map_roads_as_dots: true,
             map_hides_undrivable: false,

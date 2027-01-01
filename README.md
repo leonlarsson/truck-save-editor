@@ -9,6 +9,8 @@ A save editor for **Euro Truck Simulator 2** and **American Truck Simulator**: f
 
 > Every save is backed up before it's written, and a backup is one click to restore. Both games are supported, each with its own data (ATS's map, cities, cargo, miles and dollars), and the editor is checked in the game on its current version.
 
+[![Support the creator on Buy Me a Coffee](https://img.shields.io/badge/Support_the_creator-Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/mozzy)
+
 ## Download
 
 Get the latest version from [Releases](https://github.com/leonlarsson/truck-save-editor/releases): download the `.exe` and run it (Windows 10 or 11, nothing to install). It isn't code-signed yet, so Windows may show "Windows protected your PC" at first: choose **More info**, then **Run anyway**. Each release lists checksums, and its files can be checked with `gh attestation verify` (see the release notes).

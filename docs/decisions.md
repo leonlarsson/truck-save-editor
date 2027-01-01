@@ -1000,3 +1000,9 @@ Issue #15 asked for a new career's first job to end where it starts. Change dest
 - A trailer that pulls others (a double, a B-double, one with a dolly) is drawn with the whole row, each in its own paint: the game's models say where they join (`s_hook` at the back of one, `hook` at the front of the next).
 - In a side panel the wheel scrolls the panel until the picture is clicked, and again once the pointer leaves it. In the larger view and Change parts… it always zooms.
 - The part slots have names of our own now (this replaces "each shows its part's picture and name" above). In the first test, two lists that both said "Plastic" couldn't be told apart. Each name was checked against the game's pictures of that slot's parts or where they sit on the truck. A slot we have no name for (a later update's, say) is called Other part.
+
+## 2027-01-01: One thank-you, after the third save
+
+The support button says Support the creator, not Buy me a coffee: someone who doesn't know that site couldn't tell what the button was for. Its tooltip names the site.
+
+After the third save, a small window says the editor is free and offers the same button. It's shown once, ever, and resetting the settings doesn't bring it back. It waits for a moment with nothing else open, and Enter and Escape only close it. Considered: on the first start (the editor has done nothing for the player yet), a notification (gone before it's read), and asking again every so often (nagging). The README, GitHub's Sponsor button and the foot of every release's notes have the link too.

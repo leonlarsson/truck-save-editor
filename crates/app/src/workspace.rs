@@ -1937,6 +1937,7 @@ fn start_save(session: Entity<Session>, window: &mut Window, cx: &mut App) {
                             .message(t!(cx, "saved-backup")),
                         cx,
                     );
+                    crate::support::after_save(window, cx);
                 }
                 Err(error) => {
                     session.update(cx, |session, cx| session.set_saving(false, cx));
@@ -2018,6 +2019,7 @@ fn start_save_as_new_slot(session: Entity<Session>, window: &mut Window, cx: &mu
                             .message(t!(cx, "saved-as-new-body", original = &original_name)),
                         cx,
                     );
+                    crate::support::after_save(window, cx);
                 }
                 Err(error) => {
                     session.update(cx, |session, cx| session.set_saving(false, cx));
@@ -2176,6 +2178,7 @@ fn start_save_over(
                             .message(t!(cx, "saved-over-body", original = &original_name)),
                         cx,
                     );
+                    crate::support::after_save(window, cx);
                 }
                 Err(error) => {
                     session.update(cx, |session, cx| session.set_saving(false, cx));
