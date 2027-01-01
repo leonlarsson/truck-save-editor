@@ -1618,6 +1618,7 @@ impl Render for Workspace {
         };
         let session = opened.session.clone();
         h_flex()
+            .relative()
             .size_full()
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
@@ -1658,6 +1659,7 @@ impl Render for Workspace {
                     .children(newer_game_warning(&session, cx))
                     .child(div().flex_1().min_h_0().child(self.render_page(opened))),
             )
+            .children(crate::support::thanks_fade(window, cx))
             .into_any_element()
     }
 }

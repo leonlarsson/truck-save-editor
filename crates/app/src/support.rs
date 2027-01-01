@@ -10,10 +10,12 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
     h_flex, v_flex,
 };
-use gpui_kit::{App, ElementId, ParentElement as _, Styled as _, Window, div, px, rems};
+use gpui_kit::{
+    App, ElementId, Global, IntoElement, ParentElement as _, Styled as _, Window, div, px, rems,
+};
 
 use crate::i18n::t;
-use crate::ui::Tip as _;
+use crate::ui::{FocusRoom as _, Tip as _};
 
 const PAGE: &str = "https://buymeacoffee.com/mozzy";
 
@@ -56,17 +58,55 @@ pub fn after_save(window: &mut Window, cx: &mut App) {
     }
 }
 
-/// The thank-you: what the editor costs, and the one button. Enter and Escape only close it, so a
-/// key pressed for the save before it opens no browser.
+/// Whether the thank-you is open, for the page behind it to fade (`thanks_fade`).
+#[derive(Default)]
+struct IsThanking(bool);
+
+impl Global for IsThanking {}
+
+fn set_thanking(is_thanking: bool, cx: &mut App) {
+    cx.set_global(IsThanking(is_thanking));
+    cx.refresh_windows();
+}
+
+/// Fades the page behind the thank-you nearly away, so the one time it shows it's seen. (GPUI
+/// can't blur what's behind something.)
+pub fn thanks_fade(window: &mut Window, cx: &mut App) -> Option<impl IntoElement + use<>> {
+    let is_thanking = cx.try_global::<IsThanking>().is_some_and(|open| open.0);
+    (is_thanking && window.has_active_dialog(cx)).then(|| {
+        div()
+            .absolute()
+            .inset_0()
+            .bg(cx.theme().background.opacity(0.75))
+    })
+}
+
+/// The thank-you: what the editor costs, and the one button. Only its own buttons close it: shown
+/// once, a stray click or key left over from the save would take it away unseen.
 pub fn open_thanks(window: &mut Window, cx: &mut App) {
-    window.open_dialog(cx, |dialog, _, cx| {
+    set_thanking(true, cx);
+    let close = |window: &mut Window, cx: &mut App| {
+        set_thanking(false, cx);
+        window.close_dialog(cx);
+    };
+    window.open_dialog(cx, move |dialog, _, cx| {
         let theme = cx.theme();
-        dialog.width(px(420.)).child(
+        let dialog = dialog
+            .width(px(420.))
+            .centered()
+            .overlay_closable(false)
+            .keyboard(false)
+            // Enter is the dialog's OK, and there's none here.
+            .on_ok(|_, _, _| false)
+            // The X.
+            .on_close(|_, _, cx| set_thanking(false, cx));
+        dialog.child(
             v_flex()
                 .items_center()
                 .gap_4()
                 .pt_4()
                 .text_center()
+                .dialog_focus_room()
                 .child(
                     h_flex()
                         .size(rems(3.5))
@@ -103,7 +143,7 @@ pub fn open_thanks(window: &mut Window, cx: &mut App) {
                             crate::ui::button("thanks-close")
                                 .outline()
                                 .label(t!(cx, "thanks-close"))
-                                .on_click(|_, window, cx| window.close_dialog(cx)),
+                                .on_click(move |_, window, cx| close(window, cx)),
                         )
                         .child(
                             crate::ui::button("thanks-support")
@@ -111,8 +151,8 @@ pub fn open_thanks(window: &mut Window, cx: &mut App) {
                                 .icon(IconName::Coffee)
                                 .label(t!(cx, "support"))
                                 .tip(t!(cx, "support-tip"))
-                                .on_click(|_, window, cx| {
-                                    window.close_dialog(cx);
+                                .on_click(move |_, window, cx| {
+                                    close(window, cx);
                                     open(cx);
                                 }),
                         ),

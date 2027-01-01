@@ -614,14 +614,28 @@ fn the_thank_you_shows_once_after_the_third_save(cx: &mut TestAppContext) {
         crate::support::open_thanks(window, cx)
     });
     finish_a_save(cx, handle);
-    act(cx, handle, |window, cx| window.press("escape", cx));
+    act(cx, handle, |window, cx| window.click("thanks-close", cx));
     assert!(!has_dialog(cx, handle), "nothing opened over it");
 
     finish_a_save(cx, handle);
     assert!(has_dialog(cx, handle));
+    // Only its own buttons close it.
     act(cx, handle, |window, cx| window.press("escape", cx));
+    act(cx, handle, |window, cx| window.press("enter", cx));
+    act(cx, handle, |window, cx| {
+        window.click_at("dialog", gpui_kit::point(px(5.), px(300.)), cx)
+    });
+    assert!(has_dialog(cx, handle), "a stray key or click leaves it");
+    act(cx, handle, |window, cx| window.click("thanks-close", cx));
     finish_a_save(cx, handle);
     assert!(!has_dialog(cx, handle), "once, ever");
+
+    // The X closes it too.
+    act(cx, handle, |window, cx| {
+        crate::support::open_thanks(window, cx)
+    });
+    act(cx, handle, |window, cx| window.click("close", cx));
+    assert!(!has_dialog(cx, handle));
 }
 
 #[gpui_kit::test]
