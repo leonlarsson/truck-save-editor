@@ -1328,7 +1328,15 @@ impl Render for OpenSavePage {
                     .gap_8()
                     // Everything on the slot rows' text edge: the rows pad their content so their
                     // hover fill reaches past it; the header and the rest line up with that text.
-                    .child(div().px_3().child(header))
+                    .child(
+                        v_flex().px_3().gap_4().child(header).child(
+                            // A row of its own: beside the settings it pushed them off the edge.
+                            crate::support::button("start-support", cx)
+                                .outline()
+                                .small()
+                                .w_full(),
+                        ),
+                    )
                     .children(self.render_crash(cx))
                     .children(self.render_update(cx))
                     .child(body),

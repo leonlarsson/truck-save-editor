@@ -784,6 +784,7 @@ impl Workspace {
                 }
             }
             PaletteCommand::ReportProblem => crate::report::open(cx, None),
+            PaletteCommand::Support => crate::support::open(cx),
         }
     }
 
@@ -1295,67 +1296,80 @@ impl Workspace {
                 // Plain content, not `SidebarFooter` (a menu trigger that lights up on hover).
                 // A newer version, when there is one, sits above the footer's buttons: the
                 // editor's own settings and light or dark, about the editor rather than the save.
-                v_flex().w_full().children(update_notice(cx)).child(
-                    h_flex()
-                        // No padding on the left: the button's own lines its icon up with the
-                        // pages' icons above.
-                        .py_2()
-                        .pr_2()
-                        .w_full()
-                        .justify_between()
-                        .child(
-                            crate::ui::button("settings")
-                                .ghost()
-                                .small()
-                                .icon(Icon::new(Page::Settings.icon()))
-                                .label(Page::Settings.title(cx))
-                                .tip(t!(cx, "settings-shortcut"))
-                                // Marked when it's the page shown, as the pages above are.
-                                .selected(self.page == Page::Settings)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.page = Page::Settings;
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            // The theme, chosen as on Settings: the menu says which is shown,
-                            // where a light and dark switch could only guess which theme it led to.
-                            crate::ui::button("theme-menu-sidebar")
-                                .ghost()
-                                .small()
-                                .icon(Icon::new(IconName::Palette))
-                                .tip(t!(cx, "theme"))
-                                .accessibility_label(t!(cx, "theme"))
-                                .dropdown_menu_with_anchor(
-                                    // Upward: the button sits at the window's foot.
-                                    gpui_kit::Anchor::BottomLeft,
-                                    // The themes, then where to change them: the theme's
-                                    // panel, and Settings (Appearance), with the rest of the
-                                    // editor's own.
-                                    |menu, _, cx| {
-                                        crate::pages::theme_editor::chooser_items(menu, cx)
-                                            .separator()
-                                            .item(
-                                                PopupMenuItem::new(t!(cx, "theme-edit"))
-                                                    .icon(Icon::new(IconName::Palette))
-                                                    .on_click(|_, window, cx| {
-                                                        crate::pages::theme_editor::open(window, cx)
-                                                    }),
-                                            )
-                                            .item(
-                                                PopupMenuItem::new(t!(cx, "settings-open"))
-                                                    .icon(Icon::new(IconName::Settings))
-                                                    .on_click(|_, window, cx| {
-                                                        window.dispatch_action(
-                                                            Box::new(OpenSettings),
-                                                            cx,
-                                                        )
-                                                    }),
-                                            )
-                                    },
-                                ),
-                        ),
-                ),
+                v_flex()
+                    .w_full()
+                    .pt_2()
+                    .children(update_notice(cx))
+                    // Above the footer's row, on every page.
+                    .child(
+                        crate::support::button("support", cx)
+                            .outline()
+                            .small()
+                            .w_full(),
+                    )
+                    .child(
+                        h_flex()
+                            // No padding on the left: the button's own lines its icon up with the
+                            // pages' icons above.
+                            .py_2()
+                            .pr_2()
+                            .w_full()
+                            .justify_between()
+                            .child(
+                                crate::ui::button("settings")
+                                    .ghost()
+                                    .small()
+                                    .icon(Icon::new(Page::Settings.icon()))
+                                    .label(Page::Settings.title(cx))
+                                    .tip(t!(cx, "settings-shortcut"))
+                                    // Marked when it's the page shown, as the pages above are.
+                                    .selected(self.page == Page::Settings)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.page = Page::Settings;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                // The theme, chosen as on Settings: the menu says which is shown,
+                                // where a light and dark switch could only guess which theme it led to.
+                                crate::ui::button("theme-menu-sidebar")
+                                    .ghost()
+                                    .small()
+                                    .icon(Icon::new(IconName::Palette))
+                                    .tip(t!(cx, "theme"))
+                                    .accessibility_label(t!(cx, "theme"))
+                                    .dropdown_menu_with_anchor(
+                                        // Upward: the button sits at the window's foot.
+                                        gpui_kit::Anchor::BottomLeft,
+                                        // The themes, then where to change them: the theme's
+                                        // panel, and Settings (Appearance), with the rest of the
+                                        // editor's own.
+                                        |menu, _, cx| {
+                                            crate::pages::theme_editor::chooser_items(menu, cx)
+                                                .separator()
+                                                .item(
+                                                    PopupMenuItem::new(t!(cx, "theme-edit"))
+                                                        .icon(Icon::new(IconName::Palette))
+                                                        .on_click(|_, window, cx| {
+                                                            crate::pages::theme_editor::open(
+                                                                window, cx,
+                                                            )
+                                                        }),
+                                                )
+                                                .item(
+                                                    PopupMenuItem::new(t!(cx, "settings-open"))
+                                                        .icon(Icon::new(IconName::Settings))
+                                                        .on_click(|_, window, cx| {
+                                                            window.dispatch_action(
+                                                                Box::new(OpenSettings),
+                                                                cx,
+                                                            )
+                                                        }),
+                                                )
+                                        },
+                                    ),
+                            ),
+                    ),
             )
     }
 

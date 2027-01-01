@@ -178,6 +178,7 @@ A page of its own, for saves with a coach career:
 - Uses the game's own data from your install: level tables, rank names, skill limits, city names, icons, truck parts and the map, so it stays right when the game changes.
 - **Report a problem** opens a GitHub issue filled in with what helps; after a crash, the editor offers to report what happened. Nothing is sent without you posting it.
 - The save's menu at the top of the sidebar: switch to another save, or restore a backup.
+- **Buy me a coffee**, if you'd like to support the editor: [buymeacoffee.com/mozzy](https://buymeacoffee.com/mozzy), also at the foot of the sidebar.
 - Settings, the editor's own: the language, the theme, the backups folder, updates, Live's log (off unless you turn it on), and resetting them (your themes stay unless you say otherwise).
 
 ## Staying compatible

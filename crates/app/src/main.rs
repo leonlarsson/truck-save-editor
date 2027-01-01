@@ -23,6 +23,7 @@ mod report;
 mod session;
 mod settings;
 mod slot_picker;
+mod support;
 #[cfg(test)]
 mod tests;
 mod theme;

@@ -141,6 +141,11 @@ impl Render for SettingsPage {
                                             .on_click(|_, _, cx| crate::report::open(cx, None)),
                                     )
                                     .child(
+                                        crate::support::button("settings-support", cx)
+                                            .small()
+                                            .outline(),
+                                    )
+                                    .child(
                                         crate::ui::button("licences")
                                             .small()
                                             .ghost()

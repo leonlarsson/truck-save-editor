@@ -62,6 +62,8 @@ pub enum PaletteCommand {
     LiveMapWindow,
     /// Opens a new GitHub issue in the browser (`report.rs`).
     ReportProblem,
+    /// Opens Buy Me a Coffee in the browser (`support.rs`).
+    Support,
 }
 
 /// The palette's commands, in groups: pages, then actions. `has_coaches` hides coach commands for
@@ -115,6 +117,7 @@ fn groups(has_coaches: bool) -> Vec<Vec<PaletteCommand>> {
         PaletteCommand::LiveSettings,
         PaletteCommand::LiveMapWindow,
         PaletteCommand::ReportProblem,
+        PaletteCommand::Support,
     ];
     vec![pages, actions, app]
 }
@@ -342,6 +345,11 @@ fn parts(
             &[
                 "theme", "colours", "colors", "dark", "light", "custom", "share",
             ],
+        ),
+        PaletteCommand::Support => (
+            t!(cx, "support"),
+            IconName::Coffee,
+            &["support", "donate", "tip", "coffee"],
         ),
         PaletteCommand::ReportProblem => (
             t!(cx, "palette-report"),
