@@ -213,6 +213,73 @@ impl Scene {
         scene
     }
 
+    /// Puts a row of trailers together, each with its own parts: a double, a B-double, or a trailer
+    /// with a dolly between it and the next. One vehicle is a row of one.
+    pub fn assemble_row(library: &mut Library, row: &[Vec<VehicleAccessory>]) -> Self {
+        let mut vehicles = row.iter().map(|parts| Self::assemble(library, parts));
+        let mut scene = vehicles.next().unwrap_or_default();
+        // The end of the row: where the next one goes, and how far back it reaches.
+        let (mut coupling, mut end) = (scene.coupling(), scene.high[2]);
+        for (index, next) in vehicles.enumerate() {
+            if next.is_empty() {
+                scene.missing.extend(next.missing);
+                continue;
+            }
+            // Its own hook (a kingpin, a drawbar's eye) goes on the one before's. Without them,
+            // behind it.
+            let along = match (coupling, next.point("hook")) {
+                (Some(coupling), Some(hook)) => crate::maths::sub(coupling, hook),
+                _ => [0.0, 0.0, end - next.low[2]],
+            };
+            coupling = next.coupling().map(|place| add(place, along));
+            end = next.high[2] + along[2];
+            scene.append(next, along, index + 1);
+        }
+        scene
+    }
+
+    fn point(&self, name: &str) -> Option<Vec3> {
+        let places = self.points.get(name)?;
+        places.first().map(|place| place.position)
+    }
+
+    /// Where the next trailer's hook goes: `s_hook`, `s_hook2` …
+    fn coupling(&self) -> Option<Vec3> {
+        let name = self.points.keys().filter(|name| name.starts_with("s_hook"));
+        self.point(name.min()?)
+    }
+
+    /// Adds another vehicle, moved along, in the paint of its place in the row.
+    fn append(&mut self, other: Scene, along: Vec3, place: usize) {
+        let first = self.vertices.len() as u32;
+        let first_material = self.materials.len() as u32;
+        self.vertices
+            .extend(other.vertices.into_iter().map(|vertex| Vertex {
+                position: add(vertex.position, along),
+                ..vertex
+            }));
+        self.triangles
+            .extend(other.triangles.into_iter().map(|triangle| Triangle {
+                corners: triangle.corners.map(|corner| corner + first),
+                material: triangle.material + first_material,
+            }));
+        self.materials
+            .extend(other.materials.into_iter().map(|material| {
+                if material.surface != Surface::Paint {
+                    return material;
+                }
+                let mut own = Material::clone(&material);
+                own.painted_as = place;
+                Arc::new(own)
+            }));
+        for axis in 0..3 {
+            self.low[axis] = self.low[axis].min(other.low[axis] + along[axis]);
+            self.high[axis] = self.high[axis].max(other.high[axis] + along[axis]);
+        }
+        self.missing.extend(other.missing);
+        self.unplaced.extend(other.unplaced);
+    }
+
     /// Whether the vehicle has somewhere to put a part of this slot.
     pub fn has_slot(&self, slot: &str) -> bool {
         self.points
@@ -466,6 +533,39 @@ mod tests {
             model_folder(&trailer("data.sii")),
             Some("/def/vehicle/trailer_owned/acme.box")
         );
+    }
+
+    #[test]
+    fn the_next_trailer_goes_behind_in_its_own_paint() {
+        let trailer = || Scene {
+            vertices: vec![
+                Vertex {
+                    position: [0.0, 1.0, 2.0],
+                    normal: [0.0, 1.0, 0.0],
+                    uv: [0.0; 2],
+                    paint_uv: [0.0; 2],
+                };
+                3
+            ],
+            triangles: vec![Triangle {
+                corners: [0, 1, 2],
+                material: 0,
+            }],
+            materials: vec![Arc::new(Material {
+                surface: Surface::Paint,
+                ..Material::default()
+            })],
+            low: [0.0, 1.0, -5.0],
+            high: [0.0, 1.0, 2.0],
+            ..Scene::default()
+        };
+        let mut row = trailer();
+        row.append(trailer(), [0.0, 0.0, 8.0], 1);
+        assert_eq!(row.triangles[1].corners, [3, 4, 5]);
+        assert_eq!(row.vertices[3].position, [0.0, 1.0, 10.0]);
+        let painted: Vec<usize> = row.materials.iter().map(|m| m.painted_as).collect();
+        assert_eq!(painted, [0, 1]);
+        assert_eq!((row.low[2], row.high[2]), (-5.0, 10.0));
     }
 
     #[test]

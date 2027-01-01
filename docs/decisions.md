@@ -996,5 +996,6 @@ Issue #15 asked for a new career's first job to end where it starts. Change dest
 ## 2027-01-01: Trailers in 3D too, a larger view, and our own names for the part slots
 
 - Trailers are drawn like trucks: the game describes them the same way, with the body on the chassis's `body` place. A container trailer shows its chassis only, since the game has no model for the container until there's a load.
+- A trailer that pulls others (a double, a B-double, one with a dolly) is drawn with the whole row, each in its own paint: the game's models say where they join (`s_hook` at the back of one, `hook` at the front of the next).
 - In a side panel the wheel scrolls the panel until the picture is clicked, and again once the pointer leaves it. In the larger view and Change parts… it always zooms.
 - The part slots have names of our own now (this replaces "each shows its part's picture and name" above). In the first test, two lists that both said "Plastic" couldn't be told apart. Each name was checked against the game's pictures of that slot's parts or where they sit on the truck. A slot we have no name for (a later update's, say) is called Other part.

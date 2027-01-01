@@ -276,7 +276,8 @@ const SOLID: f32 = 0.4;
 /// Everything a pixel's colour is worked out from.
 struct Studio<'a> {
     scene: &'a Scene,
-    paint: &'a Paint,
+    /// Each vehicle's, in the row's order.
+    paints: &'a [Paint],
     camera: Camera,
     projected: Vec<Vec3>,
 }
@@ -287,16 +288,21 @@ impl Scene {
     /// larger and brings it down, for still pictures.
     pub fn draw(
         &self,
-        paint: &Paint,
+        paints: &[Paint],
         view: &View,
         width: usize,
         height: usize,
         background: [u8; 3],
         is_smooth: bool,
     ) -> Vec<u8> {
-        self.draw_while(paint, view, [width, height], background, is_smooth, &|| {
-            true
-        })
+        self.draw_while(
+            paints,
+            view,
+            [width, height],
+            background,
+            is_smooth,
+            &|| true,
+        )
         .unwrap_or_default()
     }
 
@@ -304,7 +310,7 @@ impl Scene {
     /// again before the picture was done).
     pub fn draw_while(
         &self,
-        paint: &Paint,
+        paints: &[Paint],
         view: &View,
         [width, height]: [usize; 2],
         background: [u8; 3],
@@ -327,7 +333,7 @@ impl Scene {
         let size = [wide as f32, (height * detail) as f32];
         let studio = Studio {
             scene: self,
-            paint,
+            paints,
             projected: camera.project_all(&self.vertices, view.zoom, size),
             camera,
         };
@@ -566,7 +572,11 @@ impl Studio<'_> {
                 Some(_) => to_light(texel[0]).clamp(0.25, 1.0).sqrt(),
                 None => 1.0,
             };
-            scale(self.paint.at(point.paint_uv), shade)
+            let paint = self.paints.get(material.painted_as).or(self.paints.first());
+            scale(
+                paint.map_or([0.5; 3], |paint| paint.at(point.paint_uv)),
+                shade,
+            )
         } else {
             std::array::from_fn(|part| to_light(texel[part]) * material.colour[part])
         };
@@ -631,7 +641,7 @@ mod tests {
                 colours: [[1.0; 3]; 3],
                 is_airbrush: false,
             };
-            let pixels = Scene::default().draw(&paint, &View::default(), 2, 1, background, true);
+            let pixels = Scene::default().draw(&[paint], &View::default(), 2, 1, background, true);
             let [red, green, blue] = background;
             assert_eq!(pixels, [blue, green, red, 255].repeat(2));
         }
@@ -647,9 +657,14 @@ mod tests {
         };
         let draw = |is_wanted: bool| {
             let scene = Scene::default();
-            scene.draw_while(&paint, &View::default(), [4, 4], [9; 3], false, &|| {
-                is_wanted
-            })
+            scene.draw_while(
+                std::slice::from_ref(&paint),
+                &View::default(),
+                [4, 4],
+                [9; 3],
+                false,
+                &|| is_wanted,
+            )
         };
         assert_eq!(draw(true).map(|pixels| pixels.len()), Some(64));
         assert_eq!(draw(false), None);

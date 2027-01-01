@@ -47,9 +47,20 @@ fn main() {
             parts.push(part);
         }
         let started = Instant::now();
-        let scene = model3d::Scene::assemble(&mut library, &parts);
-        let paint = save::vehicle_paint(&document, &vehicle.id);
-        let paint = model3d::Paint::new(&mut library, paint.as_ref());
+        // A trailer's row: itself, then the ones it pulls.
+        let mut row = save::trailer_chain(&document, &vehicle.id);
+        if row.is_empty() {
+            row.push(vehicle.id.clone());
+        }
+        let mut all_parts = vec![parts.clone()];
+        let pulled = row.iter().skip(1);
+        all_parts.extend(pulled.map(|id| save::vehicle_accessories(&document, id)));
+        let scene = model3d::Scene::assemble_row(&mut library, &all_parts);
+        let paint: Vec<model3d::Paint> = row
+            .iter()
+            .map(|id| save::vehicle_paint(&document, id))
+            .map(|paint| model3d::Paint::new(&mut library, paint.as_ref()))
+            .collect();
         println!(
             "{model}: {} triangles in {:?}, missing: {:?}, unplaced: {:?}",
             scene.triangle_count(),

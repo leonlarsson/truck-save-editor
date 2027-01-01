@@ -30,6 +30,8 @@ pub(crate) struct Material {
     pub picture: Option<Arc<Picture>>,
     /// Whether it takes its part's own colour (`…paint.rfx`: painted rims and trim).
     pub takes_part_colour: bool,
+    /// Whose paint it's in: the vehicle's place in a row of trailers.
+    pub painted_as: usize,
 }
 
 /// The numbers of a `name : { 1, 2, 3 }` line, or of a `name : 1` one.
@@ -87,6 +89,7 @@ impl Material {
             sharpness: numbers(text, "shininess").first().copied().unwrap_or(20.0),
             mirror: three("env_factor").map_or(0.0, |parts| parts[1]),
             picture: None,
+            painted_as: 0,
             takes_part_colour: surface != Surface::Paint && has(".paint"),
         };
         let picture = text.find("\"texture_base\"").and_then(|at| {

@@ -95,7 +95,8 @@ struct Look {
 #[derive(Clone)]
 struct Built {
     scene: Arc<Scene>,
-    paint: Arc<Paint>,
+    /// Each vehicle's: a trailer's, then those of the ones it pulls.
+    paint: Arc<[Paint]>,
 }
 
 pub struct VehiclePreview {
@@ -104,8 +105,8 @@ pub struct VehiclePreview {
     place: Place,
     models: Option<Models>,
     /// The parts and paint `built` was made from (or is being made from).
-    parts: Vec<VehicleAccessory>,
-    paint: Option<save::Paint>,
+    parts: Vec<Vec<VehicleAccessory>>,
+    paint: Vec<Option<save::Paint>>,
     built: Option<Built>,
     /// In a panel: the picture was clicked and the pointer hasn't left it, so the wheel zooms.
     takes_wheel: bool,
@@ -151,7 +152,7 @@ impl VehiclePreview {
             place: Place::Panel,
             models,
             parts: Vec::new(),
-            paint: None,
+            paint: Vec::new(),
             built: None,
             takes_wheel: false,
             version: 0,
@@ -202,8 +203,20 @@ impl VehiclePreview {
             return;
         }
         let preview = self.session.read(cx).preview();
-        let parts = save::vehicle_accessories(&preview, &self.vehicle);
-        let paint = save::vehicle_paint(&preview, &self.vehicle);
+        // A trailer comes with the ones it pulls, each with its own parts and paint.
+        let mut row = save::trailer_chain(&preview, &self.vehicle);
+        if row.is_empty() {
+            // A truck or a coach.
+            row.push(self.vehicle.clone());
+        }
+        let parts: Vec<_> = row
+            .iter()
+            .map(|id| save::vehicle_accessories(&preview, id))
+            .collect();
+        let paint: Vec<_> = row
+            .iter()
+            .map(|id| save::vehicle_paint(&preview, id))
+            .collect();
         // A new colour leaves the truck as it's put together: only its paint is made again.
         let scene = self
             .built
@@ -220,8 +233,12 @@ impl VehiclePreview {
             let built = cx
                 .background_spawn(async move {
                     models.with(|library| Built {
-                        scene: scene.unwrap_or_else(|| Arc::new(Scene::assemble(library, &parts))),
-                        paint: Arc::new(Paint::new(library, paint.as_ref())),
+                        scene: scene
+                            .unwrap_or_else(|| Arc::new(Scene::assemble_row(library, &parts))),
+                        paint: paint
+                            .iter()
+                            .map(|paint| Paint::new(library, paint.as_ref()))
+                            .collect(),
                     })
                 })
                 .await;
