@@ -44,7 +44,7 @@ fn company_and_city(id: &str) -> Option<(&str, &str)> {
 }
 
 /// Every company in the save, as (company, city).
-fn companies(document: &sii::Document) -> Vec<(String, String)> {
+pub(super) fn companies(document: &sii::Document) -> Vec<(String, String)> {
     document
         .units_of_kind("company")
         .filter_map(|unit| company_and_city(&unit.id))
@@ -134,7 +134,7 @@ fn capitalised(text: &str) -> String {
     }
 }
 
-fn company_choice(company: &str, city: &str, cx: &App) -> Choice {
+pub(super) fn company_choice(company: &str, city: &str, cx: &App) -> Choice {
     Choice {
         value: format!("{company}.{city}").into(),
         name: t!(

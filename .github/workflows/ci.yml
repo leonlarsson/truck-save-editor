@@ -23,8 +23,8 @@ jobs:
       - run: cargo fmt --all --check
       # Every crate but the app (which needs Windows' SDK, below): the release workflow runs no
       # tests of its own, it waits for these.
-      - run: cargo clippy -p sii -p save -p hashfs -p gamedata -p wrapped -p live -p live-plugin --all-targets -- -D warnings
-      - run: cargo test -p sii -p save -p hashfs -p gamedata -p wrapped -p live
+      - run: cargo clippy -p sii -p save -p hashfs -p gamedata -p model3d -p wrapped -p live -p live-plugin --all-targets -- -D warnings
+      - run: cargo test -p sii -p save -p hashfs -p gamedata -p model3d -p wrapped -p live
       # The app shows every crate's licence (Settings → About); the list it's built with must
       # match the crates it's built from.
       - uses: taiki-e/install-action@v2

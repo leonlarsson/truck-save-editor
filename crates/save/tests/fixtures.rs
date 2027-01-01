@@ -650,6 +650,111 @@ fn real_vehicle_edits_keep_the_save_whole() {
     }
 }
 
+/// Copying parts onto every other vehicle of a model, and taking a part off and putting it back,
+/// leaves one tree that reads back, and every other vehicle as it was.
+#[test]
+fn real_parts_change_and_copy_cleanly() {
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    for (index, dir) in slot_dirs().into_iter().enumerate() {
+        let mut slot = save::load(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+        let vehicles = save::vehicles(&slot.game);
+        let looks = |game: &sii::Document, vehicle: &str| -> Vec<(String, _)> {
+            save::vehicle_accessories(game, vehicle)
+                .into_iter()
+                .map(|part| (part.data_path, part.mounted))
+                .collect()
+        };
+        let before: HashMap<String, _> = vehicles
+            .iter()
+            .map(|vehicle| (vehicle.id.clone(), looks(&slot.game, &vehicle.id)))
+            .collect();
+
+        // The first vehicle of each model gives its parts to the others of it, 20 at most.
+        let mut givers: HashMap<String, (String, Arc<save::Outfit>)> = HashMap::new();
+        let mut wearers: HashMap<String, String> = HashMap::new();
+        for vehicle in &vehicles {
+            let Some(outfit) = save::outfit(&slot.game, &vehicle.id) else {
+                continue;
+            };
+            let Some((giver, outfit)) = givers.get(&outfit.model).cloned() else {
+                let model = outfit.model.clone();
+                givers.insert(model, (vehicle.id.clone(), Arc::new(outfit)));
+                continue;
+            };
+            if wearers.len() == 20 || save::can_wear(&slot.game, &vehicle.id, &outfit).is_err() {
+                continue;
+            }
+            let edit = save::VehicleEdit::Outfit {
+                vehicle: vehicle.id.clone(),
+                outfit,
+            };
+            save::apply_vehicle_edit(&mut slot.game, &edit);
+            wearers.insert(vehicle.id.clone(), giver);
+        }
+        for vehicle in &vehicles {
+            let worn = wearers.get(&vehicle.id).unwrap_or(&vehicle.id);
+            assert!(
+                looks(&slot.game, &vehicle.id) == before[worn],
+                "slot {index}: a vehicle's parts"
+            );
+        }
+
+        // One part off, and back on.
+        let add_on = vehicles.iter().find_map(|vehicle| {
+            let parts = save::vehicle_accessories(&slot.game, &vehicle.id);
+            let part = parts
+                .iter()
+                .find(|part| part.data_path.contains("/accessory/"))?;
+            let slot = save::accessory_slot(&part.data_path)?.to_string();
+            Some((vehicle.id.clone(), slot, part.data_path.clone()))
+        });
+        if let Some((vehicle, place, path)) = add_on {
+            let units = slot.game.len();
+            let mut edit = |part: Option<save::NewAccessory>| {
+                let edit = save::VehicleEdit::Accessory {
+                    vehicle: vehicle.clone(),
+                    slot: place.clone(),
+                    part,
+                };
+                assert!(
+                    save::apply_vehicle_edit(&mut slot.game, &edit),
+                    "slot {index}"
+                );
+                slot.game.len()
+            };
+            assert_eq!(edit(None), units - 1, "slot {index}: its unit went");
+            let back = save::NewAccessory {
+                data_path: path.clone(),
+                price: 1,
+                mounts: Vec::new(),
+            };
+            assert_eq!(edit(Some(back)), units, "slot {index}: and came back");
+            let now = save::slot_part(&slot.game, &vehicle, &place);
+            assert!(now == Some(path), "slot {index}: the part");
+        }
+
+        // And the job, if there's one, to where it started.
+        if let Some(job) = save::current_job(&slot.game).filter(|job| job.kind.can_redirect())
+            && save::redirect_job(&mut slot.game, &job.from_company, &job.from_city)
+        {
+            let now = save::current_job(&slot.game).expect("still on the job");
+            assert!(now.to_company == job.from_company && now.to_city == job.from_city);
+        }
+
+        let root = slot
+            .game
+            .first_of_kind("economy")
+            .map(|unit| unit.id.clone());
+        let reached = slot.game.reachable_from(&root.expect("economy")).len();
+        assert_eq!(reached, slot.game.len(), "slot {index}: one tree");
+        let text = sii::to_text(&slot.game);
+        let read_back = sii::parse_text(&text).expect("reads back");
+        assert!(sii::to_text(&read_back) == text, "slot {index}: reads back");
+    }
+}
+
 /// Every real truck has an engine and a transmission the editor finds, and swapping one keeps
 /// the save whole.
 #[test]

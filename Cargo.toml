@@ -8,6 +8,7 @@ members = [
     "crates/live",
     "crates/live-plugin",
     "crates/wrapped",
+    "crates/model3d",
     "crates/app",
 ]
 
@@ -54,3 +55,7 @@ opt-level = 2
 # of points: both crawl unoptimised.
 [profile.dev.package.wrapped]
 opt-level = 2
+
+# Drawing a truck is a loop over every pixel it covers.
+[profile.dev.package.model3d]
+opt-level = 3

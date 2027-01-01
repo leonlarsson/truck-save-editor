@@ -92,6 +92,9 @@ A page of its own, for saves with a coach career:
 ### Fleet: trucks, coaches and trailers
 
 - Every truck, coach and trailer, with its garage, odometer, fuel and wear; your own truck and trailer tagged and listed first, with filters for needs repair, no garage and yours.
+- **See it in 3D**: a truck or coach with its own paint and parts, as they'll be after saving. Drag to turn it. Needs the game installed on the same PC.
+- **Change parts**: bumpers, lights, wheels, mirrors, the cab's inside and the rest, with the game's names and pictures. Only parts that fit, from the DLCs the save has.
+- **Copy parts and paint** from one truck to others of its model, in the same save or another.
 - Paint: change a truck's or trailer's paint job from the game's own list, and its colours; edit the colours saved in the game's paint screen, and share them as text.
 - Repair one part or everything, or drag a part's wear to any level; fill the tank (or past full), Repair all and Fill every tank.
 - Move a truck to another garage (its driver goes with it), or remove it.
@@ -134,7 +137,7 @@ A page of its own, for saves with a coach career:
 
 ### Jobs
 
-- The job you're on: cancel it with no fee, or remove its deadline.
+- The job you're on: cancel it with no fee, remove its deadline, or change its destination (where it started too, to finish it without leaving the company).
 - Every offer on the job market: keep them all for a week.
 - Make a job: pick where from, the cargo, where to, the trailer and how urgent, and it's on the freight market when the save loads.
 

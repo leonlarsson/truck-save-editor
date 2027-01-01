@@ -226,6 +226,7 @@ dependencies = [
  "hashfs",
  "image",
  "live",
+ "model3d",
  "save",
  "serde_json",
  "sii",
@@ -4420,6 +4421,16 @@ dependencies = [
  "log",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "model3d"
+version = "1.1.0"
+dependencies = [
+ "gamedata",
+ "hashfs",
+ "save",
+ "sii",
 ]
 
 [[package]]

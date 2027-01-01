@@ -8,11 +8,14 @@ mod driver;
 mod garage;
 mod garage_picker;
 mod paint;
+mod parts;
+mod preview;
 mod vehicle;
 
 pub use city::{ShowOnMap, open as open_city};
 pub use driver::open as open_driver;
 pub use garage::open as open_garage;
+pub use parts::open as open_parts;
 pub use vehicle::open as open_vehicle;
 
 use crate::ui::Tip as _;

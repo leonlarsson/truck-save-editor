@@ -234,6 +234,22 @@ impl FleetPage {
 
 impl FleetPage {
     /// The bar above the table while rows are picked: what can be done to all of them.
+    /// Ticks the first rows' checkboxes (for `TSE_SCRIPT`'s `pick` step, to look at the bar).
+    pub(crate) fn pick_first(&mut self, count: usize, cx: &mut Context<Self>) {
+        self.table.update(cx, |table, cx| {
+            let delegate = table.delegate_mut();
+            let rows = delegate.trucks.iter().take(count);
+            let ids: Vec<String> = rows.map(|row| row.vehicle.id.clone()).collect();
+            for id in &ids {
+                if !delegate.picks.contains(id) {
+                    delegate.picks.toggle(id);
+                }
+            }
+            cx.notify();
+        });
+        cx.notify();
+    }
+
     fn render_pick_bar(&self, cx: &mut Context<Self>) -> Option<crate::ui::PickBar> {
         let picks = self.table.read(cx).delegate().picks.clone();
         if picks.is_empty() {
@@ -274,6 +290,30 @@ impl FleetPage {
                         crate::ui::picks_done(title, true, window, cx);
                     },
                 )),
+            );
+        }
+        // Once parts and paint are copied (from a truck's panel): on every picked one of its model.
+        if self.kind != VehicleKind::Trailer && crate::outfit::has_copied(cx) {
+            let outfit = crate::outfit::for_vehicles(&self.session, &ids, cx);
+            let (is_off, tip) = match &outfit {
+                Ok(_) => (false, t!(cx, "outfit-wear-tooltip")),
+                Err(why) => (true, why.clone()),
+            };
+            let wear_ids = ids.clone();
+            bar = bar.action(
+                action("picks-wear", t!(cx, "outfit-wear"))
+                    .tip(tip)
+                    .disabled(is_off)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let Ok(outfit) = &outfit else {
+                            return;
+                        };
+                        let count = this
+                            .session
+                            .update(cx, |session, cx| session.wear_outfit(&wear_ids, outfit, cx));
+                        let title = t!(cx, "picks-done-changed", count = count);
+                        crate::ui::picks_done(title, count == wear_ids.len(), window, cx);
+                    })),
             );
         }
         if self.kind == VehicleKind::Truck {

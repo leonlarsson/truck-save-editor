@@ -281,3 +281,110 @@ pub fn plate_scheme_of(plate: &str) -> Option<&'static str> {
             .find(|key| plate_scheme_colours(key) == Some(colours)),
     }
 }
+
+/// The parts of a truck its slots are grouped by, in the order they're listed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PartArea {
+    Bumpers,
+    Front,
+    Lights,
+    Roof,
+    Mirrors,
+    CabSides,
+    Fenders,
+    Sides,
+    Exhausts,
+    Rear,
+    FrontWheels,
+    RearWheels,
+    Interior,
+    Decorations,
+    Other,
+}
+
+/// The area a slot is in (`f_bumper` → bumpers), by the game's names for its slots. One this
+/// doesn't know (a mod's) is in Other.
+pub fn part_area(slot: &str) -> PartArea {
+    match slot {
+        "f_bumper" | "bumper" | "bullbar" | "b_grill" | "f_grill" | "airdam" | "hl_guard"
+        | "b_detector" | "r_bumper" => PartArea::Bumpers,
+        "grill" | "c_grill" | "f_intake" | "f_intake_bar" | "f_intake_cab" | "f_intake_chs"
+        | "f_intk_b_cab" | "f_intk_b_chs" | "f_inlay_cab" | "f_inlay_chs" | "f_wnd_frame"
+        | "f_logo" | "f_chs_logo" | "f_badge" | "f_equip" | "f_banner" | "f_cab_trim" | "hood"
+        | "ornament" | "radiator" | "lghfender" => PartArea::Front,
+        "f_light" | "f_light_bmp" | "f_light_chs" | "f_light_mid" | "f_light_top"
+        | "f_turn_light" | "r_light" | "beacon" | "chs_beacon" | "cabflares" | "sideflares"
+        | "topflares" | "s_reflector" => PartArea::Lights,
+        "sunshld" | "sunshield" | "r_grill" | "lampbar" | "deflector" | "cabdefl"
+        | "r_deflector" | "roof_window" | "l_horn" | "r_horn" | "horns" | "wing" => PartArea::Roof,
+        "mirror" | "f_mirror" | "s_mirror" | "fl_mirror" | "fr_mirror" | "mir_guard"
+        | "rv_mirror" => PartArea::Mirrors,
+        "doorhndl" | "doorstep" | "cab_doorstep" | "cab_door" | "s_panel" | "s_badge"
+        | "s_logo" | "s_deflector" | "s_equip" | "cor_def" | "s_strip" | "c_badge" | "decals"
+        | "p_decal" | "warnsticker" | "hndrail" | "slp_hndl" | "slp_vent" | "f_window"
+        | "filter" | "filters" | "filter_cover" => PartArea::CabSides,
+        "f_fender" | "f_fender_cab" | "f_fender_chs" | "f_fendr_chs" | "r_fender"
+        | "r_fendr_top" | "f_mudflap" | "r_mudflap" | "b_mudflap" | "mudflaps" | "mudguard" => {
+            PartArea::Fenders
+        }
+        "sideskirt" | "sideskrt_bar" | "sideskrt_hld" | "s_guard" | "tank" | "air_tank" => {
+            PartArea::Sides
+        }
+        "exhaust" | "exhaust_l" | "exhaust_m" | "exhaust_r" | "cab_exhaust" => PartArea::Exhausts,
+        "r_chs_cover" | "trlr_cables" | "headache_r" | "rear_cab" | "rear2_cab" | "rear_window"
+        | "bckpanel" | "r_panel" | "r_badge" | "r_logo" | "bus_panel" => PartArea::Rear,
+        "steering_w" | "drv_seat" | "codrv_seat" | "p_seats" | "carpet" | "curtains"
+        | "curtain_f" | "doortrim" | "windowtrim" | "int_trim" | "int_display" | "intlight_bck"
+        | "intlight_bgr" | "tpanel" | "set_cabinet" | "set_cuphold" | "set_dashbrd"
+        | "set_glass" | "set_lglass" | "cup_holder" => PartArea::Interior,
+        "l_pillow" | "frntglss_mid" => PartArea::Decorations,
+        _ if slot.starts_with("toy") || slot.starts_with("flag_") => PartArea::Decorations,
+        // A wheel's parts: `f_tire`, `r_disc`, a coach's `a_hub`.
+        _ if slot.as_bytes().get(1) == Some(&b'_')
+            && ["tire", "disc", "rim", "hub", "nuts", "cover", "wheel"]
+                .contains(&slot.get(2..).unwrap_or_default()) =>
+        {
+            // A coach's first axle is `a`.
+            match slot.as_bytes().first() {
+                Some(b'f' | b'a') => PartArea::FrontWheels,
+                _ => PartArea::RearWheels,
+            }
+        }
+        _ => PartArea::Other,
+    }
+}
+
+pub fn part_area_name(cx: &App, area: PartArea) -> SharedString {
+    match area {
+        PartArea::Bumpers => t!(cx, "parts-area-bumpers"),
+        PartArea::Front => t!(cx, "parts-area-front"),
+        PartArea::Lights => t!(cx, "parts-area-lights"),
+        PartArea::Roof => t!(cx, "parts-area-roof"),
+        PartArea::Mirrors => t!(cx, "parts-area-mirrors"),
+        PartArea::CabSides => t!(cx, "parts-area-cab"),
+        PartArea::Fenders => t!(cx, "parts-area-fenders"),
+        PartArea::Sides => t!(cx, "parts-area-sides"),
+        PartArea::Exhausts => t!(cx, "parts-area-exhausts"),
+        PartArea::Rear => t!(cx, "parts-area-rear"),
+        PartArea::FrontWheels => t!(cx, "parts-area-front-wheels"),
+        PartArea::RearWheels => t!(cx, "parts-area-rear-wheels"),
+        PartArea::Interior => t!(cx, "parts-area-interior"),
+        PartArea::Decorations => t!(cx, "parts-area-decorations"),
+        PartArea::Other => t!(cx, "parts-area-other"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slots_are_in_their_areas() {
+        assert_eq!(part_area("f_bumper"), PartArea::Bumpers);
+        assert_eq!(part_area("f_disc"), PartArea::FrontWheels);
+        assert_eq!(part_area("a_cover"), PartArea::FrontWheels);
+        assert_eq!(part_area("r_tire"), PartArea::RearWheels);
+        assert_eq!(part_area("toyhang"), PartArea::Decorations);
+        assert_eq!(part_area("a_mods_own"), PartArea::Other);
+    }
+}

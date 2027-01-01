@@ -964,3 +964,31 @@ Live's log (`live_log.rs`) goes in a folder of its own next to the settings, `Li
 ## 2026-12-09: Quick start can unlock buying trucks online
 
 Quick start has a choice, Unlock buying trucks online (`save::open_online_dealer`), as issue #11 asked: it takes `truck.eshop` (buying online), `truck.eshop.used_trucks` and `truck.dealer_map` (the map of truck dealers, where Buy online is; shut in a career with no truck yet) off `economy.screen_access_list`, for any career. The game opens buying online by itself once a career owns enough trucks (its `truck_count_for_online`: 5 in ETS2, 3 in ATS), even with `truck.eshop` still on the list (tried in ATS with five trucks, 2026-12-09), so this is for a career with fewer, and it isn't one of the screens a save earns (`save::unlock_earned_screens`). Tried in ATS on a career with no truck (a dealer found): it bought one truck online and one used; and in ETS2 on a career with no truck and no dealer found, with Unlock every dealer: every dealer showed on the map, and a truck was bought. Each time the game carried on unlocking the rest as for a first truck. It's the one thing the editor opens that the career hasn't earned, kept to Quick start, which already unlocks every dealer and agency for a fresh career; the rule against chasing the game's locks (2026-12-02, Coach Mode after the first job) is about locks that open after a little driving, which buying enough trucks isn't. The map only lists dealers found, so the choice needs one, or Unlock every dealer ticked with it, and says so otherwise. Considered: opening buying online with enough trucks on every save (the first version of this PR; the game already does it); a fixed five (ATS asks three).
+
+## 2027-01-01: A truck in 3D, drawn by the editor from the game's own models (`model3d`)
+
+The panel of a truck or coach shows it in 3D, with its paint and parts as they'll be after saving. A new crate, `model3d`, reads the game's model files (`.pmg`, `.pmd`, `.mat`) from the installed game through `hashfs` and draws them to pixels on the processor, as `wrapped` does its slides. Nothing from the game is in this repo, and a vehicle whose files aren't there (a mod's) says so.
+
+**Why not the graphics card:** GPUI has no way for an app to draw its own 3D. A second renderer beside it would be a large dependency. One vehicle on the processor takes tens of milliseconds, in the background, which is enough to turn it with the mouse.
+
+**Considered:** pictures of each truck (can't show paint or parts), and the game's own dealer pictures (the same).
+
+## 2027-01-01: Changing parts goes by the game's own rules for what fits
+
+Change parts… offers what the game's definitions say fits the vehicle as it is:
+
+- A part is known by its definition's unit name, which its file name needn't match. `suitable_for` and `conflict_with` list unit names.
+- `suitable_for` is read as one of each kind named being there. Read as any one of them, it also holds for nearly every part on real vehicles, so the stricter reading is the safe one.
+- A part's `overrides` go on with it, in the same change, and `defaults` go where a part the swap took away is needed.
+- A slot the chassis or cabin names in its `defaults`, or the model in `require`, can be changed but not emptied.
+- Parts with no name are never sold by the game. They aren't offered, and only follow others.
+- Only parts from the game and the DLCs the save was made with are offered. The one a vehicle has stays listed wherever it's from.
+- What's mounted on a part (lights on a bar) stays where the new part has the same place for it.
+
+The game has no names for its slots, so each shows its part's picture and name, grouped by area. Not offered yet: another chassis or cabin, name plates, and the lights on a bar themselves. Parts of other truck models aren't offered: nothing shows the game accepts them.
+
+Copied parts and paint (`save::Outfit`) go on trucks of the same model only, from any save written by the same version of the game's format, as units of their own. Plates, wear, mileage and driver stay.
+
+## 2027-01-01: A job in progress can be sent somewhere else
+
+Issue #15 asked for a new career's first job to end where it starts. Change destination… changes the job's `target_company` and nothing else: the distance and pay agreed stay as they were. Considered: working out a new distance and pay (the game settles both when a job is taken, and changing them would make it another job).

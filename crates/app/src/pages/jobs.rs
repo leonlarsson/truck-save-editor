@@ -274,6 +274,25 @@ impl JobsPage {
                     h_flex()
                         .gap_2()
                         .child(
+                            crate::ui::button("redirect-job")
+                                .small()
+                                .outline()
+                                .label(t!(cx, "current-job-redirect"))
+                                .disabled(!job.kind.can_redirect())
+                                .tip(if job.kind.can_redirect() {
+                                    t!(cx, "current-job-redirect-tip")
+                                } else {
+                                    t!(cx, "current-job-redirect-unavailable")
+                                })
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    crate::pages::job_destination::open(
+                                        this.session.clone(),
+                                        window,
+                                        cx,
+                                    )
+                                })),
+                        )
+                        .child(
                             crate::ui::button("remove-deadline")
                                 .small()
                                 .outline()

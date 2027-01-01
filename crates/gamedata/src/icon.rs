@@ -72,6 +72,40 @@ impl GameIcon {
         })
     }
 
+    /// Without the see-through space around it: a part's picture often fills a corner of its own.
+    /// Only for pictures; an icon drawn from masks keeps its size.
+    pub fn cropped(self) -> GameIcon {
+        if !self.is_picture || self.width == 0 {
+            return self;
+        }
+        let width = self.width as usize;
+        let (mut left, mut right, mut top, mut bottom) = (width, 0, usize::MAX, 0);
+        for (index, alpha) in self.masks[ALPHA].iter().enumerate() {
+            if *alpha > 8 {
+                let (x, y) = (index % width, index / width);
+                (left, right) = (left.min(x), right.max(x));
+                (top, bottom) = (top.min(y), bottom.max(y));
+            }
+        }
+        if left > right || top > bottom {
+            return self;
+        }
+        let masks = self.masks.each_ref().map(|mask| {
+            mask.chunks(width)
+                .skip(top)
+                .take(bottom - top + 1)
+                .flat_map(|row| row.get(left..=right).unwrap_or_default())
+                .copied()
+                .collect()
+        });
+        GameIcon {
+            width: (right - left + 1) as u32,
+            height: (bottom - top + 1) as u32,
+            masks,
+            ..self
+        }
+    }
+
     /// A copy shrunk to fit `size` pixels (keeping its shape), to keep many pictures in memory
     /// cheaply. Not grown when smaller already.
     pub fn shrunk(&self, size: u32) -> GameIcon {
@@ -276,6 +310,24 @@ mod tests {
             ],
             is_picture: false,
         }
+    }
+
+    #[test]
+    fn a_picture_is_cropped_to_what_shows() {
+        // 3×2, and only the last pixel of the first row shows.
+        let mut alpha = vec![0; 6];
+        alpha[2] = 255;
+        let picture = GameIcon {
+            width: 3,
+            masks: [vec![9, 9, 7, 9, 9, 9], vec![0; 6], vec![0; 6], alpha],
+            is_picture: true,
+            ..icon()
+        };
+        let cropped = picture.cropped();
+        assert_eq!((cropped.width, cropped.height), (1, 1));
+        assert_eq!(cropped.render(1, 1, [None; 4], None), vec![0, 0, 7, 255]);
+        // An icon drawn from masks keeps its size.
+        assert_eq!(icon().cropped().width, 2);
     }
 
     #[test]

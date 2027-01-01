@@ -1,0 +1,16 @@
+[package]
+name = "model3d"
+description = "The game's 3D models: read from its archives, put together into one truck, and drawn to pixels on the processor."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gamedata = { path = "../gamedata" }
+hashfs = { path = "../hashfs" }
+save.workspace = true
+sii.workspace = true
+
+[lints]
+workspace = true

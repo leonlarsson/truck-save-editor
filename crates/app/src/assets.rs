@@ -19,6 +19,7 @@ gpui_kit::assets::icon_assets!(
         Gauge,
         ArchiveRestore,
         Map,
+        MapPin,
         Palette,
         Moon,
         Redo2,

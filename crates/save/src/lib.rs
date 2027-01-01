@@ -22,6 +22,7 @@ mod info;
 mod jobs;
 mod levels;
 mod map;
+mod outfits;
 mod paint;
 mod plates;
 mod player_state;
@@ -57,7 +58,9 @@ pub use coach::{
     set_coach_passengers,
 };
 pub use copies::{VehicleCopyProblem, copy_coach, copy_targets, copy_vehicle};
-pub use current_job::{CurrentJob, JobKind, cancel_job, current_job, remove_job_deadline};
+pub use current_job::{
+    CurrentJob, JobKind, cancel_job, current_job, redirect_job, remove_job_deadline,
+};
 pub use drivers::{Driver, drivers, max_driver};
 pub use error::{Error, Result};
 pub use fleet::{
@@ -90,6 +93,9 @@ pub use levels::{FALLBACK_STEPS, Level, LevelTable};
 pub use map::{
     City, Place, cities, cities_including, cities_with_business, lock, unlock, unlocked,
     unvisit_cities, visit_all_cities, visit_cities,
+};
+pub use outfits::{
+    NewAccessory, Outfit, OutfitProblem, accessory_slot, can_wear, outfit, slot_part,
 };
 pub use paint::{
     COLOURS_PER_SAVED, LinearRgb, NewPaintJob, Paint, PaintColour, Rgb8, SAVED_COLOURS,
@@ -145,8 +151,8 @@ pub use text_edits::{TextChange, TextProblem, check_shape, compare_documents, co
 #[cfg(feature = "native")]
 pub use time::{utc_parts, utc_timestamp};
 pub use vehicle_edits::{
-    TrailerLoad, VehicleEdit, apply_vehicle_edit, badge, coloured_plate, plate_colours,
-    trailer_chain, trailer_load, vehicle_part,
+    TrailerLoad, VehicleAccessory, VehicleEdit, apply_vehicle_edit, badge, coloured_plate,
+    plate_colours, trailer_chain, trailer_load, vehicle_accessories, vehicle_part,
 };
 
 /// The newest save format version (`version` in `info.sii`) the editor has been tested with.

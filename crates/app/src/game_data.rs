@@ -889,6 +889,36 @@ pub fn paint_job_name(cx: &App, path: &str) -> String {
     })
 }
 
+/// Add-on parts' names as the game's text keys, by definition: read with a truck's parts, kept for
+/// the changes listed before saving.
+#[derive(Default)]
+struct Accessories(HashMap<String, String>);
+
+impl Global for Accessories {}
+
+pub fn remember_accessories(cx: &mut App, names: impl Iterator<Item = (String, String)>) {
+    if !cx.has_global::<Accessories>() {
+        cx.set_global(Accessories::default());
+    }
+    cx.global_mut::<Accessories>().0.extend(names);
+}
+
+/// An add-on part's name in the game's words, else from its file's (`stock_4x2` → `Stock 4x2`):
+/// parts that always come with another have none.
+pub fn accessory_name(cx: &App, path: &str) -> String {
+    let known = cx
+        .try_global::<Accessories>()
+        .and_then(|names| names.0.get(path))
+        .map(|name| resolve(cx, name));
+    known.filter(|name| !name.is_empty()).unwrap_or_else(|| {
+        let stem = std::path::Path::new(path)
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        save::city_display_name(&stem)
+    })
+}
+
 /// An engine's or transmission's name by its definition, from those already read (else from the
 /// file's name: `d16g750.sii` → `D16G750`).
 pub fn part_name(cx: &App, path: &str) -> String {

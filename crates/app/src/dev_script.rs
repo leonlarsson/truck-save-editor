@@ -41,6 +41,11 @@ pub enum Step {
     /// Opens the panel of the first truck in a garage with a hired driver (`true`) or with no
     /// driver (`false`).
     OpenTruckWithDriver(bool),
+    /// Opens a truck's Parts (the one whose model's id has this in it), and puts a part on
+    /// (`r_grill/shape1`) unless it's empty.
+    OpenParts(String, String),
+    /// Copies the parts and paint of the first truck whose model's id has this in it.
+    CopyOutfit(String),
     /// Presses a key, as on the keyboard (`left`, `right`, `escape`, `enter`).
     Key(&'static str),
     /// Wrapped as after exporting a picture (`false`) or a folder of slides (`true`).
@@ -134,6 +139,7 @@ pub fn parse(text: &str) -> Vec<Step> {
                 _ => None,
             },
             "save-over" => Some(Step::SaveOver),
+            "copy-parts" if !rest.is_empty() => Some(Step::CopyOutfit(rest.to_string())),
             "close" => Some(Step::Close),
             "wait" => rest.parse().ok().map(Step::Wait),
             "open" => match rest {
@@ -144,7 +150,10 @@ pub fn parse(text: &str) -> Vec<Step> {
                 "truck-fill" => Some(Step::OpenTruckFill),
                 "truck-driven" => Some(Step::OpenTruckWithDriver(true)),
                 "truck-driverless" => Some(Step::OpenTruckWithDriver(false)),
-                _ => None,
+                _ => rest.strip_prefix("parts ").map(|rest| {
+                    let (model, part) = rest.split_once(' ').unwrap_or((rest, ""));
+                    Step::OpenParts(model.to_string(), part.to_string())
+                }),
             },
             // Only keys named here: a keystroke is parsed from a `'static` text.
             "key" => ["left", "right", "escape", "enter"]
@@ -263,6 +272,27 @@ pub fn act(
                 _ => eprintln!("TSE_SCRIPT: the save has no {kind:?} to open"),
             }
         }
+        Step::OpenParts(model, part) => {
+            let vehicle = session
+                .as_ref()
+                .and_then(|session| of_model(session, &model, cx));
+            match (session, vehicle) {
+                (Some(session), Some(vehicle)) => {
+                    let wanted = (!part.is_empty()).then_some(part);
+                    crate::pages::details::open_parts(session, vehicle.id, wanted, window, cx)
+                }
+                _ => eprintln!("TSE_SCRIPT: the save has no {model}"),
+            }
+        }
+        Step::CopyOutfit(model) => {
+            let vehicle = session
+                .as_ref()
+                .and_then(|session| of_model(session, &model, cx));
+            match (session, vehicle) {
+                (Some(session), Some(vehicle)) => crate::outfit::copy(&session, &vehicle.id, cx),
+                _ => eprintln!("TSE_SCRIPT: the save has no {model}"),
+            }
+        }
         Step::OpenTruckWithDriver(has_driver) => {
             let truck = session.as_ref().and_then(|session| {
                 let session = session.read(cx);
@@ -344,6 +374,20 @@ pub fn act(
         }
         Step::Wait(_) | Step::Shot(_) => {}
     }
+}
+
+/// The save's first truck or coach whose model's id has this in it.
+fn of_model(
+    session: &gpui_kit::Entity<crate::session::Session>,
+    model: &str,
+    cx: &gpui_kit::App,
+) -> Option<save::Vehicle> {
+    session.read(cx).vehicles().into_iter().find(|vehicle| {
+        vehicle
+            .model_id
+            .as_ref()
+            .is_some_and(|id| id.contains(model))
+    })
 }
 
 #[cfg(test)]

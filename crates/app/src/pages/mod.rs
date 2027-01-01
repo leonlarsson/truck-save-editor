@@ -11,6 +11,7 @@ pub mod gallery;
 pub mod game_settings;
 pub mod garages;
 pub mod hire;
+pub mod job_destination;
 pub mod jobs;
 pub mod licences;
 pub mod live;

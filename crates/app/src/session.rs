@@ -171,6 +171,8 @@ struct Pending {
     cancel_job: bool,
     /// Whether to remove the job in progress's deadline when saving.
     remove_job_deadline: bool,
+    /// Where to send the job in progress instead (company, city).
+    redirect_job: Option<(String, String)>,
     /// Drivers, trucks, trailers and garages to remove from the company, in the order asked.
     removed: Vec<save::Removal>,
     /// Every road driven forgotten, or every road on the map discovered.
@@ -249,6 +251,7 @@ impl Pending {
             added: Vec::new(),
             cancel_job: false,
             remove_job_deadline: false,
+            redirect_job: None,
             removed: Vec::new(),
             roads: None,
             vehicle_edits: Vec::new(),
@@ -836,7 +839,6 @@ impl Session {
         });
     }
 
-    /// The job offers as they'll be after saving, and the game's clock (minutes).
     /// The job in progress, as it'll be after saving (none once cancelled).
     pub fn current_job(&self) -> Option<save::CurrentJob> {
         save::current_job(&self.preview())
@@ -849,7 +851,21 @@ impl Session {
 
     /// Cancels the job in progress (the kinds `save::cancel_job` handles).
     pub fn cancel_job(&mut self, cx: &mut Context<Self>) {
-        self.change(cx, |pending, _| pending.cancel_job = true);
+        self.change(cx, |pending, _| {
+            pending.cancel_job = true;
+            // A cancelled job goes nowhere.
+            pending.redirect_job = None;
+        });
+    }
+
+    /// Sends the job in progress to another company; back to the one it has on disk is no change.
+    pub fn redirect_job(&mut self, company: &str, city: &str, cx: &mut Context<Self>) {
+        let target = (company.to_string(), city.to_string());
+        self.change(cx, |pending, this| {
+            let is_saved = save::current_job(&this.loaded.game)
+                .is_some_and(|job| (job.to_company, job.to_city) == target);
+            pending.redirect_job = (!is_saved).then_some(target);
+        });
     }
 
     /// Takes the deadline off the job in progress.
@@ -857,6 +873,7 @@ impl Session {
         self.change(cx, |pending, _| pending.remove_job_deadline = true);
     }
 
+    /// The job offers as they'll be after saving, and the game's clock (minutes).
     pub fn jobs(&self) -> (Vec<save::Job>, i64) {
         let preview = self.preview();
         (save::jobs(&preview), save::game_time(&preview).unwrap_or(0))
@@ -1071,6 +1088,7 @@ impl Session {
             + self.hired_by_garage().len()
             + usize::from(self.pending.cancel_job)
             + usize::from(self.pending.remove_job_deadline)
+            + usize::from(self.pending.redirect_job.is_some())
             + self.pending.removed.len()
             + self.pending.vehicle_edits.len()
             + usize::from(self.pending.drive_truck.is_some())
@@ -1929,6 +1947,67 @@ impl Session {
         });
     }
 
+    /// Changes parts of a vehicle (`VehicleEdit::Accessory`), as one step of Undo. A slot put back
+    /// to the part it has on disk is no change.
+    pub fn edit_accessories(&mut self, edits: Vec<save::VehicleEdit>, cx: &mut Context<Self>) {
+        self.change(cx, |pending, session| {
+            for edit in edits {
+                pending
+                    .vehicle_edits
+                    .retain(|earlier| !earlier.same_kind(&edit));
+                let save::VehicleEdit::Accessory {
+                    vehicle,
+                    slot,
+                    part,
+                } = &edit
+                else {
+                    continue;
+                };
+                // With another truck's parts on it, or a vehicle added here, what's on disk isn't
+                // what the change is made to.
+                let has_outfit = pending.vehicle_edits.iter().any(|earlier| {
+                    matches!(earlier, save::VehicleEdit::Outfit { .. })
+                        && earlier.vehicle() == vehicle
+                });
+                let on_disk = &session.loaded.game;
+                let is_as_saved = !has_outfit
+                    && on_disk.unit(vehicle).is_some()
+                    && save::slot_part(on_disk, vehicle, slot).as_deref()
+                        == part.as_ref().map(|part| part.data_path.as_str());
+                if !is_as_saved {
+                    pending.vehicle_edits.push(edit);
+                }
+            }
+        });
+    }
+
+    /// Puts an outfit on every one of these that can wear it, as one step of Undo. What was changed
+    /// on them before gives way to it. Returns how many wear it now.
+    pub fn wear_outfit(
+        &mut self,
+        vehicles: &[String],
+        outfit: &Arc<save::Outfit>,
+        cx: &mut Context<Self>,
+    ) -> usize {
+        let preview = self.preview();
+        let able: Vec<&String> = vehicles
+            .iter()
+            .filter(|vehicle| save::can_wear(&preview, vehicle, outfit).is_ok())
+            .collect();
+        self.change(cx, |pending, _| {
+            for vehicle in &able {
+                pending.vehicle_edits.retain(|earlier| {
+                    earlier.vehicle() != vehicle.as_str() || !earlier.is_part_of_outfit()
+                });
+                pending.vehicle_edits.push(save::VehicleEdit::Outfit {
+                    vehicle: (*vehicle).clone(),
+                    outfit: outfit.clone(),
+                });
+            }
+        });
+        able.len()
+    }
+
     /// A trailer's cargo, own weight and allowed countries, as they'll be after saving.
     pub fn trailer_load(&self, trailer: &str) -> Option<save::TrailerLoad> {
         save::trailer_load(&self.preview(), trailer)
@@ -2653,6 +2732,35 @@ impl Session {
                         crate::game_data::paint_job_name(cx, &job.data_path).into(),
                     )
                 }
+                save::VehicleEdit::Accessory { slot, part, .. } => {
+                    let name = |path: Option<String>| match path {
+                        Some(path) => crate::game_data::accessory_name(cx, &path).into(),
+                        None => t!(cx, "parts-none"),
+                    };
+                    let before = save::slot_part(&self.loaded.game, id, slot);
+                    let after = part.as_ref().map(|part| part.data_path.clone());
+                    let (mut was, mut is) = (name(before.clone()), name(after.clone()));
+                    if was == is {
+                        // Parts can share a name; their files tell them apart.
+                        let file = |path: Option<String>| {
+                            let path = path.unwrap_or_default();
+                            let file = path.rsplit('/').next().unwrap_or_default();
+                            file.trim_end_matches(".sii").to_string()
+                        };
+                        was = format!("{was} ({})", file(before)).into();
+                        is = format!("{is} ({})", file(after)).into();
+                    }
+                    (
+                        crate::labels::part_area_name(cx, crate::labels::part_area(slot)),
+                        was,
+                        is,
+                    )
+                }
+                save::VehicleEdit::Outfit { .. } => (
+                    t!(cx, "outfit-change"),
+                    t!(cx, "outfit-before"),
+                    t!(cx, "outfit-after"),
+                ),
                 save::VehicleEdit::Part {
                     part, data_path, ..
                 } => {
@@ -2788,6 +2896,25 @@ impl Session {
                         amount = crate::format::thousands(after as i64)
                     )
                 },
+            );
+        }
+        if let Some((company, city)) = &self.pending.redirect_job {
+            let place = |company: &str, city: &str| {
+                t!(
+                    cx,
+                    "job-place",
+                    company = crate::game_data::company_name(cx, company),
+                    city = crate::game_data::city_name(cx, city)
+                )
+            };
+            let before = save::current_job(&self.loaded.game)
+                .map(|job| place(&job.to_company, &job.to_city))
+                .unwrap_or_default();
+            add(
+                &jobs,
+                t!(cx, "current-job-destination"),
+                before,
+                place(company, city),
             );
         }
         if self.pending.cancel_job || self.pending.remove_job_deadline {
@@ -2980,6 +3107,9 @@ impl Session {
             // One that no longer can (an earlier change took its place) is skipped; pages only
             // offer what the preview, built from this, allows.
             let _ = save::remove(&mut slot.game, removal);
+        }
+        if let Some((company, city)) = &self.pending.redirect_job {
+            save::redirect_job(&mut slot.game, company, city);
         }
         if self.pending.remove_job_deadline {
             save::remove_job_deadline(&mut slot.game);
@@ -3748,6 +3878,194 @@ mod tests {
 
     /// A truck with its engine half worn and three wheels.
     const TRUCK: &str = "SiiNunit\r\n{\r\neconomy : _nameless.1 {\r\n bank: _nameless.2\r\n player: _nameless.3\r\n experience_points: 5000\r\n adr: 0\r\n long_dist: 0\r\n heavy: 0\r\n fragile: 0\r\n urgent: 0\r\n mechanical: 0\r\n}\r\n\r\nbank : _nameless.2 {\r\n money_account: 1000\r\n loans: 0\r\n}\r\n\r\nplayer : _nameless.3 {\r\n hq_city: lyon\r\n trucks: 1\r\n trucks[0]: _nameless.4\r\n}\r\n\r\nvehicle : _nameless.4 {\r\n engine_wear: &3f000000\r\n wheels_wear: 3\r\n wheels_wear[0]: 0.25\r\n wheels_wear[1]: 0.5\r\n wheels_wear[2]: 0\r\n}\r\n\r\n}\r\n";
+
+    /// Two trucks of one made-up model, one with a sun visor, and a job in progress.
+    const TRUCKS: &str = r#"SiiNunit
+{
+economy : _nameless.1 {
+ bank: _nameless.2
+ player: _nameless.3
+ experience_points: 0
+ adr: 0
+ long_dist: 0
+ heavy: 0
+ fragile: 0
+ urgent: 0
+ mechanical: 0
+ companies: 2
+ companies[0]: company.volatile.fishco.lyon
+ companies[1]: company.volatile.market.oslo
+}
+
+company : company.volatile.fishco.lyon {
+ job_offer: 0
+}
+
+company : company.volatile.market.oslo {
+ job_offer: 0
+}
+
+bank : _nameless.2 {
+ money_account: 1000
+ loans: 0
+}
+
+player : _nameless.3 {
+ hq_city: lyon
+ trucks: 2
+ trucks[0]: _nameless.a
+ trucks[1]: _nameless.b
+ current_job: _nameless.job
+}
+
+vehicle : _nameless.a {
+ accessories: 2
+ accessories[0]: _nameless.a1
+ accessories[1]: _nameless.a2
+}
+
+vehicle_accessory : _nameless.a1 {
+ data_path: "/def/vehicle/truck/acme.a1/data.sii"
+ refund: 0
+}
+
+vehicle_addon_accessory : _nameless.a2 {
+ slot_name: 0
+ slot_hookup: 0
+ paint_color: (1, 1, 1)
+ data_path: "/def/vehicle/truck/acme.a1/accessory/sunshld/plain.sii"
+ refund: 5
+}
+
+vehicle : _nameless.b {
+ accessories: 1
+ accessories[0]: _nameless.b1
+}
+
+vehicle_accessory : _nameless.b1 {
+ data_path: "/def/vehicle/truck/acme.a1/data.sii"
+ refund: 0
+}
+
+player_job : _nameless.job {
+ company_truck: null
+ company_trailer: null
+ time_upper_limit: 1500
+ cargo: cargo.apples
+ source_company: company.volatile.fishco.lyon
+ target_company: company.volatile.market.oslo
+ special: null
+}
+
+}
+"#;
+
+    fn visor(vehicle: &str, file: Option<&str>) -> save::VehicleEdit {
+        save::VehicleEdit::Accessory {
+            vehicle: vehicle.into(),
+            slot: "sunshld".into(),
+            part: file.map(|file| save::NewAccessory {
+                data_path: format!("/def/vehicle/truck/acme.a1/accessory/sunshld/{file}.sii"),
+                price: 10,
+                mounts: Vec::new(),
+            }),
+        }
+    }
+
+    /// The file of a truck's sun visor as it'll be saved.
+    fn worn_visor(session: &Entity<Session>, truck: &str, cx: &mut TestAppContext) -> String {
+        let path = cx.update(|cx| {
+            save::slot_part(&session.read(cx).preview(), truck, "sunshld").unwrap_or_default()
+        });
+        path.rsplit('/').next().unwrap_or_default().to_string()
+    }
+
+    #[gpui_kit::test]
+    fn a_changed_part_is_one_change_and_put_back_is_none(cx: &mut TestAppContext) {
+        let session = session_of(TRUCKS, cx);
+        let change = |edit: save::VehicleEdit, cx: &mut TestAppContext| {
+            session.update(cx, |session, cx| session.edit_accessories(vec![edit], cx));
+            cx.update(|cx| session.read(cx).change_count())
+        };
+        assert_eq!(change(visor("_nameless.a", Some("chrome")), cx), 1);
+        assert_eq!(worn_visor(&session, "_nameless.a", cx), "chrome.sii");
+        // Another choice for the same slot replaces it; none takes it off.
+        assert_eq!(change(visor("_nameless.a", None), cx), 1);
+        assert_eq!(worn_visor(&session, "_nameless.a", cx), "");
+        cx.update(|cx| assert_eq!(session.read(cx).changes(cx).len(), 1));
+        // Two parts with one name still show as a change.
+        cx.update(|cx| {
+            let named = ["plain", "chrome"].map(|file| {
+                let path = format!("/def/vehicle/truck/acme.a1/accessory/sunshld/{file}.sii");
+                (path, "Visor".to_string())
+            });
+            crate::game_data::remember_accessories(cx, named.into_iter());
+        });
+        change(visor("_nameless.a", Some("chrome")), cx);
+        cx.update(|cx| {
+            let changes = session.read(cx).changes(cx);
+            let (before, after) = (changes[0].before.as_ref(), changes[0].after.as_ref());
+            assert_eq!((before, after), ("Visor (plain)", "Visor (chrome)"));
+        });
+        change(visor("_nameless.a", None), cx);
+        // The one it has on disk is no change, nor is nothing where there was nothing.
+        assert_eq!(change(visor("_nameless.a", Some("plain")), cx), 0);
+        assert_eq!(change(visor("_nameless.b", None), cx), 0);
+        session.update(cx, |session, cx| session.undo(cx));
+        assert_eq!(worn_visor(&session, "_nameless.a", cx), "");
+    }
+
+    #[gpui_kit::test]
+    fn copied_parts_go_on_as_one_step_and_can_be_changed_after(cx: &mut TestAppContext) {
+        let session = session_of(TRUCKS, cx);
+        let outfit = cx.update(|cx| {
+            save::outfit(&session.read(cx).preview(), "_nameless.a").expect("has parts")
+        });
+        let outfit = Arc::new(outfit);
+        session.update(cx, |session, cx| {
+            session.edit_accessories(vec![visor("_nameless.b", Some("chrome"))], cx)
+        });
+        let trucks = ["_nameless.b".to_string(), "_nameless.gone".to_string()];
+        let count = session.update(cx, |session, cx| session.wear_outfit(&trucks, &outfit, cx));
+        assert_eq!(count, 1, "only the truck there is");
+        // What was chosen before gave way to it.
+        assert_eq!(worn_visor(&session, "_nameless.b", cx), "plain.sii");
+        cx.update(|cx| assert_eq!(session.read(cx).change_count(), 1));
+
+        // Taking the visor off again is a change to the copied parts, though on disk there's none.
+        session.update(cx, |session, cx| {
+            session.edit_accessories(vec![visor("_nameless.b", None)], cx)
+        });
+        assert_eq!(worn_visor(&session, "_nameless.b", cx), "");
+        for expected in ["plain.sii", "chrome.sii", ""] {
+            session.update(cx, |session, cx| session.undo(cx));
+            assert_eq!(worn_visor(&session, "_nameless.b", cx), expected);
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_redirected_job_is_one_change_and_sent_back_is_none(cx: &mut TestAppContext) {
+        cx.update(crate::i18n::init);
+        let session = session_of(TRUCKS, cx);
+        let goes_to = |cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                let job = save::current_job(&session.read(cx).preview()).expect("a job");
+                format!("{} {}", job.to_company, job.to_city)
+            })
+        };
+        let redirect = |company: &str, city: &str, cx: &mut TestAppContext| {
+            session.update(cx, |session, cx| session.redirect_job(company, city, cx));
+            cx.update(|cx| session.read(cx).change_count())
+        };
+        assert_eq!(redirect("fishco", "lyon", cx), 1);
+        assert_eq!(goes_to(cx), "fishco lyon");
+        cx.update(|cx| assert_eq!(session.read(cx).changes(cx).len(), 1));
+        assert_eq!(redirect("market", "oslo", cx), 0);
+        session.update(cx, |session, cx| session.undo(cx));
+        assert_eq!(goes_to(cx), "fishco lyon");
+        session.update(cx, |session, cx| session.undo(cx));
+        assert_eq!(goes_to(cx), "market oslo");
+    }
 
     #[gpui_kit::test]
     fn sets_a_parts_wear_as_one_step(cx: &mut TestAppContext) {

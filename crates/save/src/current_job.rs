@@ -13,6 +13,12 @@
 //! Quick jobs (a company truck), jobs in the player's own trailer and special transports are
 //! left alone: no save to learn them from yet.
 //!
+//! **Another destination** changes `target_company` alone, as issue #15 found works in game for a
+//! new career's first job sent back to the company it came from. The job also holds the old
+//! company's delivery spots (`target_placement…`, one per parking difficulty, set when the job
+//! starts) and its planned distance: they're left as they are, since that's what was tried.
+//! Not for external contracts (World of Trucks has the destination too) or special transports.
+//!
 //! **Finishing** isn't offered: the pay isn't in the save (the game works it out on delivery,
 //! along with the delivery log, XP and statistics). Removing the deadline is.
 
@@ -40,6 +46,14 @@ impl JobKind {
     /// Whether the editor knows how to cancel this kind of job.
     pub fn can_cancel(self) -> bool {
         matches!(self, JobKind::FreightMarket | JobKind::ExternalContract)
+    }
+
+    /// Whether this kind of job can be given another destination (see the module docs).
+    pub fn can_redirect(self) -> bool {
+        matches!(
+            self,
+            JobKind::FreightMarket | JobKind::QuickJob | JobKind::OwnTrailer
+        )
     }
 }
 
@@ -193,6 +207,23 @@ pub fn cancel_job(document: &mut Document) -> bool {
     true
 }
 
+/// Sends the current job to another company (see the module docs). `false` without a job, for a
+/// kind that can't be redirected, or when the company isn't in the save.
+pub fn redirect_job(document: &mut Document, company: &str, city: &str) -> bool {
+    let Some(job) = current_job(document).filter(|job| job.kind.can_redirect()) else {
+        return false;
+    };
+    let target = format!("company.volatile.{company}.{city}");
+    if document
+        .unit(&target)
+        .is_none_or(|unit| unit.kind != "company")
+    {
+        return false;
+    }
+    set_existing(document, &job.id, "target_company", Value::single(target));
+    true
+}
+
 /// Removes the current job's deadline, as external contracts have none. `false` without a job.
 pub fn remove_job_deadline(document: &mut Document) -> bool {
     let Some(job) = current_job(document) else {
@@ -281,6 +312,38 @@ mod tests {
         );
         assert!(!cancel_job(&mut document));
         assert!(current_job(&document).is_some());
+    }
+
+    #[test]
+    fn sends_a_job_back_where_it_came_from() {
+        let company = "company : company.volatile.fishco.bergen {\r\n job_offer: 0\r\n}\r\n\r\nplayer_job : job.1 {";
+        let quick = NEWER
+            .replace("player_job : job.1 {", company)
+            .replace("company_truck: null", "company_truck: truck.company");
+        let mut document = sii::parse_text(&quick).expect("parses");
+        // A company the save doesn't have is refused, and nothing changes.
+        assert!(!redirect_job(&mut document, "market", "nowhere"));
+        assert!(redirect_job(&mut document, "fishco", "bergen"));
+        let job = current_job(&document).expect("a job");
+        assert_eq!(
+            (job.to_company, job.to_city),
+            (job.from_company, job.from_city)
+        );
+        // Only the destination: the planned distance stays.
+        assert_eq!(job.planned_distance_km, 480);
+    }
+
+    #[test]
+    fn leaves_an_external_contracts_destination_alone() {
+        let company =
+            "company : company.volatile.a.lyon {\r\n job_offer: 0\r\n}\r\n\r\nplayer_job : job.1 {";
+        let text = OLDER.replace("player_job : job.1 {", company);
+        let mut document = sii::parse_text(&text).expect("parses");
+        assert!(!redirect_job(&mut document, "a", "lyon"));
+        assert_eq!(
+            current_job(&document).map(|job| job.to_city),
+            Some("rome".to_string())
+        );
     }
 
     #[test]

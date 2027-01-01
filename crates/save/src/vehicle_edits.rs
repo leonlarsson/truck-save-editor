@@ -45,6 +45,17 @@ pub enum VehicleEdit {
         vehicle: String,
         job: crate::NewPaintJob,
     },
+    /// Another part in one of its slots (`f_bumper`), or none (see `crate::outfits`).
+    Accessory {
+        vehicle: String,
+        slot: String,
+        part: Option<crate::NewAccessory>,
+    },
+    /// Another vehicle's parts and paint, all of them (see `crate::outfits`).
+    Outfit {
+        vehicle: String,
+        outfit: std::sync::Arc<crate::Outfit>,
+    },
 }
 
 impl VehicleEdit {
@@ -58,8 +69,24 @@ impl VehicleEdit {
             | VehicleEdit::RemoveBadge { vehicle }
             | VehicleEdit::Part { vehicle, .. }
             | VehicleEdit::PaintColour { vehicle, .. }
-            | VehicleEdit::PaintJob { vehicle, .. } => vehicle,
+            | VehicleEdit::PaintJob { vehicle, .. }
+            | VehicleEdit::Accessory { vehicle, .. }
+            | VehicleEdit::Outfit { vehicle, .. } => vehicle,
         }
+    }
+
+    /// Whether it changes what the vehicle is made of or painted in, all of which an outfit
+    /// brings along: one put on later leaves nothing of it.
+    pub fn is_part_of_outfit(&self) -> bool {
+        matches!(
+            self,
+            VehicleEdit::RemoveBadge { .. }
+                | VehicleEdit::Part { .. }
+                | VehicleEdit::PaintColour { .. }
+                | VehicleEdit::PaintJob { .. }
+                | VehicleEdit::Accessory { .. }
+                | VehicleEdit::Outfit { .. }
+        )
     }
 
     /// Whether it changes the same thing as `other` (a later one replaces it).
@@ -70,6 +97,9 @@ impl VehicleEdit {
                 VehicleEdit::PaintColour { colour: a, .. },
                 VehicleEdit::PaintColour { colour: b, .. },
             ) => a == b,
+            (VehicleEdit::Accessory { slot: a, .. }, VehicleEdit::Accessory { slot: b, .. }) => {
+                a == b
+            }
             _ => true,
         };
         std::mem::discriminant(self) == std::mem::discriminant(other)
@@ -184,6 +214,58 @@ fn set_if_present(document: &mut Document, unit: &str, field: &str, value: Value
     {
         unit.set(field, value);
     }
+}
+
+/// One of a vehicle's parts as the save has it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VehicleAccessory {
+    /// The accessory's unit id, and its kind (`vehicle_addon_accessory`).
+    pub id: String,
+    pub kind: String,
+    /// The definition it is (`/def/vehicle/truck/scania.s_2016/accessory/f_bumper/hgh_p.sii`).
+    pub data_path: String,
+    /// A wheel part's first wheel: 0 and 1 are the first axle of its kind, 2 and 3 the next.
+    pub offset: usize,
+    /// The part's own colour, for parts that take one (painted rims and trim).
+    pub colour: Option<crate::LinearRgb>,
+    /// What's mounted on the part's own mounting points: the point's name and the small part on
+    /// it (`slot_2`, `light1.addon_hookup`).
+    pub mounted: Vec<(String, String)>,
+}
+
+/// Every part of a vehicle, in the save's order.
+pub fn vehicle_accessories(document: &Document, vehicle: &str) -> Vec<VehicleAccessory> {
+    let Some(unit) = document.unit(vehicle) else {
+        return Vec::new();
+    };
+    unit.items("accessories")
+        .iter()
+        .filter_map(|id| {
+            let accessory = document.unit(id)?;
+            let path = value::parse_string(accessory.single("data_path")?);
+            let offset = accessory
+                .single("offset")
+                .and_then(value::parse_i64)
+                .and_then(|offset| usize::try_from(offset).ok())
+                .unwrap_or(0);
+            let text = |text: &String| value::parse_string(text).to_string();
+            Some(VehicleAccessory {
+                id: id.clone(),
+                kind: accessory.kind.clone(),
+                data_path: path.to_string(),
+                offset,
+                colour: accessory
+                    .single("paint_color")
+                    .and_then(crate::paint::parse_colour),
+                mounted: accessory
+                    .items("slot_name")
+                    .iter()
+                    .map(text)
+                    .zip(accessory.items("slot_hookup").iter().map(text))
+                    .collect(),
+            })
+        })
+        .collect()
 }
 
 /// The badge accessory of a truck (its id), if it has one.
@@ -307,6 +389,14 @@ pub fn apply_vehicle_edit(document: &mut Document, edit: &VehicleEdit) -> bool {
         } => crate::paint::set_paint_colour(document, vehicle, *colour, *linear),
         VehicleEdit::PaintJob { vehicle, job } => {
             crate::paint::set_paint_job(document, vehicle, job)
+        }
+        VehicleEdit::Accessory {
+            vehicle,
+            slot,
+            part,
+        } => crate::outfits::set_accessory(document, vehicle, slot, part.as_ref()),
+        VehicleEdit::Outfit { vehicle, outfit } => {
+            crate::outfits::wear_outfit(document, vehicle, outfit)
         }
         VehicleEdit::RemoveBadge { vehicle } => {
             let Some(badge) = badge(document, vehicle) else {

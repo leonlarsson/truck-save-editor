@@ -35,6 +35,7 @@ Agreed work, in order. Each step should end with something the owner can see or 
 - [x] Make another trailer your own (Pull it yourself, 2026-11-22; not tried in game yet).
 - [x] In game (2026-11-22): Rest and the clock (Evening) on a Steam Cloud profile.
 - [ ] In game: Clear the record, Repair the cargo (none to try yet), Pull it yourself.
+- [ ] In game: a job sent to another destination, and to where it started (issue #15); a part changed, added and taken off; wheels changed; copied parts and paint (2027-01-01).
 - [x] Report a problem opens a filled-in GitHub issue on Windows (2026-11-22).
 - [x] In game (2026-11-22): Max their skills on two picked drivers.
 - [x] In game (2026-11-22): Save over another… on a Steam Cloud profile (the chosen save got the changes and kept its name; the original stayed; no cloud prompt).

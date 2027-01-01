@@ -19,6 +19,8 @@ live = { path = "../live" }
 hashfs = { path = "../hashfs" }
 # A career as a story of slides, drawn to pictures (pages/wrapped.rs).
 wrapped = { path = "../wrapped" }
+# A truck in 3D from the game's own models (pages/details/preview.rs).
+model3d = { path = "../model3d" }
 gpui-kit.workspace = true
 dirs = "7.0.0"
 fluent-bundle = "0.16.0"

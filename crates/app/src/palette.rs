@@ -33,6 +33,8 @@ pub enum PaletteCommand {
     VisitEveryViewpoint,
     SavedColours,
     NewJob,
+    /// Another company for the job in progress (`pages::job_destination`).
+    JobDestination,
     BuyTruck,
     AddDriver,
     FillGarages,
@@ -90,6 +92,7 @@ fn groups(has_coaches: bool) -> Vec<Vec<PaletteCommand>> {
         PaletteCommand::UnlockRecruitments,
         PaletteCommand::KeepOffers,
         PaletteCommand::NewJob,
+        PaletteCommand::JobDestination,
         PaletteCommand::BuyTruck,
         PaletteCommand::BuyTrailer,
         PaletteCommand::AddDriver,
@@ -220,6 +223,18 @@ fn parts(
             t!(cx, "new-job-title"),
             IconName::Container,
             &["job", "freight", "market", "cargo", "offer"],
+        ),
+        PaletteCommand::JobDestination => (
+            t!(cx, "job-destination-title"),
+            IconName::MapPin,
+            &[
+                "job",
+                "destination",
+                "deliver",
+                "company",
+                "first",
+                "finish",
+            ],
         ),
         PaletteCommand::AddDriver => (
             t!(cx, "hire-driver"),

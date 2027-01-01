@@ -475,6 +475,9 @@ impl Workspace {
             Page::Garages => opened
                 .garages
                 .update(cx, |page, cx| page.pick_first(count, cx)),
+            Page::Fleet => opened
+                .fleet
+                .update(cx, |page, cx| page.pick_first(count, cx)),
             page => eprintln!("TSE_SCRIPT: `pick` doesn't know the {} page", page.slug()),
         }
     }
@@ -688,6 +691,12 @@ impl Workspace {
             }
             PaletteCommand::NewJob => {
                 crate::pages::new_job::open(session.clone(), window, cx);
+            }
+            PaletteCommand::JobDestination => {
+                // Jobs shows the job (or that there's none) behind the panel.
+                self.page = Page::Jobs;
+                crate::pages::job_destination::open(session.clone(), window, cx);
+                cx.notify();
             }
             PaletteCommand::SavedColours => {
                 crate::pages::saved_colours::open(session.clone(), window, cx);

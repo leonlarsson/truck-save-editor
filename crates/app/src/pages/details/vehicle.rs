@@ -18,6 +18,7 @@ use gpui_kit::{
 use save::{Vehicle, VehicleKind};
 
 use super::garage_picker::GaragePicker;
+use super::preview::{Models, VehiclePreview};
 use super::{SHEET_WIDTH, fact, group};
 use crate::game_data;
 use crate::i18n::t;
@@ -67,6 +68,8 @@ pub struct VehicleDetail {
     wear: Vec<WearSlider>,
     /// The paint job and its colours (`None` for a vehicle without paint the editor knows).
     paint: Option<Entity<super::paint::PaintEditor>>,
+    /// The vehicle in 3D (trucks and coaches).
+    preview: Option<Entity<VehiclePreview>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -169,6 +172,14 @@ impl VehicleDetail {
                 });
             }
         }
+        let models = Models::new(cx);
+        let preview = vehicle
+            .as_ref()
+            .filter(|v| matches!(v.kind, VehicleKind::Truck | VehicleKind::Coach))
+            .map(|_| {
+                let (session, id) = (session.clone(), id.clone());
+                cx.new(|cx| VehiclePreview::new(session, id, models, cx))
+            });
         let unit = session.read(cx).unit(&id);
         let wear: Vec<WearSlider> = PARTS
             .iter()
@@ -321,6 +332,7 @@ impl VehicleDetail {
             parts,
             wear,
             paint,
+            preview,
             _subscriptions,
         }
     }
@@ -626,6 +638,32 @@ impl Render for VehicleDetail {
         };
         crate::ui::Divided::groups()
             .pt_2()
+            .children(self.preview.clone().map(|preview| {
+                let (session, id) = (self.session.clone(), self.id.clone());
+                let has_game = game_data::has_data(cx);
+                v_flex().gap_2().child(preview).child(
+                    h_flex()
+                        .gap_2()
+                        .flex_wrap()
+                        .child(
+                            crate::ui::button("change-parts")
+                                .small()
+                                .outline()
+                                .label(t!(cx, "parts-change"))
+                                .disabled(!has_game)
+                                .tip(if has_game {
+                                    t!(cx, "parts-description")
+                                } else {
+                                    t!(cx, "parts-needs-game")
+                                })
+                                .on_click(move |_, window, cx| {
+                                    super::open_parts(session.clone(), id.clone(), None, window, cx)
+                                }),
+                        )
+                        .child(self.copy_outfit_button(cx))
+                        .child(self.wear_outfit_button(cx)),
+                )
+            }))
             .child(group(
                 t!(cx, "detail-about"),
                 v_flex()
@@ -1033,6 +1071,40 @@ impl VehicleDetail {
                 session.update(cx, |session, cx| session.copy_coach(&id, plates, cx));
             })
             .into_any_element()
+    }
+
+    fn copy_outfit_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        crate::ui::button("copy-outfit")
+            .small()
+            .outline()
+            .label(t!(cx, "outfit-copy"))
+            .tip(t!(cx, "outfit-copy-tooltip"))
+            .on_click(cx.listener(|this, _, window, cx| {
+                crate::outfit::copy(&this.session, &this.id, cx);
+                window.push_notification(t!(cx, "outfit-copied"), cx);
+            }))
+    }
+
+    fn wear_outfit_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let ids = [self.id.clone()];
+        let outfit = crate::outfit::for_vehicles(&self.session, &ids, cx);
+        let (is_off, tip) = match &outfit {
+            Ok(_) => (false, t!(cx, "outfit-wear-tooltip")),
+            Err(why) => (true, why.clone()),
+        };
+        crate::ui::button("wear-outfit")
+            .small()
+            .outline()
+            .label(t!(cx, "outfit-paste"))
+            .accessibility_label(t!(cx, "outfit-wear"))
+            .tip(tip)
+            .disabled(is_off)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Ok(outfit) = &outfit {
+                    this.session
+                        .update(cx, |session, cx| session.wear_outfit(&ids, outfit, cx));
+                }
+            }))
     }
 
     /// Copy to a garage: a menu of the company's garages with room for one more, by city.

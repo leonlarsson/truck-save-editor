@@ -16,6 +16,7 @@ mod i18n;
 mod labels;
 mod live;
 mod live_log;
+mod outfit;
 mod pages;
 mod palette;
 mod quick_start;

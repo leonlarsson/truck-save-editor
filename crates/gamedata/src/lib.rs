@@ -11,6 +11,7 @@ mod content;
 mod dealer;
 mod icon;
 mod install;
+mod parts;
 mod photo_album;
 mod plates;
 mod prefabs;
@@ -30,6 +31,7 @@ pub use content::{Installed, installed};
 pub use dealer::{DealerTrailer, DealerTruck, dealer_trailers, dealer_trucks};
 pub use icon::{ALPHA, BLUE, GREEN, GameIcon, RED};
 pub use install::find_install;
+pub use parts::{MountedPart, PartDefinition, hookup_definitions, part_definition, swap_part};
 pub use photo_album::{AlbumItem, PhotoAlbum};
 pub use plates::{PlateFormat, make_plate};
 pub use roads::{
@@ -470,11 +472,23 @@ pub fn game_logo(install_dir: &Path) -> Option<GameIcon> {
 /// (`<archive name>.manifest.sii`, a `dlc_package`); `None` for the base game's archives, which
 /// have none. SCS ships every DLC's archive with the game, owned or not (Steam checks ownership
 /// when the game runs), so what a save may use is what it was made with, not what's installed.
-pub(crate) fn archive_dlc(archive: &mut hashfs::Archive, path: &Path) -> Option<String> {
+pub fn archive_dlc(archive: &mut hashfs::Archive, path: &Path) -> Option<String> {
     let stem = path.file_stem()?.to_str()?;
     let document = read_document(archive, &format!("/{stem}.manifest.sii")).ok()?;
     let id = document.first_of_kind("dlc_package")?.single("id")?;
     Some(sii::value::parse_string(id).to_string())
+}
+
+/// A DLC archive's id and its name as the game lists it, without the "DLC - " before it
+/// (`eut2_rims`, `Wheels Tuning Pack`).
+pub fn archive_dlc_name(archive: &mut hashfs::Archive, path: &Path) -> Option<(String, String)> {
+    let stem = path.file_stem()?.to_str()?;
+    let document = read_document(archive, &format!("/{stem}.manifest.sii")).ok()?;
+    let package = document.first_of_kind("dlc_package")?;
+    let name = sii::value::parse_string(package.single("display_name")?).to_string();
+    let name = name.strip_prefix("DLC - ").unwrap_or(&name).to_string();
+    let id = sii::value::parse_string(package.single("id")?).to_string();
+    Some((id, name))
 }
 
 /// The archives that hold definitions: `def.scs`, then every DLC archive (`dlc_*.scs`), sorted.
