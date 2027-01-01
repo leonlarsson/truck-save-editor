@@ -1,4 +1,4 @@
-//! Buy me a coffee: the page where players can support the editor. The link and its button are in
+//! Support the creator: the page (on Buy Me a Coffee) where players can support the editor. The link and its button are in
 //! one place, since it's offered from the sidebar, the start screen, Settings and the palette.
 
 use gpui_kit::assets::IconName;
