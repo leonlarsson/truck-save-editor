@@ -237,6 +237,10 @@ A career as a story of slides: the Wrapped page, drawn by `crates/wrapped` (`doc
 
 - [x] 1.1.0 released (2026-12-09): the pop-out Live map, saving while the game runs, Quick start's buying trucks online, the Live log and the update popup.
 
+## 1.2.0
+
+- [ ] 1.2.0: trucks in 3D, changing and copying parts, a job's destination (issue #15), Support the creator. Notes and pictures done; the draft waits for the owner to publish it.
+
 ## Later
 
 - [x] American Truck Simulator: fully supported since 0.4.0, every feature for both games. What follows is how it got there.
