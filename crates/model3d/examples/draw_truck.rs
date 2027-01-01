@@ -97,6 +97,39 @@ fn main() {
                 started.elapsed()
             );
         }
+        // `BACK=1` puts every part there is on, one at a time, and lists those that leave no way
+        // back to the part before.
+        if std::env::var("BACK").is_ok() {
+            let workshop = model3d::Workshop::read(&mut library, &parts, &scene);
+            let worn = model3d::worn_parts(&mut library, &parts);
+            let (mut count, mut stuck) = (0, Vec::new());
+            for slot in workshop.slots() {
+                let Some(before) = worn.iter().find(|part| part.slot == *slot) else {
+                    continue;
+                };
+                for choice in workshop.choices(&worn, slot, &|_| true) {
+                    let chosen = gamedata::MountedPart {
+                        slot: slot.clone(),
+                        path: choice.part.path.clone(),
+                        definition: choice.part.definition.clone(),
+                    };
+                    let mut after = worn.clone();
+                    for part in std::iter::once(chosen).chain(choice.also) {
+                        after.retain(|old| old.slot != part.slot);
+                        after.push(part);
+                    }
+                    count += 1;
+                    let back = workshop.choices(&after, slot, &|_| true);
+                    if !back.iter().any(|choice| choice.part.path == before.path) {
+                        stuck.push((before.path.clone(), choice.part.path.clone(), back.len()));
+                    }
+                }
+            }
+            println!(
+                "  {count} swaps, {} with no way back: {stuck:#?}",
+                stuck.len()
+            );
+        }
         // `EMPTY=1` lists the parts there are for it that add nothing to the picture.
         if std::env::var("EMPTY").is_ok() {
             let workshop = model3d::Workshop::read(&mut library, &parts, &scene);

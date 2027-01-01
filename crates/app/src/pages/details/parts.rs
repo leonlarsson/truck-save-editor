@@ -6,7 +6,7 @@
 //! Only what fits is offered (`model3d::Workshop`), from the base game and the DLCs the save was
 //! made with. Where a part brings others along (a bumper its fenders), all of it is one change.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use gamedata::{GameIcon, MountedPart};
@@ -97,6 +97,8 @@ pub struct PartsWindow {
     area: PartArea,
     areas: Entity<SelectState<SearchableVec<AreaOption>>>,
     rows: Vec<SlotRow>,
+    /// Every slot that has had a row: it keeps it, so none disappears as its part is chosen.
+    shown: HashSet<String>,
     /// The DLCs with more parts for the area shown that the save doesn't have.
     other_dlcs: Vec<String>,
     /// The rows are for earlier parts, or another area.
@@ -144,6 +146,7 @@ impl PartsWindow {
             area: PartArea::Bumpers,
             areas,
             rows: Vec::new(),
+            shown: HashSet::new(),
             other_dlcs: Vec::new(),
             needs_rows: false,
             wanted: None,
@@ -334,6 +337,7 @@ impl PartsWindow {
                 _subscription,
             });
         }
+        self.shown.extend(rows.iter().map(|row| row.slot.clone()));
         self.rows = rows;
         let slots = areas.get(&self.area).map(Vec::as_slice).unwrap_or_default();
         self.other_dlcs = self.dlcs_not_in_save(slots, cx);
@@ -418,7 +422,7 @@ impl PartsWindow {
                     title: t!(cx, "parts-none"),
                 },
             );
-        } else if is_only_choice {
+        } else if is_only_choice && !self.shown.contains(slot) {
             // The one it has, and nothing else: no choice to show.
             return None;
         }

@@ -140,6 +140,23 @@ impl Workshop {
                 .filter(|part| is_allowed(part.dlc.as_deref()))
                 .map(|part| part.definition.clone())
         };
+        // What could take the place of a part made for the one that goes.
+        let others = |slot: &str| -> Vec<MountedPart> {
+            self.parts
+                .iter()
+                .filter(|part| {
+                    part.slot == slot
+                        && !part.definition.name.is_empty()
+                        && part.definition.overrides.is_empty()
+                        && is_allowed(part.dlc.as_deref())
+                })
+                .map(|part| MountedPart {
+                    slot: slot.to_string(),
+                    path: part.path.clone(),
+                    definition: part.definition.clone(),
+                })
+                .collect()
+        };
         self.parts
             .iter()
             .filter(|part| part.slot == slot)
@@ -158,7 +175,7 @@ impl Workshop {
                     path: part.path.clone(),
                     definition: part.definition.clone(),
                 };
-                let also = gamedata::swap_part(worn, slot, Some(&new), &mut find)?;
+                let also = gamedata::swap_part(worn, slot, Some(&new), &mut find, &others)?;
                 Some(Choice { part, also })
             })
             .collect()
@@ -171,7 +188,7 @@ impl Workshop {
             .any(|part| part.slot == slot && !part.definition.overrides.is_empty());
         !brings_others
             && !self.required.iter().any(|required| required == slot)
-            && gamedata::swap_part(worn, slot, None, &mut |_| None).is_some()
+            && gamedata::swap_part(worn, slot, None, &mut |_| None, &|_| Vec::new()).is_some()
     }
 }
 

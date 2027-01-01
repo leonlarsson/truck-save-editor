@@ -166,13 +166,16 @@ fn addon_slot(path: &str) -> Option<&str> {
 /// Whether a slot can hold `new` (or nothing) with the vehicle's other parts, and what else has to
 /// change with it: the parts that always come with the new one (`overrides`), and, where another
 /// part wouldn't fit any more, one the new part brings that does (`defaults`), both read with
-/// `find`. `None` when it can't. A vehicle whose parts already break the rules isn't held to
+/// `find`. Failing that, one of `others` (a slot's parts, the first choice first): the grille a
+/// chrome bumper brought fits no other bumper, and those don't say which grille they go with.
+/// `None` when it can't. A vehicle whose parts already break the rules isn't held to
 /// those.
 pub fn swap_part(
     parts: &[MountedPart],
     slot: &str,
     new: Option<&MountedPart>,
     find: &mut dyn FnMut(&str) -> Option<Arc<PartDefinition>>,
+    others: &dyn Fn(&str) -> Vec<MountedPart>,
 ) -> Option<Vec<MountedPart>> {
     let definitions = |parts: &[MountedPart]| -> Vec<Arc<PartDefinition>> {
         parts.iter().map(|part| part.definition.clone()).collect()
@@ -243,7 +246,28 @@ pub fn swap_part(
         also.push(part);
         problems = broken(&after).difference(&before).cloned().collect();
     }
-    problems.is_empty().then_some(also)
+    // Each round leaves fewer problems, so this ends.
+    while !problems.is_empty() {
+        let (at, part, left) = after.iter().enumerate().find_map(|(at, old)| {
+            if old.slot == slot || !problems.contains(&old.definition.id) {
+                return None;
+            }
+            let mut candidates = others(&old.slot);
+            // One that goes by the same name first: the same part, made for the new one.
+            candidates.sort_by_key(|part| part.definition.name != old.definition.name);
+            candidates.into_iter().find_map(|part| {
+                let mut with = after.clone();
+                *with.get_mut(at)? = part.clone();
+                let left: BTreeSet<String> = broken(&with).difference(&before).cloned().collect();
+                (left.len() < problems.len()).then_some((at, part, left))
+            })
+        })?;
+        also.retain(|other| other.slot != part.slot);
+        also.push(part.clone());
+        *after.get_mut(at)? = part;
+        problems = left;
+    }
+    Some(also)
 }
 
 /// Reads a part's definition from an archive; `None` when the archive doesn't have it, or it's
@@ -327,13 +351,17 @@ mod tests {
         None
     }
 
+    fn none(_: &str) -> Vec<MountedPart> {
+        Vec::new()
+    }
+
     #[test]
     fn a_part_needs_one_of_each_kind_it_names() {
         let truck = [
             on("chassis", "long", &[], &[]),
             on("exhaust", "low", &[], &[]),
         ];
-        let fits = |part: &MountedPart| swap_part(&truck, "cover", Some(part), &mut nothing);
+        let fits = |part: &MountedPart| swap_part(&truck, "cover", Some(part), &mut nothing, &none);
         assert!(fits(&on("cover", "a", &["long.chassis"], &[])).is_some());
         assert!(fits(&on("cover", "b", &["short.chassis"], &[])).is_none());
         // The right chassis, but made for another exhaust.
@@ -353,8 +381,8 @@ mod tests {
         ];
         let low = on("bumper", "low", &[], &[]);
         // The fender wouldn't fit any more, and the bumper brings nothing.
-        assert!(swap_part(&truck, "bumper", Some(&low), &mut nothing).is_none());
-        assert!(swap_part(&truck, "bumper", None, &mut nothing).is_none());
+        assert!(swap_part(&truck, "bumper", Some(&low), &mut nothing, &none).is_none());
+        assert!(swap_part(&truck, "bumper", None, &mut nothing, &none).is_none());
         let short = on("fender", "short", &["low.bumper"], &[]);
         let mut definition = PartDefinition::clone(&low.definition);
         definition.defaults = vec![short.path.clone()];
@@ -363,9 +391,43 @@ mod tests {
             ..low
         };
         let mut find = |path: &str| (path == short.path).then(|| short.definition.clone());
-        let also = swap_part(&truck, "bumper", Some(&low), &mut find).expect("fits");
+        let also = swap_part(&truck, "bumper", Some(&low), &mut find, &none).expect("fits");
         assert_eq!(also.len(), 1);
         assert_eq!((&also[0].slot[..], &also[0].path), ("fender", &short.path));
+    }
+
+    #[test]
+    fn a_part_made_for_the_old_one_is_swapped_back() {
+        // The chrome bumper brought its own grille; the plain one names none.
+        let truck = [
+            on("bumper", "chrome", &[], &[]),
+            on("grille", "cut", &["chrome.bumper"], &[]),
+        ];
+        let plain = on("bumper", "plain", &[], &[]);
+        let named = |name: &str, part: MountedPart| {
+            let mut definition = PartDefinition::clone(&part.definition);
+            definition.name = name.to_string();
+            MountedPart {
+                definition: Arc::new(definition),
+                ..part
+            }
+        };
+        let truck = truck.map(|part| named("Black", part));
+        let grilles = [
+            named("Cheap", on("grille", "other", &["chrome.bumper"], &[])),
+            named("Chrome", on("grille", "shiny", &[], &["chrome.bumper"])),
+            named("Black", on("grille", "whole", &[], &["chrome.bumper"])),
+        ];
+        let others = |slot: &str| match slot {
+            "grille" => grilles.to_vec(),
+            _ => Vec::new(),
+        };
+        let also = swap_part(&truck, "bumper", Some(&plain), &mut nothing, &others).expect("fits");
+        // The one with the same name, before a cheaper one.
+        let paths: Vec<&str> = also.iter().map(|part| part.path.as_str()).collect();
+        assert_eq!(paths, [grilles[2].path.as_str()]);
+        // Taking a part off never changes others.
+        assert!(swap_part(&truck, "bumper", None, &mut nothing, &others).is_none());
     }
 
     #[test]
@@ -382,17 +444,17 @@ mod tests {
             ..on("grille_cab", "black", &[], &[])
         };
         let mut find = |path: &str| (path == half.path).then(|| half.definition.clone());
-        let also = swap_part(&truck, "grille_cab", Some(&black), &mut find).expect("fits");
+        let also = swap_part(&truck, "grille_cab", Some(&black), &mut find, &none).expect("fits");
         assert_eq!(also.len(), 1);
         assert_eq!(also[0].path, half.path);
         // Half of it that can't be had: not offered.
-        assert!(swap_part(&truck, "grille_cab", Some(&black), &mut nothing).is_none());
+        assert!(swap_part(&truck, "grille_cab", Some(&black), &mut nothing, &none).is_none());
     }
 
     #[test]
     fn what_was_already_wrong_isnt_held_against_a_part() {
         let truck = [on("mirror", "odd", &["gone.cabin"], &[])];
         let visor = on("visor", "a", &[], &[]);
-        assert!(swap_part(&truck, "visor", Some(&visor), &mut nothing).is_some());
+        assert!(swap_part(&truck, "visor", Some(&visor), &mut nothing, &none).is_some());
     }
 }
