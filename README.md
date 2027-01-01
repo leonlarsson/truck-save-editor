@@ -111,6 +111,11 @@ A page of its own, for saves with a coach career:
   <img alt="Fleet: every truck with its garage, odometer, fuel and wear" src="docs/screenshots/fleet-light.png">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/parts-dark.png">
+  <img alt="The Parts window: a truck in 3D with its own paint, and its bumpers and bars to change beside it" src="docs/screenshots/parts-light.png">
+</picture>
+
 ### Garages and drivers
 
 - Every garage: buy them all, make them large, change the headquarters, remove empty ones; pick several to make them large or remove them.
@@ -183,7 +188,7 @@ A page of its own, for saves with a coach career:
 - Uses the game's own data from your install: level tables, rank names, skill limits, city names, icons, truck parts and the map, so it stays right when the game changes.
 - **Report a problem** opens a GitHub issue filled in with what helps; after a crash, the editor offers to report what happened. Nothing is sent without you posting it.
 - The save's menu at the top of the sidebar: switch to another save, or restore a backup.
-- **Buy me a coffee**, if you'd like to support the editor: [buymeacoffee.com/mozzy](https://buymeacoffee.com/mozzy), also at the foot of the sidebar.
+- **Support the creator**: the editor is free, and a tip is welcome at [buymeacoffee.com/mozzy](https://buymeacoffee.com/mozzy). The button is at the foot of the sidebar too.
 - Settings, the editor's own: the language, the theme, the backups folder, updates, Live's log (off unless you turn it on), and resetting them (your themes stay unless you say otherwise).
 
 ## Staying compatible

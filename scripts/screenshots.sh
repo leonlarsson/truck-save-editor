@@ -124,9 +124,22 @@ pages="overview statistics wrapped coach-career fleet world-map gallery"
             if [ "$page" = wrapped ]; then echo "wait 4000"; fi
             echo "shot screenshots/$page-$theme"
         done
+        # A truck in 3D with its parts: the Parts window of its Volvo FH4.
+        echo "page fleet"
+        echo "open parts volvo.fh16_2012"
+        echo "wait 5000"
+        echo "shot screenshots/parts-$theme"
+        echo "close"
     done
     if [ -n "$version" ]; then
         notes="release-notes/$version"
+        for vehicle in truck trailer; do
+            echo "page fleet"
+            echo "open 3d $vehicle"
+            echo "wait 4000"
+            echo "shot $notes/3d-$vehicle"
+            echo "close"
+        done
         for page in coach-career gallery; do
             echo "page $page"
             echo "shot $notes/$page"
