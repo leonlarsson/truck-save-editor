@@ -223,50 +223,100 @@ fn forget_read_on_demand(cx: &mut App) {
     cx.set_global(Pictures::default());
 }
 
-/// Each installed game's logo (the start screen's game picker shows them).
+/// Each installed game's logo (the start screen's game picker shows them): `None` while it's
+/// being read, and no entry for a game that isn't there or has none.
 #[derive(Default)]
-struct Logos(Vec<(Game, Arc<gamedata::GameIcon>)>);
+struct Logos(Vec<(Game, Option<Arc<gamedata::GameIcon>>)>);
 
 impl Global for Logos {}
+
+type ReadLogo = (Game, Option<gamedata::GameIcon>);
+
+/// How long the window waits for the logos. They take about 60 ms, mostly spent while the rest of
+/// the editor starts; on a slow disk the window opens without them.
+const LOGOS_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// Starts reading the game's data in the background; windows redraw when it arrives.
 pub fn init(cx: &mut App) {
     cx.set_global(Loaded::default());
     reload(cx);
-    load_logos(cx);
 }
 
-/// Reads each installed game's logo from its own files, in the background.
-fn load_logos(cx: &mut App) {
-    cx.set_global(Logos::default());
-    let dirs: Vec<(Game, Option<std::path::PathBuf>)> = Game::ALL
-        .into_iter()
-        .map(|game| (game, install_dir_of(cx, game)))
-        .collect();
+/// Starts reading each installed game's logo from its own files. Called before anything else is
+/// read, and on threads of their own, so they don't wait behind the game's data: they're the first
+/// thing the start screen shows.
+pub fn read_logos(cx: &mut App) -> std::sync::mpsc::Receiver<ReadLogo> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let mut logos = Vec::new();
+    for game in Game::ALL {
+        let Some(dir) = install_dir_of(cx, game) else {
+            continue;
+        };
+        logos.push((game, None));
+        let sender = sender.clone();
+        std::thread::spawn(move || {
+            let logo = gamedata::game_logo(&dir).map(|mut logo| {
+                // Both games' logos have the same path, and drawn icons are kept by name
+                // (`ui::GameIconView`): each gets its own.
+                logo.name = format!("{}{}", game.name(), logo.name);
+                logo
+            });
+            // Nobody listens any more when the editor is closing.
+            let _ = sender.send((game, logo));
+        });
+    }
+    cx.set_global(Logos(logos));
+    receiver
+}
+
+/// Takes in the logos just before the window opens, so its first picture has them. Any that take
+/// longer come when they're read.
+pub fn wait_for_logos(receiver: std::sync::mpsc::Receiver<ReadLogo>, cx: &mut App) {
+    let until = std::time::Instant::now() + LOGOS_WAIT;
+    while is_reading_logos(cx) {
+        let left = until.saturating_duration_since(std::time::Instant::now());
+        match receiver.recv_timeout(left) {
+            Ok(read) => add_logo(read, cx),
+            Err(_) => break,
+        }
+    }
+    if !is_reading_logos(cx) {
+        return;
+    }
     cx.spawn(async move |cx| {
-        let logos = cx
-            .background_spawn(async move {
-                dirs.into_iter()
-                    .filter_map(|(game, dir)| {
-                        let mut logo = gamedata::game_logo(&dir?)?;
-                        // Both games' logos have the same path, and drawn icons are kept by
-                        // name (`ui::GameIconView`): each gets its own.
-                        logo.name = format!("{}{}", game.name(), logo.name);
-                        Some((game, Arc::new(logo)))
-                    })
-                    .collect::<Vec<_>>()
-            })
+        let rest = cx
+            .background_spawn(async move { receiver.iter().collect::<Vec<_>>() })
             .await;
         cx.update(|cx| {
-            cx.set_global(Logos(logos));
+            for read in rest {
+                add_logo(read, cx);
+            }
             cx.refresh_windows();
         });
     })
     .detach();
 }
 
-/// A game's logo, from its install, once read.
-pub fn game_logo(cx: &App, game: Game) -> Option<Arc<gamedata::GameIcon>> {
+fn is_reading_logos(cx: &App) -> bool {
+    cx.try_global::<Logos>()
+        .is_some_and(|logos| logos.0.iter().any(|(_, logo)| logo.is_none()))
+}
+
+fn add_logo((game, logo): ReadLogo, cx: &mut App) {
+    let logos = &mut cx.global_mut::<Logos>().0;
+    match logo {
+        Some(logo) => {
+            if let Some((_, place)) = logos.iter_mut().find(|(of, _)| *of == game) {
+                *place = Some(Arc::new(logo));
+            }
+        }
+        // The game has none to show: no space is kept for it.
+        None => logos.retain(|(of, _)| *of != game),
+    }
+}
+
+/// A game's logo, from its install: `Some(None)` while it's being read, `None` when there's none.
+pub fn game_logo(cx: &App, game: Game) -> Option<Option<Arc<gamedata::GameIcon>>> {
     cx.try_global::<Logos>()?
         .0
         .iter()

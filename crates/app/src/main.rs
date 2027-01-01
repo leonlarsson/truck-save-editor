@@ -113,6 +113,7 @@ fn main() {
             // GPUI Kit first, then our theme on top of it.
             gpui_kit::init(cx);
             settings::init(cx);
+            let logos = game_data::read_logos(cx);
             i18n::init(cx);
             updates::init(cx);
             theme::init(cx);
@@ -135,6 +136,7 @@ fn main() {
                 ..Default::default()
             };
 
+            game_data::wait_for_logos(logos, cx);
             // `open_window` wraps our view in GPUI Kit's `Root`, which draws dialogs,
             // notifications and tooltips above it.
             let opened = gpui_kit::open_window(options, cx, |window, cx| {

@@ -557,9 +557,16 @@ impl OpenSavePage {
             };
             let is_chosen = game == chosen;
             let first = of_game.first().copied();
-            // The game's own logo, from its install (none when it isn't installed).
-            let logo = crate::game_data::game_logo(cx, game)
-                .map(|logo| crate::ui::GameIconView::new(logo).size(2.5));
+            // The game's own logo, from its install (none when it isn't installed). Its space is
+            // kept while it's read, so the words beside it never move: both are twice as wide as
+            // they're high.
+            let logo = crate::game_data::game_logo(cx, game).map(|logo| {
+                div()
+                    .w(rems(5.))
+                    .h(rems(2.5))
+                    .flex_shrink_0()
+                    .children(logo.map(|logo| crate::ui::GameIconView::new(logo).size(2.5)))
+            });
             crate::ui::segment(("game", game as usize), is_chosen)
                 .outline()
                 // Equal halves of the column, whatever each name's length.
