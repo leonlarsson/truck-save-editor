@@ -161,6 +161,7 @@ pub fn open_dialog(window: &mut Window, cx: &mut App) {
     let Some((version, url)) = available(cx) else {
         return;
     };
+    // Only text in it: its buttons are its footer's.
     window.open_dialog(cx, move |dialog, _, cx| {
         let skip = {
             let version = version.clone();

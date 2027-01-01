@@ -406,6 +406,7 @@ pub fn open(
     // Every opening starts from an empty search.
     state.update(cx, |state, cx| state.set_query("", window, cx));
     let focus_on_mount = Rc::new(Cell::new(true));
+    // Edge to edge: its search field shows focus by its cursor, with no outline.
     window.open_dialog(cx, move |dialog, _, _| {
         let workspace = workspace.clone();
         let state = state.clone();

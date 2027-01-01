@@ -32,7 +32,7 @@ use save::VehicleAccessory;
 use crate::game_data;
 use crate::i18n::t;
 use crate::session::Session;
-use crate::ui::{Tip as _, to_rgb8};
+use crate::ui::{FocusRoom as _, Tip as _, to_rgb8};
 
 /// How far a pixel of dragging, a press of an arrow key and a press of a zoom button go.
 const TURN_PER_PIXEL: f32 = 0.011;
@@ -633,7 +633,7 @@ pub fn open_large(smaller: &Entity<VehiclePreview>, window: &mut Window, cx: &mu
             .title(title.clone())
             .margin_top(px(48.))
             .width(room.width - px(64.))
-            .child(larger.clone())
+            .child(div().dialog_focus_room().child(larger.clone()))
     });
     // So the arrow keys turn it right away.
     window.defer(cx, move |window, cx| focus.focus(window, cx));

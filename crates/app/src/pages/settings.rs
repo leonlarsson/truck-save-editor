@@ -380,6 +380,7 @@ impl SettingsPage {
         };
         let this = cx.entity().downgrade();
         let folder = save::plain_path(&from).display().to_string();
+        // Only text in it: its buttons are its footer's.
         window.open_dialog(cx, move |dialog, _, cx| {
             let leave = {
                 let (this, chosen) = (this.clone(), chosen.clone());

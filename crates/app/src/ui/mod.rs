@@ -105,6 +105,39 @@ mod tests {
         assert!(missing.is_empty(), "no room for the outline: {missing:#?}");
     }
 
+    /// A dialog's content is clipped too, so a control at its top or foot needs the same room:
+    /// each file that opens dialogs takes it once for each, or says above one why not.
+    #[test]
+    fn dialogs_have_room_for_the_focus_outline() {
+        let mut sources = Vec::new();
+        collect(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut sources,
+        );
+        let mut missing = Vec::new();
+        for path in sources {
+            let text = std::fs::read_to_string(&path).expect("a source file");
+            let lines: Vec<&str> = text.lines().map(str::trim).collect();
+            let opened = lines
+                .iter()
+                .enumerate()
+                .filter(|(index, line)| {
+                    let above = index.checked_sub(1).and_then(|above| lines.get(above));
+                    line.starts_with("window.open_dialog(")
+                        && !above.is_some_and(|above| {
+                            above.starts_with("// Only text")
+                                || above.starts_with("// Edge to edge")
+                        })
+                })
+                .count();
+            let with_room = text.matches(".dialog_focus_room()").count();
+            if opened > with_room {
+                missing.push(format!("{}: {opened} dialogs", path.display()));
+            }
+        }
+        assert!(missing.is_empty(), "no room for the outline: {missing:#?}");
+    }
+
     /// Every button, text field, dropdown and dialog footer comes from this kit, so each takes
     /// the theme's look (its bevel above all): none is built from the GPUI Kit's own outside it.
     #[test]
